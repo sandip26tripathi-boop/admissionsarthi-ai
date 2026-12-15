@@ -4,15 +4,17 @@ import { useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
+  BellRing,
   CheckCircle2,
   CreditCard,
   FileDown,
   FileText,
   Lock,
   Share2,
+  ShieldCheck,
   X,
 } from "lucide-react";
-import { CollegeMatch, Language, StudentProfile } from "@/types/edupath";
+import { AutoAdmissionResult, Language, StudentProfile } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 import { downloadProvisionalAdmissionLetterPdf } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
@@ -20,35 +22,36 @@ import { CampusImage } from "@/components/CampusImage";
 interface FinalActionDeskProps {
   lang: Language;
   student: StudentProfile;
-  colleges: CollegeMatch[];
+  result: AutoAdmissionResult;
   onEditProfile: () => void;
 }
 
 export function FinalActionDesk({
   lang,
   student,
-  colleges,
+  result,
   onEditProfile,
 }: FinalActionDeskProps) {
   const copy = t(lang).step2;
-  const [selectedId, setSelectedId] = useState<string>(colleges[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState<string>(result.top5[0]?.id ?? "");
   const [feePaid, setFeePaid] = useState(false);
   const [seatLocked, setSeatLocked] = useState(false);
   const [showFormModal, setShowFormModal] = useState(false);
 
   const activeCollege =
-    colleges.find((c) => c.id === selectedId) ?? colleges[0];
+    result.top5.find((c) => c.id === selectedId) ?? result.top5[0];
 
   if (!activeCollege) return null;
 
+  const isAwaited = student.jee_status === "awaited";
   const collegeDisplayName =
     lang === "hi" ? activeCollege.name_hi : activeCollege.name_en;
 
   const handleShareWhatsapp = () => {
     const msg =
       lang === "hi"
-        ? `AdmissionSarthi AI अपडेट: ${student.full_name} के लिए ${activeCollege.short_name} (${activeCollege.branch_code}) में ${activeCollege.quota_applied} के अंतर्गत सीट सुरक्षित! नेट फीस: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/वर्ष | NIRF मीडियन: ₹${activeCollege.nirf_median_package_lpa} LPA.`
-        : `AdmissionSarthi AI Update: Admission seat secured for ${student.full_name} at ${activeCollege.short_name} (${activeCollege.branch_code}) under ${activeCollege.quota_applied}! Net Fee: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr | NIRF Median: ₹${activeCollege.nirf_median_package_lpa} LPA.`;
+        ? `AdmissionSarthi AI (${result.sarthiApplicationId}): ${student.full_name} के लिए ${activeCollege.short_name} (${activeCollege.branch_code}) में ${activeCollege.quota_applied} के अंतर्गत सीट सुरक्षित! नेट फीस: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/वर्ष.`
+        : `AdmissionSarthi AI (${result.sarthiApplicationId}): Admission seat secured for ${student.full_name} at ${activeCollege.short_name} (${activeCollege.branch_code}) under ${activeCollege.quota_applied}! Net Fee: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr.`;
 
     window.open(
       `https://wa.me/?text=${encodeURIComponent(msg)}`,
@@ -59,28 +62,75 @@ export function FinalActionDesk({
 
   return (
     <div className="space-y-6">
-      {/* Calm Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743]">
-        <div>
-          <h1 className="text-xl font-bold text-[#0B192C] dark:text-[#FAF8F5] sm:text-2xl">
-            {copy.deskHeading}
-          </h1>
-          <p className="mt-1 text-sm text-[#0B192C]/70 dark:text-[#FAF8F5]/75">
-            {copy.deskSubheading}
-          </p>
+      {/* Calm "Auto-Admission Active" Confirmation View */}
+      <section className="rounded-3xl border border-[#C59B27]/40 bg-[#0B192C] p-6 text-[#FAF8F5] shadow-lg sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/40">
+                <BellRing className="h-3.5 w-3.5" />
+                {copy.activeBadge}
+              </span>
+              <span className="rounded-full border border-[#C59B27]/50 bg-[#C59B27]/15 px-3 py-1 font-mono text-xs font-bold text-[#D4AF37]">
+                {copy.appIdLabel}: {result.sarthiApplicationId}
+              </span>
+            </div>
+
+            <h1 className="text-xl font-bold text-white sm:text-2xl">
+              {copy.activeTitle}
+            </h1>
+            <p className="max-w-3xl text-sm leading-relaxed text-[#FAF8F5]/80">
+              {isAwaited ? copy.activeDescAwaited : copy.activeDescDeclared}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onEditProfile}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>{copy.editDetails}</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onEditProfile}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3.5 py-2 text-xs font-semibold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{copy.editDetails}</span>
-        </button>
-      </div>
+        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/10 pt-5 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+              {copy.unlockedQuotasLabel}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {result.unlockedQuotas.map((q) => (
+                <span
+                  key={q}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-medium text-[#FAF8F5]"
+                >
+                  <ShieldCheck className="h-3 w-3 text-[#C59B27]" />
+                  {q}
+                </span>
+              ))}
+            </div>
+          </div>
 
-      {/* Only 2 Ready-to-Execute Final Approval Cards */}
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+              {copy.trackedExamsLabel}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {result.trackedExams.map((ex) => (
+                <span
+                  key={ex}
+                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-[#FAF8F5]/90"
+                >
+                  {ex}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Final Approvals Only */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Approval 1: Auto-Filled Form Ready for Fee Payment */}
         <section className="flex flex-col justify-between rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743]">
@@ -91,17 +141,25 @@ export function FinalActionDesk({
             </span>
 
             <h2 className="mt-4 text-lg font-bold text-[#0B192C] dark:text-white">
-              {copy.step1Title}
+              {isAwaited ? copy.step1TitleAwaited : copy.step1TitleDeclared}
             </h2>
 
             <p className="mt-2.5 text-sm leading-relaxed text-[#0B192C]/75 dark:text-[#FAF8F5]/80">
               {copy.step1DescPrefix}{" "}
               <strong className="text-[#0B192C] dark:text-white">
-                {activeCollege.counselling_authority} — {activeCollege.short_name}
+                {isAwaited
+                  ? result.trackedExams[0]
+                  : `${activeCollege.counselling_authority} — ${activeCollege.short_name}`}
               </strong>{" "}
               {copy.step1DescMid}{" "}
               <strong className="text-[#0B192C] dark:text-white">
-                ₹{activeCollege.counselling_fee_inr.toLocaleString("en-IN")}
+                ₹
+                {(isAwaited
+                  ? student.gender === "Female" || student.category !== "GEN"
+                    ? 800
+                    : 1000
+                  : activeCollege.counselling_fee_inr
+                ).toLocaleString("en-IN")}
               </strong>{" "}
               {copy.step1DescSuffix}
             </p>
@@ -225,7 +283,11 @@ export function FinalActionDesk({
               <button
                 type="button"
                 onClick={() =>
-                  downloadProvisionalAdmissionLetterPdf(student, activeCollege)
+                  downloadProvisionalAdmissionLetterPdf(
+                    student,
+                    activeCollege,
+                    result.sarthiApplicationId
+                  )
                 }
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#C59B27] bg-[#FAF8F5] px-3.5 py-2.5 text-xs font-bold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:bg-[#0B192C] dark:text-[#FAF8F5]"
               >
@@ -246,14 +308,13 @@ export function FinalActionDesk({
         </section>
       </div>
 
-      {/* Subtle Switcher for Additional Top Secured Options */}
-      {colleges.length > 1 && (
+      {result.top5.length > 1 && (
         <section className="rounded-2xl border border-[#E6DFD3] bg-white/80 p-4 dark:border-slate-800 dark:bg-[#132743]/70">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
             {copy.backupTitle}
           </p>
           <div className="flex flex-wrap gap-2">
-            {colleges.map((col) => {
+            {result.top5.map((col) => {
               const active = col.id === activeCollege.id;
               return (
                 <button
@@ -278,7 +339,6 @@ export function FinalActionDesk({
         </section>
       )}
 
-      {/* Pre-Filled Form Review Modal */}
       {showFormModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-3xl border border-[#C59B27]/40 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#132743]">
@@ -297,14 +357,27 @@ export function FinalActionDesk({
 
             <div className="mt-4 space-y-2.5 text-xs">
               {[
+                ["Sarthi Application ID", result.sarthiApplicationId],
                 ["Candidate Name", student.full_name],
-                ["Mobile / WhatsApp", student.phone],
+                ["DOB & Gender", `${student.dob} | ${student.gender}`],
                 ["Domicile & Category", `${student.state} (${student.category})`],
-                ["12th PCM % / JEE Rank", `${student.pcm_percent}% | CRL ${student.jee_main_crl_rank.toLocaleString("en-IN")}`],
-                ["Institution & Branch", `${activeCollege.short_name} — ${activeCollege.branch_name}`],
-                ["Counselling Portal", activeCollege.counselling_authority],
-                ["Quota & Fee Waiver", activeCollege.quota_applied],
-                ["Official Fee Payable", `₹${activeCollege.counselling_fee_inr.toLocaleString("en-IN")}`],
+                [
+                  "Academic Status",
+                  student.class_12_status === "passed"
+                    ? `12th Passed (${student.pcm_percent ?? 0}% PCM)`
+                    : `12th Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${student.class_12_expected_percent ?? 0}%)`,
+                ],
+                [
+                  "JEE / Entrance Status",
+                  student.jee_status === "declared"
+                    ? `${student.jee_main_percentile ?? 0} %ile | CRL ${student.jee_main_crl_rank ?? 0}`
+                    : "Appearing / Result Awaited (Auto-Exam Tracking Active)",
+                ],
+                [
+                  "Target Institution",
+                  `${activeCollege.short_name} — ${activeCollege.branch_name}`,
+                ],
+                ["Quota Applied", activeCollege.quota_applied],
               ].map(([k, v]) => (
                 <div
                   key={k}

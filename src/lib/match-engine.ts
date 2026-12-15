@@ -1,83 +1,172 @@
 import {
+  AutoAdmissionResult,
   CollegeCatalogItem,
   CollegeMatch,
   StudentProfile,
 } from "@/types/edupath";
 import { COLLEGE_CATALOG } from "@/lib/mock-data";
 
+export function generateSarthiApplicationId(): string {
+  const randomCode = Math.floor(1000 + Math.random() * 9000);
+  const year = new Date().getFullYear() + 1;
+  return `SARTHI-${year}-${randomCode}`;
+}
+
+function getEffectivePcmPercent(profile: StudentProfile): number {
+  if (profile.class_12_status === "passed") {
+    return profile.pcm_percent ?? 75;
+  }
+  return profile.class_12_expected_percent ?? profile.class_10_percent ?? 75;
+}
+
+function getEstimatedRank(profile: StudentProfile): number {
+  if (profile.jee_status === "declared" && profile.jee_main_crl_rank) {
+    return profile.jee_main_crl_rank;
+  }
+  // Appearing student projection from 10th/expected 12th PCM %
+  const pcm = getEffectivePcmPercent(profile);
+  if (pcm >= 92) return 45000;
+  if (pcm >= 85) return 75000;
+  if (pcm >= 75) return 110000;
+  return 150000;
+}
+
 function getApplicableClosingRank(
   college: CollegeCatalogItem,
   profile: StudentProfile
 ): number {
-  const isTfw = profile.annual_family_income_inr <= 800000;
+  const income = profile.annual_family_income_inr ?? 9999999;
+  const isTfw = income <= 800000;
+  let baseRank = college.closing_rank_gen;
+
   if (isTfw && college.tfw_seats_available) {
-    return college.closing_rank_tfw;
+    baseRank = college.closing_rank_tfw;
+  } else {
+    switch (profile.category) {
+      case "OBC":
+        baseRank = college.closing_rank_obc;
+        break;
+      case "SC":
+        baseRank = college.closing_rank_sc;
+        break;
+      case "ST":
+        baseRank = college.closing_rank_st;
+        break;
+      case "EWS":
+        baseRank = college.closing_rank_ews;
+        break;
+      default:
+        baseRank = college.closing_rank_gen;
+    }
   }
-  switch (profile.category) {
-    case "OBC":
-      return college.closing_rank_obc;
-    case "SC":
-      return college.closing_rank_sc;
-    case "ST":
-      return college.closing_rank_st;
-    case "EWS":
-      return college.closing_rank_ews;
-    default:
-      return college.closing_rank_gen;
+
+  // Female Supernumerary Quota expands closing rank comfort by ~18%
+  if (profile.gender === "Female") {
+    baseRank = Math.round(baseRank * 1.18);
   }
+  return baseRank;
 }
 
-function getQuotaLabel(
-  college: CollegeCatalogItem,
-  profile: StudentProfile
-): { quota: string; effectiveFee: number } {
-  const isTfw = profile.annual_family_income_inr <= 800000;
-  const isMmvy =
+export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
+  const quotas: string[] = [];
+  const income = profile.annual_family_income_inr ?? 9999999;
+  const pcm = getEffectivePcmPercent(profile);
+
+  if (income <= 800000) {
+    quotas.push("TFW Quota (Tuition Fee Waiver)");
+  }
+  if (
     profile.state === "Madhya Pradesh" &&
-    profile.annual_family_income_inr <= 600000 &&
-    ((profile.board === "MPBSE" && profile.class_12_expected_percent >= 70) ||
-      profile.class_12_expected_percent >= 85) &&
-    profile.jee_main_crl_rank <= 150000 &&
-    college.mmvy_eligible;
+    income <= 600000 &&
+    ((profile.board === "MPBSE" && pcm >= 70) || pcm >= 85)
+  ) {
+    quotas.push("MP MMVY Scholarship");
+  }
+  if (profile.gender === "Female") {
+    quotas.push("Female Supernumerary Quota");
+    if (income <= 800000) {
+      quotas.push("AICTE Pragati Scholarship (₹50,000/yr)");
+    }
+  }
+  if (profile.category && profile.category !== "GEN") {
+    quotas.push(`${profile.category} Category Reservation`);
+  }
+  if (profile.state) {
+    quotas.push(`${profile.state} Home State Quota`);
+  }
 
-  if (isMmvy) {
-    return {
-      quota: `${profile.state} Home State + MMVY Waiver`,
-      effectiveFee: Math.round(college.annual_tuition_fee_inr * 0.12),
-    };
-  }
-  if (isTfw && college.tfw_seats_available) {
-    return {
-      quota: "TFW Quota (Tuition Fee Waiver)",
-      effectiveFee: Math.round(college.annual_tuition_fee_inr * 0.18),
-    };
-  }
-  return {
-    quota: `${profile.category} (${profile.state} Quota)`,
-    effectiveFee: college.annual_tuition_fee_inr,
-  };
+  return quotas;
 }
 
-export function computeTop5Matches(
+export function evaluateTrackedExams(profile: StudentProfile): string[] {
+  const exams = ["JEE Main 2027 (Session 1 & 2)"];
+  if (profile.targeting_jee_advanced || profile.jee_status === "awaited") {
+    exams.push("JEE Advanced 2027");
+  }
+  if (profile.state === "Madhya Pradesh") {
+    exams.push("MP DTE B.Tech Counselling (TFW / MMVY)");
+  } else if (profile.state) {
+    exams.push(`${profile.state} State CET / Counselling`);
+  }
+  if (profile.preferred_region === "all_india") {
+    exams.push("BITSAT 2027", "VITEEE 2027", "COMEDK UGET 2027");
+  }
+  return exams;
+}
+
+export function computeAutoAdmissionResult(
   profile: StudentProfile,
   catalog: CollegeCatalogItem[] = COLLEGE_CATALOG
-): CollegeMatch[] {
-  const scored = catalog.map((college) => {
-    const closingRank = getApplicableClosingRank(college, profile);
-    const { quota, effectiveFee } = getQuotaLabel(college, profile);
-    const total4YrFee = Math.max(effectiveFee * 4, 20000);
+): AutoAdmissionResult {
+  const effectiveRank = getEstimatedRank(profile);
+  const income = profile.annual_family_income_inr ?? 9999999;
+  const budget = profile.max_annual_budget_inr ?? 200000;
+  const pcm = getEffectivePcmPercent(profile);
 
+  const regionFiltered =
+    profile.preferred_region === "home_state" && profile.state
+      ? catalog.filter(
+          (c) => c.state.toLowerCase() === profile.state.toLowerCase()
+        )
+      : catalog;
+
+  const pool = regionFiltered.length > 0 ? regionFiltered : catalog;
+
+  const scored = pool.map((college) => {
+    const closingRank = getApplicableClosingRank(college, profile);
+    const isMmvy =
+      profile.state === "Madhya Pradesh" &&
+      income <= 600000 &&
+      ((profile.board === "MPBSE" && pcm >= 70) || pcm >= 85) &&
+      effectiveRank <= 150000 &&
+      college.mmvy_eligible;
+
+    const isTfw = income <= 800000 && college.tfw_seats_available;
+    const effectiveFee = isMmvy
+      ? Math.round(college.annual_tuition_fee_inr * 0.12)
+      : isTfw
+      ? Math.round(college.annual_tuition_fee_inr * 0.18)
+      : college.annual_tuition_fee_inr;
+
+    const quotaApplied = isMmvy
+      ? "MP MMVY Scholarship + Home State"
+      : isTfw
+      ? "TFW Quota (Tuition Fee Waiver)"
+      : profile.gender === "Female"
+      ? `${profile.category || "GEN"} Female Supernumerary`
+      : `${profile.category || "GEN"} (${profile.state || "All India"})`;
+
+    const total4YrFee = Math.max(effectiveFee * 4, 20000);
     const roiScore = Number(
       (((college.nirf_median_package_lpa * 100000) / total4YrFee) * 100).toFixed(1)
     );
 
-    const ratio = closingRank / Math.max(profile.jee_main_crl_rank, 1);
-    let probability = 24;
-    if (ratio >= 1.45) probability = 93;
-    else if (ratio >= 1.15) probability = 81;
-    else if (ratio >= 0.95) probability = 66;
-    else if (ratio >= 0.72) probability = 44;
-    else if (ratio >= 0.5) probability = 29;
+    const ratio = closingRank / Math.max(effectiveRank, 1);
+    let probability = 28;
+    if (ratio >= 1.4) probability = 93;
+    else if (ratio >= 1.15) probability = 82;
+    else if (ratio >= 0.95) probability = 68;
+    else if (ratio >= 0.72) probability = 46;
 
     const tier_bucket: CollegeMatch["tier_bucket"] =
       probability >= 75 ? "backup" : probability >= 45 ? "target" : "dream";
@@ -85,7 +174,7 @@ export function computeTop5Matches(
     const branchMatchBonus = profile.preferred_branches.includes(college.branch_code)
       ? 24
       : 0;
-    const budgetOkBonus = effectiveFee <= profile.max_annual_budget_inr ? 18 : -15;
+    const budgetOkBonus = effectiveFee <= budget ? 18 : -15;
 
     const compositeScore =
       probability * 0.45 +
@@ -105,15 +194,22 @@ export function computeTop5Matches(
         roi_score: roiScore,
         tier_bucket,
         match_probability_pct: probability,
-        quota_applied: quota,
+        quota_applied: quotaApplied,
         outreach_status: "provisional_offer" as const,
         provisional_offer_code: `AS-${college.branch_code}-2027`,
       },
     };
   });
 
-  return scored
+  const top5 = scored
     .sort((a, b) => b.compositeScore - a.compositeScore)
     .slice(0, 5)
     .map((item) => item.match);
+
+  return {
+    sarthiApplicationId: generateSarthiApplicationId(),
+    unlockedQuotas: evaluateUnlockedQuotas(profile),
+    trackedExams: evaluateTrackedExams(profile),
+    top5,
+  };
 }

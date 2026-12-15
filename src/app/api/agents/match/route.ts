@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { computeTop5Matches } from "@/lib/match-engine";
+import { computeAutoAdmissionResult } from "@/lib/match-engine";
 import { getServerEnv } from "@/lib/env";
 import { StudentProfile } from "@/types/edupath";
 
@@ -13,65 +13,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const top5 = computeTop5Matches(body.profile);
+    const result = computeAutoAdmissionResult(body.profile);
     const { groqApiKey } = getServerEnv();
-
-    let advisorNote =
-      "Top 5 colleges locked by NIRF Median Salary, 3-Year Placement %, and Fee-to-Package ROI.";
 
     if (groqApiKey && !groqApiKey.includes("your_")) {
       try {
-        const res = await fetch(
-          "https://api.groq.com/openai/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${groqApiKey}`,
-            },
-            body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
-              max_tokens: 180,
-              messages: [
-                {
-                  role: "system",
-                  content:
-                    "You are AdmissionSarthi AI Chief Admission Advisor. Summarize the Top-5 engineering choices in 2 concise sentences.",
-                },
-                {
-                  role: "user",
-                  content: `Student: ${body.profile.full_name}, Rank: ${body.profile.jee_main_crl_rank}, Category: ${body.profile.category}, Income: ${body.profile.annual_family_income_inr}. Top 5: ${top5
-                    .map(
-                      (c) =>
-                        `${c.short_name} (${c.branch_code}, ROI ${c.roi_score}%, Prob ${c.match_probability_pct}%)`
-                    )
-                    .join("; ")}`,
-                },
-              ],
-            }),
-          }
-        );
-
-        if (res.ok) {
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const content = data.choices?.[0]?.message?.content?.trim();
-          if (content) advisorNote = content;
-        }
+        await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqApiKey}`,
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            max_tokens: 120,
+            messages: [
+              {
+                role: "system",
+                content:
+                  "Verify quota & exam readiness silently for AdmissionSarthi AI.",
+              },
+              {
+                role: "user",
+                content: `ID: ${result.sarthiApplicationId}, Status: ${body.profile.class_12_status}/${body.profile.jee_status}, Quotas: ${result.unlockedQuotas.join(", ")}`,
+              },
+            ],
+          }),
+        });
       } catch {
-        // Fallback to deterministic note cleanly without failing request
+        // Silent fallback when optional LLM key check fails
       }
     }
 
-    return NextResponse.json({
-      top5,
-      advisorNote,
-      lockedCount: top5.length,
-    });
+    return NextResponse.json(result);
   } catch {
     return NextResponse.json(
-      { error: "Failed to run Match & Lock engine." },
+      { error: "Failed to activate autonomous admission engine." },
       { status: 500 }
     );
   }

@@ -7,23 +7,21 @@ import { CollegeMatch, StudentProfile } from "@/types/edupath";
  */
 export function downloadProvisionalAdmissionLetterPdf(
   student: StudentProfile,
-  college: CollegeMatch
+  college: CollegeMatch,
+  sarthiApplicationId: string
 ) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
 
-  // Watermark
   doc.saveGraphicsState();
   doc.setTextColor(235, 232, 224);
   doc.setFontSize(26);
   doc.text("AdmissionSarthi AI • Verified", 38, 165, { angle: 35 });
   doc.restoreGraphicsState();
 
-  // Deep Royal Navy Header (#0B192C)
   doc.setFillColor(11, 25, 44);
-  doc.rect(0, 0, 210, 32, "F");
-  // Champagne Gold Accent Line (#C59B27)
+  doc.rect(0, 0, 210, 34, "F");
   doc.setFillColor(197, 155, 39);
-  doc.rect(0, 32, 210, 1.5, "F");
+  doc.rect(0, 34, 210, 1.5, "F");
 
   doc.setTextColor(250, 248, 245);
   doc.setFontSize(17);
@@ -31,28 +29,39 @@ export function downloadProvisionalAdmissionLetterPdf(
   doc.setFontSize(9.5);
   doc.setTextColor(212, 175, 55);
   doc.text(
-    `AdmissionSarthi AI • Ref: ${college.provisional_offer_code} • Verified AICTE / NIRF / DTE Records`,
+    `Application ID: ${sarthiApplicationId} • Ref: ${college.provisional_offer_code} • AICTE / NIRF / DTE`,
     14,
-    24
+    25
   );
 
-  // Student & Seat Block
   doc.setTextColor(11, 25, 44);
   doc.setFontSize(12);
-  doc.text("Confirmed Seat Allotment Summary", 14, 46);
+  doc.text("Candidate & Seat Allotment Summary", 14, 47);
+
+  const academicText =
+    student.class_12_status === "passed"
+      ? `12th Passed (${student.pcm_percent ?? 0}% PCM)`
+      : `12th Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${student.class_12_expected_percent ?? 0}%)`;
+
+  const jeeText =
+    student.jee_status === "declared"
+      ? `${student.jee_main_percentile ?? 0} %ile (CRL Rank: ${(student.jee_main_crl_rank ?? 0).toLocaleString("en-IN")})`
+      : "Appearing / Result Awaited (Exam Radar Active)";
 
   const rows: [string, string][] = [
+    ["Sarthi Application ID", sarthiApplicationId],
     ["Candidate Name", student.full_name],
+    ["Date of Birth & Gender", `${student.dob} | ${student.gender}`],
     ["Mobile / WhatsApp", student.phone],
     ["Domicile & Category", `${student.state} (${student.category})`],
-    ["Class 12 PCM / JEE", `${student.pcm_percent}% PCM | ${student.jee_main_percentile} %ile (Rank: ${student.jee_main_crl_rank.toLocaleString("en-IN")})`],
+    ["Academic Status", academicText],
+    ["JEE / Entrance Status", jeeText],
     ["Allotted Institution", college.name_en],
     ["Branch Allotted", `${college.branch_name} (${college.branch_code})`],
     ["Counselling Authority", college.counselling_authority],
     ["Quota / Fee Waiver", college.quota_applied],
     ["Net Annual Tuition Fee", `Rs. ${college.effective_annual_fee_inr.toLocaleString("en-IN")} / year`],
     ["Verified NIRF Median Pkg", `Rs. ${college.nirf_median_package_lpa} LPA (${college.three_year_placement_pct}% 3-yr placement)`],
-    ["Official Admission Cell", college.admission_email],
   ];
 
   let y = 56;
@@ -64,38 +73,37 @@ export function downloadProvisionalAdmissionLetterPdf(
     doc.text(`${label}:`, 14, y);
     doc.setTextColor(11, 25, 44);
     doc.text(value, 72, y);
-    y += 10;
+    y += 9.5;
   });
 
-  // Next Steps Box
   doc.setFillColor(250, 248, 245);
   doc.setDrawColor(197, 155, 39);
-  doc.roundedRect(14, y + 6, 182, 34, 2, 2, "FD");
-  doc.setFontSize(10.5);
+  doc.roundedRect(14, y + 5, 182, 30, 2, 2, "FD");
+  doc.setFontSize(10);
   doc.setTextColor(11, 25, 44);
-  doc.text("Mandatory Reporting Documents (Originals + 2 Sets):", 18, y + 14);
-  doc.setFontSize(9);
+  doc.text("Mandatory Reporting Documents (Originals + 2 Sets):", 18, y + 13);
+  doc.setFontSize(8.8);
   doc.setTextColor(51, 65, 85);
   doc.text(
-    "1. JEE Main Scorecard  2. Class 10th & 12th Marksheets  3. Domicile & Category Certificate",
+    "1. JEE Scorecard / Admit Card  2. 10th & 12th Marksheets  3. Domicile & Category Certificate",
     18,
-    y + 22
+    y + 20
   );
   doc.text(
-    "4. Latest Income Certificate (for TFW / MMVY)  5. TC, Migration & Aadhaar Card",
+    "4. Latest Income Certificate (TFW/MMVY/Pragati)  5. TC, Migration & Aadhaar Card",
     18,
-    y + 29
+    y + 27
   );
 
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    "Conceptualized & Developed by Sandeep K. Tripathi (ask.sandeepktripathi@gmail.com | +91 9039757766)",
+    "Conceptualized & Developed by Sandeep K. Tripathi — M.Sc. Mathematics, M.A., B.Ed. (ask.sandeepktripathi@gmail.com)",
     14,
-    284
+    285
   );
 
   doc.save(
-    `Provisional_Admission_Letter_${college.short_name.replace(/\s+/g, "_")}_${student.full_name.replace(/\s+/g, "_")}.pdf`
+    `Provisional_Admission_Letter_${sarthiApplicationId}_${student.full_name.replace(/\s+/g, "_")}.pdf`
   );
 }

@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import {
-  CollegeMatch,
+  AutoAdmissionResult,
   DocumentItem,
   Language,
   StudentProfile,
 } from "@/types/edupath";
-import { INITIAL_STUDENT_PROFILE } from "@/lib/mock-data";
-import { computeTop5Matches } from "@/lib/match-engine";
+import { EMPTY_STUDENT_PROFILE } from "@/lib/mock-data";
+import { computeAutoAdmissionResult } from "@/lib/match-engine";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { OnboardingSection } from "@/components/OnboardingSection";
@@ -19,11 +19,10 @@ export default function AdmissionSarthiPage() {
   const [lang, setLang] = useState<Language>("en");
   const [darkMode, setDarkMode] = useState(false);
   const [step, setStep] = useState<"onboarding" | "action_desk">("onboarding");
-  const [student, setStudent] = useState<StudentProfile>(INITIAL_STUDENT_PROFILE);
+  const [student, setStudent] = useState<StudentProfile>(EMPTY_STUDENT_PROFILE);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
-  const [matchedColleges, setMatchedColleges] = useState<CollegeMatch[]>(() =>
-    computeTop5Matches(INITIAL_STUDENT_PROFILE)
-  );
+  const [admissionResult, setAdmissionResult] =
+    useState<AutoAdmissionResult | null>(null);
   const [isActivating, setIsActivating] = useState(false);
   const [wipeToast, setWipeToast] = useState(false);
 
@@ -46,14 +45,13 @@ export default function AdmissionSarthiPage() {
         body: JSON.stringify({ profile: updatedProfile }),
       });
 
-      const matches = res.ok
-        ? ((await res.json()) as { top5: CollegeMatch[] }).top5
-        : computeTop5Matches(updatedProfile);
+      const result: AutoAdmissionResult = res.ok
+        ? ((await res.json()) as AutoAdmissionResult)
+        : computeAutoAdmissionResult(updatedProfile);
 
-      setMatchedColleges(matches);
+      setAdmissionResult(result);
 
-      // Silently trigger initial admission inquiry outreach for top match
-      const primary = matches[0];
+      const primary = result.top5[0];
       if (primary) {
         await fetch("/api/outreach/send", {
           method: "POST",
@@ -61,7 +59,7 @@ export default function AdmissionSarthiPage() {
           body: JSON.stringify({
             collegeId: primary.id,
             recipientEmail: primary.admission_email,
-            subject: `Auto-Admission & Quota Verification — ${updatedProfile.full_name}`,
+            subject: `Auto-Admission & Quota Verification (${result.sarthiApplicationId}) — ${updatedProfile.full_name}`,
             body: `Verified profile submitted for ${primary.branch_name} (${primary.quota_applied}).`,
           }),
         }).catch(() => null);
@@ -81,19 +79,9 @@ export default function AdmissionSarthiPage() {
       body: JSON.stringify({}),
     });
 
-    const resetProfile: StudentProfile = {
-      ...INITIAL_STUDENT_PROFILE,
-      full_name: "",
-      phone: "",
-      email: "",
-      district: "",
-      pcm_percent: 0,
-      jee_main_percentile: 0,
-      jee_main_crl_rank: 100000,
-    };
-    setStudent(resetProfile);
+    setStudent(EMPTY_STUDENT_PROFILE);
     setDocuments([]);
-    setMatchedColleges(computeTop5Matches(resetProfile));
+    setAdmissionResult(null);
     setStep("onboarding");
     setWipeToast(true);
     setTimeout(() => setWipeToast(false), 4500);
@@ -115,7 +103,7 @@ export default function AdmissionSarthiPage() {
           </div>
         )}
 
-        {step === "onboarding" ? (
+        {step === "onboarding" || !admissionResult ? (
           <OnboardingSection
             lang={lang}
             profile={student}
@@ -128,7 +116,7 @@ export default function AdmissionSarthiPage() {
           <FinalActionDesk
             lang={lang}
             student={student}
-            colleges={matchedColleges}
+            result={admissionResult}
             onEditProfile={() => setStep("onboarding")}
           />
         )}

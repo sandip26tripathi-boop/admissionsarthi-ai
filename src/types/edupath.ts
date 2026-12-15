@@ -1,26 +1,33 @@
 export type Language = "en" | "hi";
 
 export type Category = "GEN" | "OBC" | "SC" | "ST" | "EWS";
+export type Gender = "Female" | "Male" | "Other";
+export type Class12Status = "appearing" | "passed";
+export type JeeStatus = "declared" | "awaited";
+export type AdmissionRegion = "home_state" | "all_india";
 
 export interface StudentProfile {
   full_name: string;
   dob: string;
+  gender: Gender | "";
   phone: string;
   email: string;
   state: string;
   district: string;
-  category: Category;
-  annual_family_income_inr: number;
+  category: Category | "";
+  annual_family_income_inr: number | null;
   board: "MPBSE" | "CBSE" | "ICSE" | "Other";
-  class_10_percent: number;
-  class_12_expected_percent: number;
-  pcm_percent: number;
-  jee_main_percentile: number;
-  jee_main_crl_rank: number;
-  mock_test_score_300: number;
+  class_12_status: Class12Status;
+  class_10_percent: number | null;
+  class_12_expected_percent: number | null;
+  pcm_percent: number | null;
+  jee_status: JeeStatus;
+  jee_main_percentile: number | null;
+  jee_main_crl_rank: number | null;
+  targeting_jee_advanced: boolean;
   preferred_branches: string[];
-  max_annual_budget_inr: number;
-  preferred_states: string[];
+  preferred_region: AdmissionRegion;
+  max_annual_budget_inr: number | null;
 }
 
 export interface DocumentItem {
@@ -87,4 +94,11 @@ export interface CollegeMatch extends CollegeCatalogItem {
   quota_applied: string;
   outreach_status: "sent" | "provisional_offer" | "confirmed";
   provisional_offer_code: string;
+}
+
+export interface AutoAdmissionResult {
+  sarthiApplicationId: string;
+  unlockedQuotas: string[];
+  trackedExams: string[];
+  top5: CollegeMatch[];
 }
