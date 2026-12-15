@@ -6,22 +6,21 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          500: "#2563eb",
-          600: "#1d4ed8",
-          700: "#1e40af",
+        navy: {
+          900: "#0B192C",
+          800: "#132743",
+          700: "#1E3A5F",
         },
-      },
-      keyframes: {
-        ticker: {
-          "0%": { transform: "translateX(0%)" },
-          "100%": { transform: "translateX(-50%)" },
+        ivory: {
+          50: "#FAF8F5",
+          100: "#F3EFE8",
+          200: "#E6DFD3",
         },
-      },
-      animation: {
-        ticker: "ticker 36s linear infinite",
+        champagne: {
+          400: "#D4AF37",
+          500: "#C59B27",
+          600: "#A6801B",
+        },
       },
     },
   },

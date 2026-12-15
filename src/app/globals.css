@@ -4,6 +4,6 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+    @apply bg-[#FAF8F5] text-[#0B192C] antialiased transition-colors duration-200 dark:bg-[#07111E] dark:text-[#FAF8F5];
   }
 }

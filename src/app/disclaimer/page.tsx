@@ -19,9 +19,10 @@ export default function DisclaimerPage() {
         and <strong>State DTE (such as DTE Madhya Pradesh)</strong> portals.
       </p>
       <p>
-        AdmissionSarthi AI is an independent EdTech execution platform developed and
-        maintained by Sandeep K. Tripathi and is not directly affiliated with NTA,
-        JoSAA, AICTE, or any State Government Directorate.
+        AdmissionSarthi AI is an independent EdTech execution platform conceptualized
+        and developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior
+        Educator) and is not directly affiliated with NTA, JoSAA, AICTE, or any State
+        Government Directorate.
       </p>
       <p>
         Students and parents are advised to verify final Spot Round / CLC seat

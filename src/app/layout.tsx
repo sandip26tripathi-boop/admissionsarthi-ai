@@ -7,33 +7,32 @@ const appUrl = getServerEnv().appUrl;
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: {
-    default: "AdmissionSarthi AI — Autonomous Class 12 PCM Admission & Placement Engine",
+    default: "AdmissionSarthi AI — 100% Autonomous Auto-Admission Engine",
     template: "%s | AdmissionSarthi AI",
   },
   description:
-    "Commercial multi-agent AI platform for Class 12 PCM & JEE students: DigiLocker verification, Top-5 ROI college lock, Spot/CLC seat-lock PDFs, autonomous outreach, and 4-year placement launchpad in English, Hindi & Bhojpuri.",
+    "Enter your details once. AdmissionSarthi AI silently fills forms, matches top AICTE/NIRF colleges, secures your engineering seat, and alerts you only for final fee payment and confirmation.",
   keywords: [
     "AdmissionSarthi AI",
-    "JEE Main College Predictor",
+    "Autonomous College Admission",
     "MP DTE Counselling",
+    "JEE Main Seat Allotment",
     "TFW MMVY Scholarship",
-    "CLC Spot Round Admission",
-    "Engineering College ROI Comparator",
-    "Class 12 PCM Career Roadmap",
+    "MANIT Bhopal SGSITS IET DAVV JEC LNCT",
   ],
   openGraph: {
     type: "website",
     url: appUrl,
-    title: "AdmissionSarthi AI — End-to-End Admission & Placement Engine",
+    title: "AdmissionSarthi AI — Autonomous Auto-Admission Engine",
     description:
-      "Lock your Top-5 high-ROI engineering colleges, automate admission cell emails, download Spot/CLC PDFs, and unlock your 4-year placement roadmap.",
+      "100% Autonomous engineering admission engine for Class 12 PCM & JEE students in English and Hindi.",
     siteName: "AdmissionSarthi AI",
   },
   twitter: {
     card: "summary_large_image",
-    title: "AdmissionSarthi AI — Autonomous Admission & Placement Engine",
+    title: "AdmissionSarthi AI — Your Engineering Seat, Secured Automatically",
     description:
-      "From Class 12 PCM onboarding to confirmed seat & 4-year placement readiness.",
+      "One-time onboarding, DigiLocker PDF verification, and ready-to-lock seat approvals.",
   },
 };
 
@@ -43,8 +42,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="hi" suppressHydrationWarning>
-      <body className="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-screen antialiased selection:bg-[#C59B27]/25">
         {children}
       </body>
     </html>

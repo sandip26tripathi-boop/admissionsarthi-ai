@@ -1,0 +1,345 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  CheckCircle2,
+  CreditCard,
+  FileDown,
+  FileText,
+  Lock,
+  Share2,
+  X,
+} from "lucide-react";
+import { CollegeMatch, Language, StudentProfile } from "@/types/edupath";
+import { t } from "@/lib/i18n";
+import { downloadProvisionalAdmissionLetterPdf } from "@/lib/pdf-generator";
+import { CampusImage } from "@/components/CampusImage";
+
+interface FinalActionDeskProps {
+  lang: Language;
+  student: StudentProfile;
+  colleges: CollegeMatch[];
+  onEditProfile: () => void;
+}
+
+export function FinalActionDesk({
+  lang,
+  student,
+  colleges,
+  onEditProfile,
+}: FinalActionDeskProps) {
+  const copy = t(lang).step2;
+  const [selectedId, setSelectedId] = useState<string>(colleges[0]?.id ?? "");
+  const [feePaid, setFeePaid] = useState(false);
+  const [seatLocked, setSeatLocked] = useState(false);
+  const [showFormModal, setShowFormModal] = useState(false);
+
+  const activeCollege =
+    colleges.find((c) => c.id === selectedId) ?? colleges[0];
+
+  if (!activeCollege) return null;
+
+  const collegeDisplayName =
+    lang === "hi" ? activeCollege.name_hi : activeCollege.name_en;
+
+  const handleShareWhatsapp = () => {
+    const msg =
+      lang === "hi"
+        ? `AdmissionSarthi AI अपडेट: ${student.full_name} के लिए ${activeCollege.short_name} (${activeCollege.branch_code}) में ${activeCollege.quota_applied} के अंतर्गत सीट सुरक्षित! नेट फीस: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/वर्ष | NIRF मीडियन: ₹${activeCollege.nirf_median_package_lpa} LPA.`
+        : `AdmissionSarthi AI Update: Admission seat secured for ${student.full_name} at ${activeCollege.short_name} (${activeCollege.branch_code}) under ${activeCollege.quota_applied}! Net Fee: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr | NIRF Median: ₹${activeCollege.nirf_median_package_lpa} LPA.`;
+
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(msg)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Calm Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743]">
+        <div>
+          <h1 className="text-xl font-bold text-[#0B192C] dark:text-[#FAF8F5] sm:text-2xl">
+            {copy.deskHeading}
+          </h1>
+          <p className="mt-1 text-sm text-[#0B192C]/70 dark:text-[#FAF8F5]/75">
+            {copy.deskSubheading}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onEditProfile}
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3.5 py-2 text-xs font-semibold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>{copy.editDetails}</span>
+        </button>
+      </div>
+
+      {/* Only 2 Ready-to-Execute Final Approval Cards */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Approval 1: Auto-Filled Form Ready for Fee Payment */}
+        <section className="flex flex-col justify-between rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743]">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EFE8] px-3 py-1 text-xs font-semibold text-[#0B192C] dark:bg-[#0B192C] dark:text-[#D4AF37]">
+              <FileText className="h-3.5 w-3.5 text-[#C59B27]" />
+              {copy.step1Badge}
+            </span>
+
+            <h2 className="mt-4 text-lg font-bold text-[#0B192C] dark:text-white">
+              {copy.step1Title}
+            </h2>
+
+            <p className="mt-2.5 text-sm leading-relaxed text-[#0B192C]/75 dark:text-[#FAF8F5]/80">
+              {copy.step1DescPrefix}{" "}
+              <strong className="text-[#0B192C] dark:text-white">
+                {activeCollege.counselling_authority} — {activeCollege.short_name}
+              </strong>{" "}
+              {copy.step1DescMid}{" "}
+              <strong className="text-[#0B192C] dark:text-white">
+                ₹{activeCollege.counselling_fee_inr.toLocaleString("en-IN")}
+              </strong>{" "}
+              {copy.step1DescSuffix}
+            </p>
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-3 border-t border-[#E6DFD3] pt-5 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setShowFormModal(true)}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#0B192C]/20 bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:border-slate-600 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
+            >
+              <FileText className="h-4 w-4 text-[#C59B27]" />
+              <span>{copy.reviewFormBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFeePaid(true)}
+              className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                feePaid
+                  ? "bg-emerald-600 text-white"
+                  : "bg-[#0B192C] text-[#FAF8F5] hover:bg-[#132743] dark:bg-[#C59B27] dark:text-[#0B192C]"
+              }`}
+            >
+              {feePaid ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>{copy.feePaidBadge}</span>
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4 text-[#C59B27] dark:text-[#0B192C]" />
+                  <span>{copy.payFeeBtn}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* Approval 2: Final Seat Lock & Admission Confirmation */}
+        <section className="overflow-hidden rounded-3xl border border-[#C59B27]/45 bg-white shadow-md dark:border-[#C59B27]/40 dark:bg-[#132743]">
+          <CampusImage
+            src={activeCollege.campus_image_url}
+            alt={activeCollege.short_name}
+            className="h-40 w-full"
+          />
+
+          <div className="p-6">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B192C] px-3 py-1 text-xs font-semibold text-[#D4AF37]">
+              <BadgeCheck className="h-3.5 w-3.5" />
+              {copy.step2Badge}
+            </span>
+
+            <h2 className="mt-3 text-lg font-bold text-[#0B192C] dark:text-white">
+              {copy.step2Title}
+            </h2>
+
+            <p className="mt-2 text-sm leading-relaxed text-[#0B192C]/80 dark:text-[#FAF8F5]/85">
+              {copy.step2DescPrefix}{" "}
+              <strong className="text-[#0B192C] dark:text-white">
+                {collegeDisplayName} — {activeCollege.branch_code}
+              </strong>{" "}
+              {copy.step2DescMid}{" "}
+              <strong className="text-[#C59B27]">
+                {activeCollege.quota_applied}
+              </strong>
+              . {copy.step2DescSuffix}
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+              <div className="rounded-xl bg-[#FAF8F5] p-2.5 dark:bg-[#0B192C]">
+                <span className="text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
+                  {copy.netFeeLabel}
+                </span>
+                <p className="mt-0.5 font-bold text-[#0B192C] dark:text-white">
+                  ₹{activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF8F5] p-2.5 dark:bg-[#0B192C]">
+                <span className="text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
+                  {copy.medianPkgLabel}
+                </span>
+                <p className="mt-0.5 font-bold text-emerald-700 dark:text-emerald-400">
+                  ₹{activeCollege.nirf_median_package_lpa} LPA
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF8F5] p-2.5 dark:bg-[#0B192C]">
+                <span className="text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
+                  {copy.placementLabel}
+                </span>
+                <p className="mt-0.5 font-bold text-[#0B192C] dark:text-white">
+                  {activeCollege.three_year_placement_pct}%
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF8F5] p-2.5 dark:bg-[#0B192C]">
+                <span className="text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
+                  {copy.roiLabel}
+                </span>
+                <p className="mt-0.5 font-bold text-[#C59B27]">
+                  {activeCollege.roi_score}%
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2.5 border-t border-[#E6DFD3] pt-4 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => setSeatLocked(true)}
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                  seatLocked
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#0B192C] text-[#FAF8F5] hover:bg-[#132743] dark:bg-[#C59B27] dark:text-[#0B192C]"
+                }`}
+              >
+                <Lock className="h-4 w-4" />
+                <span>
+                  {seatLocked ? copy.seatLockedBadge : copy.confirmSeatBtn}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  downloadProvisionalAdmissionLetterPdf(student, activeCollege)
+                }
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#C59B27] bg-[#FAF8F5] px-3.5 py-2.5 text-xs font-bold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:bg-[#0B192C] dark:text-[#FAF8F5]"
+              >
+                <FileDown className="h-4 w-4 text-[#C59B27]" />
+                <span>{copy.downloadLetterBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareWhatsapp}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+              >
+                <Share2 className="h-4 w-4" />
+                <span>{copy.whatsappBtn}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Subtle Switcher for Additional Top Secured Options */}
+      {colleges.length > 1 && (
+        <section className="rounded-2xl border border-[#E6DFD3] bg-white/80 p-4 dark:border-slate-800 dark:bg-[#132743]/70">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
+            {copy.backupTitle}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {colleges.map((col) => {
+              const active = col.id === activeCollege.id;
+              return (
+                <button
+                  key={col.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(col.id);
+                    setSeatLocked(false);
+                    setFeePaid(false);
+                  }}
+                  className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-[#0B192C] text-[#FAF8F5] ring-1 ring-[#C59B27] dark:bg-[#C59B27] dark:text-[#0B192C]"
+                      : "border border-[#E6DFD3] bg-[#FAF8F5] text-[#0B192C] hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
+                  }`}
+                >
+                  {col.short_name} ({col.branch_code}) • {col.match_probability_pct}%
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Pre-Filled Form Review Modal */}
+      {showFormModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-[#C59B27]/40 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#132743]">
+            <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-3 dark:border-slate-700">
+              <h3 className="text-base font-bold text-[#0B192C] dark:text-white">
+                {copy.modalTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowFormModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5 text-xs">
+              {[
+                ["Candidate Name", student.full_name],
+                ["Mobile / WhatsApp", student.phone],
+                ["Domicile & Category", `${student.state} (${student.category})`],
+                ["12th PCM % / JEE Rank", `${student.pcm_percent}% | CRL ${student.jee_main_crl_rank.toLocaleString("en-IN")}`],
+                ["Institution & Branch", `${activeCollege.short_name} — ${activeCollege.branch_name}`],
+                ["Counselling Portal", activeCollege.counselling_authority],
+                ["Quota & Fee Waiver", activeCollege.quota_applied],
+                ["Official Fee Payable", `₹${activeCollege.counselling_fee_inr.toLocaleString("en-IN")}`],
+              ].map(([k, v]) => (
+                <div
+                  key={k}
+                  className="flex items-center justify-between gap-4 rounded-xl bg-[#FAF8F5] px-3.5 py-2.5 dark:bg-[#0B192C]"
+                >
+                  <span className="text-[#0B192C]/65 dark:text-[#FAF8F5]/65">{k}</span>
+                  <span className="text-right font-bold text-[#0B192C] dark:text-white">
+                    {v}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowFormModal(false)}
+                className="min-h-[40px] rounded-xl border border-[#E6DFD3] px-4 py-2 text-xs font-semibold text-[#0B192C] dark:border-slate-700 dark:text-[#FAF8F5]"
+              >
+                {copy.modalClose}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFeePaid(true);
+                  setShowFormModal(false);
+                }}
+                className="min-h-[40px] rounded-xl bg-[#0B192C] px-4 py-2 text-xs font-bold text-[#FAF8F5] dark:bg-[#C59B27] dark:text-[#0B192C]"
+              >
+                {copy.modalConfirmPay}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

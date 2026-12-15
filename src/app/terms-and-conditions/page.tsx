@@ -30,8 +30,9 @@ export default function TermsPage() {
       </h2>
       <p>
         Users must not upload forged certificates or misuse college nodal officer
-        outreach tools for spam. Maintained by Sandeep K. Tripathi (Bhopal /
-        Narmadapuram, MP).
+        outreach tools for spam. Conceptualized &amp; Developed by Sandeep K.
+        Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator), Bhopal /
+        Narmadapuram, MP.
       </p>
     </LegalPageShell>
   );

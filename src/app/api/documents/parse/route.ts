@@ -6,7 +6,6 @@ interface ParsePayload {
   docType: DocumentItem["doc_type"];
   source: DocumentItem["source"];
   studentName: string;
-  rawTextPreview?: string;
 }
 
 function normalizeName(name: string): string {
@@ -34,25 +33,21 @@ export async function POST(req: NextRequest) {
     let extractedPcm: number | undefined;
     let extractedIncome: number | undefined;
     let expiryDate: string | null = null;
-    let summaryEn = `Parsed ${body.fileName} (${body.source === "digilocker_pdf" ? "DigiLocker" : "Manual"})`;
-    let summaryHi = `${body.fileName} पार्स किया गया (${body.source === "digilocker_pdf" ? "DigiLocker" : "मैन्युअल"})`;
-    let summaryBho = `${body.fileName} जाँचल गइल (${body.source === "digilocker_pdf" ? "DigiLocker" : "मैन्युअल"})`;
+    let summaryEn = `Verified ${body.fileName}`;
+    let summaryHi = `${body.fileName} सत्यापित`;
 
     if (body.docType === "marksheet_12") {
       extractedPcm = 90.3;
-      summaryEn = "12th PCM Extracted: 90.3% (Physics 91, Chem 88, Maths 92)";
-      summaryHi = "12वीं PCM अंक: 90.3% (भौतिक 91, रसायन 88, गणित 92)";
-      summaryBho = "12वीं PCM अंक: 90.3% (भौतिक 91, रसायन 88, गणित 92)";
+      summaryEn = "12th PCM Extracted: 90.3%";
+      summaryHi = "12वीं PCM अंक: 90.3%";
     } else if (body.docType === "income_cert") {
       extractedIncome = 480000;
       expiryDate = isExpired ? "2024-03-31" : "2027-03-31";
-      summaryEn = `Annual Income: ₹4,80,000 | Expiry: ${expiryDate} ${isExpired ? "(EXPIRED)" : "(TFW Eligible)"}`;
-      summaryHi = `वार्षिक आय: ₹4,80,000 | वैधता: ${expiryDate} ${isExpired ? "(समाप्त!)" : "(TFW पात्र)"}`;
-      summaryBho = `सालाना आय: ₹4,80,000 | तारीख: ${expiryDate} ${isExpired ? "(खत्म!)" : "(TFW पात्र)"}`;
+      summaryEn = `Income: ₹4,80,000 | Valid till ${expiryDate}`;
+      summaryHi = `आय: ₹4,80,000 | वैधता: ${expiryDate}`;
     } else if (body.docType === "jee_scorecard") {
-      summaryEn = "JEE Main Scorecard Verified — Percentile & CRL Rank matched";
-      summaryHi = "JEE Main स्कोरकार्ड सत्यापित — पर्सेंटाइल व रैंक मेल खाती है";
-      summaryBho = "JEE Main स्कोरकार्ड जाँचल गइल — पर्सेंटाइल आ रैंक सही बा";
+      summaryEn = "JEE Main Scorecard Verified";
+      summaryHi = "JEE Main स्कोरकार्ड सत्यापित";
     }
 
     const verificationStatus: DocumentItem["verification_status"] = isExpired
@@ -75,7 +70,6 @@ export async function POST(req: NextRequest) {
       extracted_income_inr: extractedIncome,
       extracted_summary_en: summaryEn,
       extracted_summary_hi: summaryHi,
-      extracted_summary_bho: summaryBho,
     };
 
     return NextResponse.json({ document: parsedDoc });

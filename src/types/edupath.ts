@@ -1,15 +1,6 @@
-export type Language = "en" | "hi" | "bho";
+export type Language = "en" | "hi";
 
 export type Category = "GEN" | "OBC" | "SC" | "ST" | "EWS";
-
-export type AgentName =
-  | "agent_1_eligibility"
-  | "agent_2_exam_radar"
-  | "agent_3_college_roi"
-  | "agent_4_outreach"
-  | "agent_5_advisor";
-
-export type AgentStatus = "idle" | "running" | "completed" | "failed";
 
 export interface StudentProfile {
   full_name: string;
@@ -52,43 +43,12 @@ export interface DocumentItem {
   extracted_income_inr?: number;
   extracted_summary_en: string;
   extracted_summary_hi: string;
-  extracted_summary_bho: string;
-}
-
-export interface ExamItem {
-  id: string;
-  code: string;
-  name_en: string;
-  name_hi: string;
-  name_bho: string;
-  conducting_body: string;
-  exam_level: "national" | "state" | "private" | "counselling";
-  registration_deadline: string;
-  exam_date: string;
-  application_fee_gen: number;
-  application_fee_reserved: number;
-  required_docs: string[];
-  eligible: boolean;
-  eligibility_reason_en: string;
-  eligibility_reason_hi: string;
-  eligibility_reason_bho: string;
-  status: "open" | "closing_soon" | "upcoming" | "closed";
-  official_url: string;
-}
-
-export interface NodalOfficer {
-  name: string;
-  designation: string;
-  phone: string;
-  email: string;
-  clc_desk_hours: string;
 }
 
 export interface CollegeCatalogItem {
   id: string;
   name_en: string;
   name_hi: string;
-  name_bho: string;
   short_name: string;
   city: string;
   state: string;
@@ -96,6 +56,7 @@ export interface CollegeCatalogItem {
   nirf_rank: number | null;
   aicte_approved: boolean;
   counselling_authority: string;
+  counselling_fee_inr: number;
   branch_code: string;
   branch_name: string;
   annual_tuition_fee_inr: number;
@@ -113,7 +74,7 @@ export interface CollegeCatalogItem {
   three_year_placement_pct: number;
   vacant_seats_spot_clc: number;
   admission_email: string;
-  nodal_officer: NodalOfficer;
+  campus_image_url: string;
 }
 
 export interface CollegeMatch extends CollegeCatalogItem {
@@ -123,32 +84,7 @@ export interface CollegeMatch extends CollegeCatalogItem {
   roi_score: number;
   tier_bucket: "dream" | "target" | "backup";
   match_probability_pct: number;
-  outreach_status: "not_sent" | "drafted" | "sent" | "replied" | "provisional_offer" | "confirmed";
-  outreach_subject?: string;
-  outreach_body?: string;
-  reply_summary_en?: string;
-  reply_summary_hi?: string;
-  reply_summary_bho?: string;
-  provisional_offer_code?: string;
-}
-
-export interface AgentPipelineState {
-  id: AgentName;
-  step: number;
-  title_en: string;
-  title_hi: string;
-  title_bho: string;
-  status: AgentStatus;
-  summary_en: string;
-  summary_hi: string;
-  summary_bho: string;
-}
-
-export interface SemesterRoadmapItem {
-  semester: number;
-  title_en: string;
-  title_hi: string;
-  title_bho: string;
-  skills: string[];
-  target_milestone: string;
+  quota_applied: string;
+  outreach_status: "sent" | "provisional_offer" | "confirmed";
+  provisional_offer_code: string;
 }
