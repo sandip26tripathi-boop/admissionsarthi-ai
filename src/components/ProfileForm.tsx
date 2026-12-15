@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, IndianRupee, Save, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, IndianRupee, Lock, ShieldCheck } from "lucide-react";
 import { Category, Language, StudentProfile } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 
@@ -27,6 +27,10 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
   const [form, setForm] = useState<StudentProfile>(profile);
   const [savedBanner, setSavedBanner] = useState(false);
 
+  useEffect(() => {
+    setForm(profile);
+  }, [profile]);
+
   const isTfwEligible = form.annual_family_income_inr <= 800000;
 
   const toggleBranch = (code: string) => {
@@ -45,25 +49,32 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
     e.preventDefault();
     onSave(form);
     setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 3000);
+    setTimeout(() => setSavedBanner(false), 3500);
   };
+
+  const inputClass =
+    "w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-blue-900";
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6"
     >
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">{copy.title}</h2>
-          <p className="mt-0.5 text-sm text-slate-500">{copy.subtitle}</p>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            {copy.title}
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            {copy.subtitle}
+          </p>
         </div>
 
         <div
           className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
             isTfwEligible
-              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-              : "bg-slate-100 text-slate-600"
+              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800"
+              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
           }`}
         >
           <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -73,7 +84,7 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.fullName}
           </label>
           <input
@@ -81,12 +92,12 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
             required
             value={form.full_name}
             onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.dob}
           </label>
           <input
@@ -94,48 +105,60 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
             required
             value={form.dob}
             onChange={(e) => setForm({ ...form, dob: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            {copy.phone}
+          </label>
+          <input
+            type="tel"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.state}
           </label>
           <select
             value={form.state}
             onChange={(e) => setForm({ ...form, state: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           >
             <option value="Madhya Pradesh">Madhya Pradesh</option>
             <option value="Uttar Pradesh">Uttar Pradesh</option>
+            <option value="Bihar">Bihar</option>
             <option value="Maharashtra">Maharashtra</option>
             <option value="Rajasthan">Rajasthan</option>
             <option value="Delhi">Delhi</option>
-            <option value="Karnataka">Karnataka</option>
           </select>
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.district}
           </label>
           <input
             type="text"
             value={form.district}
             onChange={(e) => setForm({ ...form, district: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.category}
           </label>
           <select
             value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           >
             {CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -146,11 +169,11 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.income}
           </label>
           <div className="relative">
-            <IndianRupee className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <IndianRupee className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
             <input
               type="number"
               min={0}
@@ -159,13 +182,13 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
               onChange={(e) =>
                 setForm({ ...form, annual_family_income_inr: Number(e.target.value) })
               }
-              className="w-full rounded-lg border border-slate-300 py-2 pl-8 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className={`${inputClass} pl-8`}
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.board}
           </label>
           <select
@@ -176,7 +199,7 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
                 board: e.target.value as StudentProfile["board"],
               })
             }
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           >
             <option value="MPBSE">MPBSE (MP Board)</option>
             <option value="CBSE">CBSE</option>
@@ -186,41 +209,7 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            {copy.class10}
-          </label>
-          <input
-            type="number"
-            step="0.1"
-            min={0}
-            max={100}
-            value={form.class_10_percent}
-            onChange={(e) =>
-              setForm({ ...form, class_10_percent: Number(e.target.value) })
-            }
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            {copy.class12}
-          </label>
-          <input
-            type="number"
-            step="0.1"
-            min={0}
-            max={100}
-            value={form.class_12_expected_percent}
-            onChange={(e) =>
-              setForm({ ...form, class_12_expected_percent: Number(e.target.value) })
-            }
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.pcm}
           </label>
           <input
@@ -230,12 +219,12 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
             max={100}
             value={form.pcm_percent}
             onChange={(e) => setForm({ ...form, pcm_percent: Number(e.target.value) })}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.jeePercentile}
           </label>
           <input
@@ -247,12 +236,12 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
             onChange={(e) =>
               setForm({ ...form, jee_main_percentile: Number(e.target.value) })
             }
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.jeeRank}
           </label>
           <input
@@ -262,12 +251,12 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
             onChange={(e) =>
               setForm({ ...form, jee_main_crl_rank: Number(e.target.value) })
             }
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {copy.budget}: ₹{form.max_annual_budget_inr.toLocaleString("en-IN")}
           </label>
           <input
@@ -279,13 +268,13 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
             onChange={(e) =>
               setForm({ ...form, max_annual_budget_inr: Number(e.target.value) })
             }
-            className="mt-2 w-full accent-blue-600"
+            className="mt-3 w-full accent-blue-600"
           />
         </div>
       </div>
 
       <div className="mt-5">
-        <label className="mb-2 block text-xs font-semibold text-slate-700">
+        <label className="mb-2 block text-xs font-semibold text-slate-700 dark:text-slate-300">
           {copy.branches}
         </label>
         <div className="flex flex-wrap gap-2">
@@ -296,10 +285,10 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
                 key={b.code}
                 type="button"
                 onClick={() => toggleBranch(b.code)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
                     ? "bg-blue-600 text-white shadow-sm"
-                    : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 }`}
               >
                 {b.label}
@@ -309,9 +298,9 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
         {savedBanner ? (
-          <div className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="h-4 w-4" />
             <span>{copy.savedToast}</span>
           </div>
@@ -321,9 +310,9 @@ export function ProfileForm({ lang, profile, onSave }: ProfileFormProps) {
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 sm:w-auto"
         >
-          <Save className="h-4 w-4" />
+          <Lock className="h-4 w-4" />
           <span>{copy.saveBtn}</span>
         </button>
       </div>

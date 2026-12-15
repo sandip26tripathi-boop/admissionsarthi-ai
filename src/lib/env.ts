@@ -21,7 +21,10 @@ export function getServerEnv() {
     geminiApiKey: process.env.GEMINI_API_KEY ?? "",
     resendApiKey: process.env.RESEND_API_KEY ?? "",
     resendFromEmail:
-      process.env.RESEND_FROM_EMAIL ?? "admissions@edupath.example.com",
-    appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+      process.env.RESEND_FROM_EMAIL ?? "admissions@admissionsarthi.in",
+    razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "",
+    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
+    appUrl:
+      process.env.NEXT_PUBLIC_APP_URL ?? "https://admissionsarthi-ai.vercel.app",
   };
 }
