@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -67,6 +67,10 @@ export function OnboardingSection({
   const [isParsing, setIsParsing] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setForm(profile);
+  }, [profile]);
+
   const isTfwEligible =
     form.annual_family_income_inr !== null &&
     form.annual_family_income_inr <= 800000;
@@ -121,6 +125,7 @@ export function OnboardingSection({
       !form.dob ||
       !form.gender ||
       !form.phone.trim() ||
+      !form.email.trim() ||
       !form.state ||
       !form.category ||
       form.annual_family_income_inr === null ||
@@ -204,7 +209,7 @@ export function OnboardingSection({
         </div>
       </section>
 
-      {/* Blank, Mandatory & Smart Conditional Form */}
+      {/* Blank, Mandatory & Smart Conditional Onboarding Form */}
       <section className="rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743] sm:p-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4 dark:border-slate-700">
           <div>
@@ -240,7 +245,6 @@ export function OnboardingSection({
         )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          {/* Personal, Quota & Location Fields */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className={labelClass}>
@@ -253,6 +257,36 @@ export function OnboardingSection({
                 placeholder={copy.fields.fullNamePlaceholder}
                 value={form.full_name}
                 onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>
+                {copy.fields.phone}
+                {requiredStar}
+              </label>
+              <input
+                type="tel"
+                required
+                placeholder={copy.fields.phonePlaceholder}
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>
+                {copy.fields.email}
+                {requiredStar}
+              </label>
+              <input
+                type="email"
+                required
+                placeholder={copy.fields.emailPlaceholder}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className={inputClass}
               />
             </div>
@@ -289,21 +323,6 @@ export function OnboardingSection({
                 <option value="Male">{copy.fields.male}</option>
                 <option value="Other">{copy.fields.other}</option>
               </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.phone}
-                {requiredStar}
-              </label>
-              <input
-                type="tel"
-                required
-                placeholder={copy.fields.phonePlaceholder}
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className={inputClass}
-              />
             </div>
 
             <div>
@@ -526,7 +545,7 @@ export function OnboardingSection({
             </div>
           </div>
 
-          {/* Conditional Block 2: JEE / Entrance Status + Preferred Admission Region */}
+          {/* Conditional Block 2: JEE / Entrance Status + Region */}
           <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F5] p-4 dark:border-slate-700 dark:bg-[#0B192C]/70">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <div>

@@ -11,14 +11,14 @@ export const metadata: Metadata = {
     template: "%s | AdmissionSarthi AI",
   },
   description:
-    "Enter your details once. AdmissionSarthi AI silently fills forms, matches top AICTE/NIRF colleges, secures your engineering seat, and alerts you only for final fee payment and confirmation.",
+    "Submit your details once. AdmissionSarthi AI silently fills your forms, builds your counselling choices, secures your engineering seat, and alerts you only for final fee payment & confirmation.",
   keywords: [
     "AdmissionSarthi AI",
     "Autonomous College Admission",
     "MP DTE Counselling",
     "JEE Main Seat Allotment",
     "TFW MMVY Scholarship",
-    "MANIT Bhopal SGSITS IET DAVV JEC LNCT",
+    "CLC Spot Round",
   ],
   openGraph: {
     type: "website",
@@ -36,6 +36,56 @@ export const metadata: Metadata = {
   },
 };
 
+const jsonLdSchemas = [
+  {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    name: "AdmissionSarthi AI",
+    url: appUrl,
+    description:
+      "Autonomous Class 12 PCM & JEE engineering admission engine with TFW, MMVY, Female Supernumerary, and CLC Spot round support.",
+    founder: {
+      "@type": "Person",
+      name: "Sandeep K. Tripathi",
+      jobTitle: "Senior Educator (M.Sc. Mathematics, M.A., B.Ed.)",
+    },
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Bhopal / Narmadapuram",
+      addressRegion: "Madhya Pradesh",
+      addressCountry: "IN",
+    },
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: "+91-9039757766",
+      email: "ask.sandeepktripathi@gmail.com",
+      contactType: "admissions support",
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: "How does AdmissionSarthi AI work for 12th Appearing students without a JEE rank?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "When you select 12th Appearing and Result Awaited, our backend tracks JEE, State CET, BITSAT, and VITEEE deadlines, pre-fills registration forms, and activates your Zero-Drop Plan-B shield.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Are TFW, MMVY, and Female Supernumerary quotas checked automatically?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes. Based on Gender, Home State, Board %, and Family Income, the engine unlocks TFW, MP MMVY, Female Supernumerary seats, and AICTE Pragati scholarships automatically.",
+        },
+      },
+    ],
+  },
+];
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -44,6 +94,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen antialiased selection:bg-[#C59B27]/25">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchemas) }}
+        />
         {children}
       </body>
     </html>

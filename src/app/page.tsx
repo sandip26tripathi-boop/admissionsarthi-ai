@@ -9,11 +9,15 @@ import {
 } from "@/types/edupath";
 import { EMPTY_STUDENT_PROFILE } from "@/lib/mock-data";
 import { computeAutoAdmissionResult } from "@/lib/match-engine";
+import { getPublicSupabaseEnv } from "@/lib/env";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { OnboardingSection } from "@/components/OnboardingSection";
 import { FinalActionDesk } from "@/components/FinalActionDesk";
+import { FaqAccordion } from "@/components/FaqAccordion";
 import { Footer } from "@/components/Footer";
+import { AiHelpChatbot } from "@/components/AiHelpChatbot";
 
 export default function AdmissionSarthiPage() {
   const [lang, setLang] = useState<Language>("en");
@@ -25,6 +29,7 @@ export default function AdmissionSarthiPage() {
     useState<AutoAdmissionResult | null>(null);
   const [isActivating, setIsActivating] = useState(false);
   const [wipeToast, setWipeToast] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   const copy = t(lang);
 
@@ -33,6 +38,34 @@ export default function AdmissionSarthiPage() {
     if (darkMode) root.classList.add("dark");
     else root.classList.remove("dark");
   }, [darkMode]);
+
+  useEffect(() => {
+    const { isConfigured } = getPublicSupabaseEnv();
+    if (!isConfigured) return;
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      supabase.auth.getUser().then(({ data }) => {
+        if (data.user?.email) {
+          setUserEmail(data.user.email);
+          setStudent((prev) =>
+            prev.email ? prev : { ...prev, email: data.user!.email ?? "" }
+          );
+        }
+      });
+    } catch {
+      // Safe fallback when Supabase client is not active
+    }
+  }, []);
+
+  const handleSignOut = async () => {
+    const { isConfigured } = getPublicSupabaseEnv();
+    if (isConfigured) {
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.signOut();
+    }
+    setUserEmail(null);
+  };
 
   const handleActivateAutoAdmission = async (updatedProfile: StudentProfile) => {
     setStudent(updatedProfile);
@@ -94,6 +127,8 @@ export default function AdmissionSarthiPage() {
         onSelectLang={setLang}
         darkMode={darkMode}
         onToggleDark={() => setDarkMode((prev) => !prev)}
+        userEmail={userEmail}
+        onSignOut={handleSignOut}
       />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
@@ -120,9 +155,12 @@ export default function AdmissionSarthiPage() {
             onEditProfile={() => setStep("onboarding")}
           />
         )}
+
+        <FaqAccordion lang={lang} />
       </main>
 
       <Footer lang={lang} onWipeData={handleWipeData} />
+      <AiHelpChatbot lang={lang} />
     </div>
   );
 }

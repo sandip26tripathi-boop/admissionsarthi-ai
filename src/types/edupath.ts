@@ -70,6 +70,7 @@ export interface CollegeCatalogItem {
   hostel_fee_annual_inr: number;
   tfw_seats_available: boolean;
   mmvy_eligible: boolean;
+  opening_rank_3yr: number;
   closing_rank_gen: number;
   closing_rank_obc: number;
   closing_rank_sc: number;
@@ -81,10 +82,13 @@ export interface CollegeCatalogItem {
   three_year_placement_pct: number;
   vacant_seats_spot_clc: number;
   admission_email: string;
+  nodal_officer_name: string;
+  nodal_officer_phone: string;
   campus_image_url: string;
 }
 
 export interface CollegeMatch extends CollegeCatalogItem {
+  choice_priority: number;
   effective_annual_fee_inr: number;
   total_4yr_net_fee_inr: number;
   closing_rank_applicable: number;
@@ -96,9 +100,51 @@ export interface CollegeMatch extends CollegeCatalogItem {
   provisional_offer_code: string;
 }
 
+export interface BackendProofLog {
+  id: string;
+  timestamp: string;
+  engine: string;
+  action_en: string;
+  action_hi: string;
+  status: "verified" | "dispatched" | "locked";
+}
+
+export interface PlanBPathway {
+  pathway_en: string;
+  pathway_hi: string;
+  backup_college: string;
+  estimated_fee_inr: number;
+  guarantee_note_en: string;
+  guarantee_note_hi: string;
+}
+
 export interface AutoAdmissionResult {
   sarthiApplicationId: string;
   unlockedQuotas: string[];
   trackedExams: string[];
   top5: CollegeMatch[];
+  clcAlerts: CollegeMatch[];
+  planB: PlanBPathway;
+  proofLogs: BackendProofLog[];
+}
+
+export interface AdminLeadRecord {
+  id: string;
+  sarthi_application_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  dob: string;
+  gender: string;
+  state: string;
+  category: string;
+  annual_family_income_inr: number;
+  class_12_status: string;
+  pcm_or_expected_percent: number;
+  jee_status: string;
+  jee_crl_rank: number | null;
+  preferred_branch: string;
+  preferred_region: string;
+  top_matched_college: string;
+  created_at: string;
 }

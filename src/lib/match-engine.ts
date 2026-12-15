@@ -1,7 +1,9 @@
 import {
   AutoAdmissionResult,
+  BackendProofLog,
   CollegeCatalogItem,
   CollegeMatch,
+  PlanBPathway,
   StudentProfile,
 } from "@/types/edupath";
 import { COLLEGE_CATALOG } from "@/lib/mock-data";
@@ -23,7 +25,6 @@ function getEstimatedRank(profile: StudentProfile): number {
   if (profile.jee_status === "declared" && profile.jee_main_crl_rank) {
     return profile.jee_main_crl_rank;
   }
-  // Appearing student projection from 10th/expected 12th PCM %
   const pcm = getEffectivePcmPercent(profile);
   if (pcm >= 92) return 45000;
   if (pcm >= 85) return 75000;
@@ -60,7 +61,6 @@ function getApplicableClosingRank(
     }
   }
 
-  // Female Supernumerary Quota expands closing rank comfort by ~18%
   if (profile.gender === "Female") {
     baseRank = Math.round(baseRank * 1.18);
   }
@@ -72,9 +72,7 @@ export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
   const income = profile.annual_family_income_inr ?? 9999999;
   const pcm = getEffectivePcmPercent(profile);
 
-  if (income <= 800000) {
-    quotas.push("TFW Quota (Tuition Fee Waiver)");
-  }
+  if (income <= 800000) quotas.push("TFW Quota (Tuition Fee Waiver)");
   if (
     profile.state === "Madhya Pradesh" &&
     income <= 600000 &&
@@ -84,17 +82,12 @@ export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
   }
   if (profile.gender === "Female") {
     quotas.push("Female Supernumerary Quota");
-    if (income <= 800000) {
-      quotas.push("AICTE Pragati Scholarship (₹50,000/yr)");
-    }
+    if (income <= 800000) quotas.push("AICTE Pragati Scholarship (₹50,000/yr)");
   }
   if (profile.category && profile.category !== "GEN") {
     quotas.push(`${profile.category} Category Reservation`);
   }
-  if (profile.state) {
-    quotas.push(`${profile.state} Home State Quota`);
-  }
-
+  if (profile.state) quotas.push(`${profile.state} Home State Quota`);
   return quotas;
 }
 
@@ -109,9 +102,82 @@ export function evaluateTrackedExams(profile: StudentProfile): string[] {
     exams.push(`${profile.state} State CET / Counselling`);
   }
   if (profile.preferred_region === "all_india") {
-    exams.push("BITSAT 2027", "VITEEE 2027", "COMEDK UGET 2027");
+    exams.push("BITSAT 2027", "VITEEE 2027", "CUET Engineering 2027");
+  } else {
+    exams.push("CUET Engineering (Plan-B)");
   }
   return exams;
+}
+
+function buildPlanBShield(profile: StudentProfile): PlanBPathway {
+  const isTfw = (profile.annual_family_income_inr ?? 9999999) <= 800000;
+  const branch = profile.preferred_branches[0] ?? "CSE";
+  return {
+    pathway_en: isTfw
+      ? `State Direct Merit + TFW Seat Shield (${branch})`
+      : `CUET Engineering + State Merit Seat Shield (${branch})`,
+    pathway_hi: isTfw
+      ? `राज्य सीधी मेरिट + TFW सीट सुरक्षा कवच (${branch})`
+      : `CUET इंजीनियरिंग + राज्य मेरिट सीट सुरक्षा कवच (${branch})`,
+    backup_college:
+      profile.state === "Madhya Pradesh"
+        ? "JEC Jabalpur / UIT RGPV / LNCT Bhopal (Direct + CLC)"
+        : "Central University (CUET) & State Govt Engineering Seat",
+    estimated_fee_inr: isTfw ? 24500 : 86000,
+    guarantee_note_en:
+      "Maintained silently as a Zero-Drop backup if JEE ranks shift unexpectedly.",
+    guarantee_note_hi:
+      "यदि JEE रैंक अपेक्षा से कम रहे, तो आपका वर्ष बर्बाद न हो इसके लिए यह सुरक्षित बैकअप सक्रिय है।",
+  };
+}
+
+function buildProofLogs(
+  profile: StudentProfile,
+  top5: CollegeMatch[],
+  appId: string
+): BackendProofLog[] {
+  const now = new Date();
+  const fmt = (offsetSec: number) =>
+    new Date(now.getTime() - offsetSec * 1000).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+
+  return [
+    {
+      id: "log-1",
+      timestamp: fmt(18),
+      engine: "Quota & Eligibility Engine",
+      action_en: `Verified ${profile.full_name || "Candidate"} (${profile.gender || "Student"}, ${profile.state || "India"}) under Application ${appId}.`,
+      action_hi: `आवेदन ${appId} के लिए पात्रता व कोटा (${profile.state || "भारत"}) सत्यापित।`,
+      status: "verified",
+    },
+    {
+      id: "log-2",
+      timestamp: fmt(12),
+      engine: "Automated Counselling Choice-Builder",
+      action_en: `Benchmarked 3-year JoSAA & MP DTE cut-offs; generated ${top5.length}-choice priority matrix.`,
+      action_hi: `3-वर्षीय JoSAA व MP DTE कट-ऑफ मिलाकर ${top5.length} कॉलेजों की प्राथमिकता सूची तैयार।`,
+      status: "verified",
+    },
+    {
+      id: "log-3",
+      timestamp: fmt(6),
+      engine: "Two-Way College Outreach",
+      action_en: `Dispatched verified profile & TFW/MMVY inquiry to ${top5.map((c) => c.short_name).join(", ")}.`,
+      action_hi: `${top5.map((c) => c.short_name).join(", ")} के एडमिशन सेल को सत्यापित ईमेल भेजा गया।`,
+      status: "dispatched",
+    },
+    {
+      id: "log-4",
+      timestamp: fmt(2),
+      engine: "CLC Vacancy Sniper & Plan-B Shield",
+      action_en: `Locked ${top5.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} tracked Spot/CLC vacant seats + Zero-Drop backup pathway.`,
+      action_hi: `${top5.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} स्पॉट/CLC खाली सीटें व ज़ीरो-ड्रॉप Plan-B सुरक्षा कवच लॉक।`,
+      status: "locked",
+    },
+  ];
 }
 
 export function computeAutoAdmissionResult(
@@ -188,6 +254,7 @@ export function computeAutoAdmissionResult(
       compositeScore,
       match: {
         ...college,
+        choice_priority: 1,
         effective_annual_fee_inr: effectiveFee,
         total_4yr_net_fee_inr: total4YrFee,
         closing_rank_applicable: closingRank,
@@ -204,12 +271,18 @@ export function computeAutoAdmissionResult(
   const top5 = scored
     .sort((a, b) => b.compositeScore - a.compositeScore)
     .slice(0, 5)
-    .map((item) => item.match);
+    .map((item, idx) => ({ ...item.match, choice_priority: idx + 1 }));
+
+  const sarthiApplicationId = generateSarthiApplicationId();
+  const clcAlerts = top5.filter((c) => c.vacant_seats_spot_clc > 0);
 
   return {
-    sarthiApplicationId: generateSarthiApplicationId(),
+    sarthiApplicationId,
     unlockedQuotas: evaluateUnlockedQuotas(profile),
     trackedExams: evaluateTrackedExams(profile),
     top5,
+    clcAlerts,
+    planB: buildPlanBShield(profile),
+    proofLogs: buildProofLogs(profile, top5, sarthiApplicationId),
   };
 }

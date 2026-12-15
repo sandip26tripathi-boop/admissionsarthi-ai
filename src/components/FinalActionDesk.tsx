@@ -4,19 +4,25 @@ import { useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
-  BellRing,
   CheckCircle2,
+  ClipboardList,
   CreditCard,
   FileDown,
+  FileSpreadsheet,
   FileText,
   Lock,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { AutoAdmissionResult, Language, StudentProfile } from "@/types/edupath";
 import { t } from "@/lib/i18n";
-import { downloadProvisionalAdmissionLetterPdf } from "@/lib/pdf-generator";
+import {
+  downloadChoiceFillingCsv,
+  downloadClcSpotApplicationPdf,
+  downloadProvisionalAdmissionLetterPdf,
+} from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
 
 interface FinalActionDeskProps {
@@ -37,6 +43,7 @@ export function FinalActionDesk({
   const [feePaid, setFeePaid] = useState(false);
   const [seatLocked, setSeatLocked] = useState(false);
   const [showFormModal, setShowFormModal] = useState(false);
+  const [showLogsModal, setShowLogsModal] = useState(false);
 
   const activeCollege =
     result.top5.find((c) => c.id === selectedId) ?? result.top5[0];
@@ -62,38 +69,57 @@ export function FinalActionDesk({
 
   return (
     <div className="space-y-6">
-      {/* Calm "Auto-Admission Active" Confirmation View */}
+      {/* 3-State Minimal Dashboard Header */}
       <section className="rounded-3xl border border-[#C59B27]/40 bg-[#0B192C] p-6 text-[#FAF8F5] shadow-lg sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/40">
-                <BellRing className="h-3.5 w-3.5" />
-                {copy.activeBadge}
-              </span>
-              <span className="rounded-full border border-[#C59B27]/50 bg-[#C59B27]/15 px-3 py-1 font-mono text-xs font-bold text-[#D4AF37]">
-                {copy.appIdLabel}: {result.sarthiApplicationId}
-              </span>
-            </div>
-
-            <h1 className="text-xl font-bold text-white sm:text-2xl">
-              {copy.activeTitle}
-            </h1>
-            <p className="max-w-3xl text-sm leading-relaxed text-[#FAF8F5]/80">
-              {isAwaited ? copy.activeDescAwaited : copy.activeDescDeclared}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="rounded-full border border-[#C59B27]/50 bg-[#C59B27]/15 px-3.5 py-1 font-mono text-xs font-bold text-[#D4AF37]">
+              {copy.appIdLabel}: {result.sarthiApplicationId}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowLogsModal(true)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
+            >
+              <ClipboardList className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <span>{copy.viewLogsBtn}</span>
+            </button>
           </div>
 
           <button
             type="button"
             onClick={onEditProfile}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{copy.editDetails}</span>
           </button>
         </div>
 
+        {/* Calm 3-Stage Status Tracker */}
+        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
+          {copy.stages.map((label, idx) => (
+            <div
+              key={label}
+              className={`rounded-2xl border p-3.5 text-xs ${
+                idx === 2
+                  ? "border-[#C59B27] bg-[#C59B27]/15 text-white"
+                  : "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
+              }`}
+            >
+              <div className="flex items-start gap-2 font-semibold leading-relaxed">
+                <CheckCircle2
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    idx === 2 ? "text-[#D4AF37]" : "text-emerald-400"
+                  }`}
+                />
+                <span>{label}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Unlocked Quotas + Zero-Drop Plan-B Shield */}
         <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/10 pt-5 md:grid-cols-2">
           <div>
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
@@ -112,20 +138,20 @@ export function FinalActionDesk({
             </div>
           </div>
 
-          <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
-              {copy.trackedExamsLabel}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {result.trackedExams.map((ex) => (
-                <span
-                  key={ex}
-                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-[#FAF8F5]/90"
-                >
-                  {ex}
-                </span>
-              ))}
+          <div className="rounded-2xl border border-white/15 bg-white/5 p-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
+              <ShieldAlert className="h-3.5 w-3.5" />
+              <span>{copy.planBLabel}</span>
             </div>
+            <p className="mt-1 text-xs font-semibold text-white">
+              {lang === "hi" ? result.planB.pathway_hi : result.planB.pathway_en}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#FAF8F5]/75">
+              {result.planB.backup_college} •{" "}
+              {lang === "hi"
+                ? result.planB.guarantee_note_hi
+                : result.planB.guarantee_note_en}
+            </p>
           </div>
         </div>
       </section>
@@ -163,6 +189,39 @@ export function FinalActionDesk({
               </strong>{" "}
               {copy.step1DescSuffix}
             </p>
+
+            {/* Choice-Filling CSV + CLC Spot Form Exports */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadChoiceFillingCsv(
+                    student,
+                    result.top5,
+                    result.sarthiApplicationId
+                  )
+                }
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#C59B27]" />
+                <span>{copy.choiceCsvBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  downloadClcSpotApplicationPdf(
+                    student,
+                    activeCollege,
+                    result.sarthiApplicationId
+                  )
+                }
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
+              >
+                <FileDown className="h-3.5 w-3.5 text-[#C59B27]" />
+                <span>{copy.clcPdfBtn}</span>
+              </button>
+            </div>
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3 border-t border-[#E6DFD3] pt-5 dark:border-slate-700">
@@ -331,7 +390,8 @@ export function FinalActionDesk({
                       : "border border-[#E6DFD3] bg-[#FAF8F5] text-[#0B192C] hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5]"
                   }`}
                 >
-                  {col.short_name} ({col.branch_code}) • {col.match_probability_pct}%
+                  #{col.choice_priority} {col.short_name} ({col.branch_code}) •{" "}
+                  {col.match_probability_pct}%
                 </button>
               );
             })}
@@ -339,6 +399,7 @@ export function FinalActionDesk({
         </section>
       )}
 
+      {/* Pre-Filled Form Modal */}
       {showFormModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-3xl border border-[#C59B27]/40 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#132743]">
@@ -359,6 +420,7 @@ export function FinalActionDesk({
               {[
                 ["Sarthi Application ID", result.sarthiApplicationId],
                 ["Candidate Name", student.full_name],
+                ["Email & Phone", `${student.email} | ${student.phone}`],
                 ["DOB & Gender", `${student.dob} | ${student.gender}`],
                 ["Domicile & Category", `${student.state} (${student.category})`],
                 [
@@ -366,12 +428,6 @@ export function FinalActionDesk({
                   student.class_12_status === "passed"
                     ? `12th Passed (${student.pcm_percent ?? 0}% PCM)`
                     : `12th Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${student.class_12_expected_percent ?? 0}%)`,
-                ],
-                [
-                  "JEE / Entrance Status",
-                  student.jee_status === "declared"
-                    ? `${student.jee_main_percentile ?? 0} %ile | CRL ${student.jee_main_crl_rank ?? 0}`
-                    : "Appearing / Result Awaited (Auto-Exam Tracking Active)",
                 ],
                 [
                   "Target Institution",
@@ -409,6 +465,45 @@ export function FinalActionDesk({
               >
                 {copy.modalConfirmPay}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Proof-of-Work Backend Activity Log Modal */}
+      {showLogsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-[#C59B27]/40 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#132743]">
+            <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-3 dark:border-slate-700">
+              <h3 className="text-base font-bold text-[#0B192C] dark:text-white">
+                {copy.logsModalTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowLogsModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {result.proofLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F5] p-3.5 text-xs dark:border-slate-700 dark:bg-[#0B192C]"
+                >
+                  <div className="flex items-center justify-between font-bold text-[#0B192C] dark:text-[#D4AF37]">
+                    <span>{log.engine}</span>
+                    <span className="font-mono text-[11px] text-[#0B192C]/60 dark:text-[#FAF8F5]/60">
+                      {log.timestamp}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#0B192C]/80 dark:text-[#FAF8F5]/85">
+                    {lang === "hi" ? log.action_hi : log.action_en}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
