@@ -3,7 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-size: 16px;
+  }
+
   body {
-    @apply bg-[#FAF8F5] text-[#0B192C] antialiased transition-colors duration-200 dark:bg-[#07111E] dark:text-[#FAF8F5];
+    @apply bg-[#F6F1E7] text-[#2C1810] text-base leading-[1.6] antialiased transition-colors duration-200 dark:bg-[#140D0A] dark:text-[#F6F1E7];
   }
 }

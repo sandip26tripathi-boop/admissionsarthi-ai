@@ -104,36 +104,35 @@ export default function AdminLeadsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#0B192C] dark:bg-[#07111E] dark:text-[#FAF8F5]">
-      <header className="border-b border-[#E6DFD3] bg-white dark:border-slate-800 dark:bg-[#0B192C]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+    <div className="min-h-screen bg-[#F6F1E7] text-[#2C1810] dark:bg-[#140D0A] dark:text-[#F6F1E7]">
+      <header className="border-b border-[#E5D9C5] bg-[#FFFDF9] dark:border-[#3A251B] dark:bg-[#221611]">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold hover:text-[#C59B27]"
+            className="inline-flex items-center gap-2 text-base font-semibold hover:text-[#B47B2B]"
           >
-            <ArrowLeft className="h-4 w-4 text-[#C59B27]" />
+            <ArrowLeft className="h-4 w-4 text-[#B47B2B]" />
             <span>Back to AdmissionSarthi AI</span>
           </Link>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C59B27]">
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B47B2B]">
             <ShieldCheck className="h-4 w-4" />
             Admin Lead Export
           </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 lg:px-8">
         {!authorizedEmail ? (
-          <div className="mx-auto max-w-md rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743]">
-            <div className="flex items-center gap-2 text-[#0B192C] dark:text-white">
-              <Lock className="h-5 w-5 text-[#C59B27]" />
-              <h1 className="text-lg font-bold">Protected Admin Access</h1>
+          <div className="mx-auto max-w-md rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-7 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+            <div className="flex items-center gap-2.5 text-[#2C1810] dark:text-[#FFFDF9]">
+              <Lock className="h-5 w-5 text-[#B47B2B]" />
+              <h1 className="text-xl font-bold">Protected Admin Access</h1>
             </div>
-            <p className="mt-2 text-xs text-[#0B192C]/70 dark:text-[#FAF8F5]/75">
-              Restricted exclusively to <strong>{ADMIN_EMAIL}</strong>. Sign in with
-              Google on the home page or verify your admin email below.
+            <p className="mt-2.5 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+              Restricted exclusively to <strong>{ADMIN_EMAIL}</strong>.
             </p>
             {error && (
-              <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+              <p className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700">
                 {error}
               </p>
             )}
@@ -142,7 +141,7 @@ export default function AdminLeadsPage() {
                 e.preventDefault();
                 loadLeads(emailInput.trim());
               }}
-              className="mt-4 space-y-3"
+              className="mt-5 space-y-3"
             >
               <input
                 type="email"
@@ -150,76 +149,76 @@ export default function AdminLeadsPage() {
                 placeholder="Enter authorized admin email"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0B192C]"
+                className="min-h-[48px] w-full rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-2 text-base dark:border-[#3A251B] dark:bg-[#140D0A]"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="min-h-[42px] w-full rounded-xl bg-[#0B192C] px-4 py-2 text-xs font-bold text-[#FAF8F5] dark:bg-[#C59B27] dark:text-[#0B192C]"
+                className="min-h-[48px] w-full rounded-xl bg-[#2C1810] px-4 py-2 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
               >
                 {loading ? "Verifying..." : "Unlock Admin Leads"}
               </button>
             </form>
           </div>
         ) : (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#E6DFD3] bg-white p-6 dark:border-slate-800 dark:bg-[#132743]">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
               <div>
-                <h1 className="text-xl font-bold">Registered Student Leads</h1>
-                <p className="text-xs text-[#0B192C]/65 dark:text-[#FAF8F5]/70">
+                <h1 className="text-2xl font-bold">Registered Student Leads</h1>
+                <p className="text-base text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
                   Authorized as {authorizedEmail} • {leads.length} record(s)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleExportExcelCsv}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0B192C] px-4 py-2 text-xs font-bold text-[#FAF8F5] dark:bg-[#C59B27] dark:text-[#0B192C]"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#2C1810] px-5 py-2.5 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
               >
-                <Download className="h-4 w-4" />
+                <Download className="h-5 w-5" />
                 <span>Export Excel / CSV</span>
               </button>
             </div>
 
-            <div className="overflow-x-auto rounded-3xl border border-[#E6DFD3] bg-white shadow-sm dark:border-slate-800 dark:bg-[#132743]">
-              <table className="w-full min-w-[760px] text-left text-xs">
+            <div className="overflow-x-auto rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+              <table className="w-full min-w-[760px] text-left text-[15px]">
                 <thead>
-                  <tr className="border-b border-[#E6DFD3] bg-[#FAF8F5] dark:border-slate-700 dark:bg-[#0B192C]">
-                    <th className="p-3.5 font-bold">Sarthi ID</th>
-                    <th className="p-3.5 font-bold">Name</th>
-                    <th className="p-3.5 font-bold">Contact</th>
-                    <th className="p-3.5 font-bold">State / Cat</th>
-                    <th className="p-3.5 font-bold">12th / JEE</th>
-                    <th className="p-3.5 font-bold">Top College</th>
+                  <tr className="border-b border-[#E5D9C5] bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#140D0A]">
+                    <th className="p-4 font-bold">Sarthi ID</th>
+                    <th className="p-4 font-bold">Name</th>
+                    <th className="p-4 font-bold">Contact</th>
+                    <th className="p-4 font-bold">State / Cat</th>
+                    <th className="p-4 font-bold">12th / JEE</th>
+                    <th className="p-4 font-bold">Top College</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6DFD3] dark:divide-slate-800">
+                <tbody className="divide-y divide-[#E5D9C5] dark:divide-[#3A251B]">
                   {leads.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-6 text-center text-slate-500">
-                        No student submissions recorded in this session yet.
+                      <td colSpan={6} className="p-6 text-center text-[#2C1810]/60">
+                        No student submissions recorded yet.
                       </td>
                     </tr>
                   ) : (
                     leads.map((lead) => (
                       <tr key={lead.id}>
-                        <td className="p-3.5 font-mono font-bold">
+                        <td className="p-4 font-mono font-bold">
                           {lead.sarthi_application_id}
                         </td>
-                        <td className="p-3.5 font-semibold">
+                        <td className="p-4 font-semibold">
                           {lead.full_name} ({lead.gender})
                         </td>
-                        <td className="p-3.5">
+                        <td className="p-4">
                           <div>{lead.phone}</div>
-                          <div className="text-[11px] opacity-70">{lead.email}</div>
+                          <div className="text-sm opacity-75">{lead.email}</div>
                         </td>
-                        <td className="p-3.5">
+                        <td className="p-4">
                           {lead.state} • {lead.category}
                         </td>
-                        <td className="p-3.5">
+                        <td className="p-4">
                           {lead.class_12_status} ({lead.pcm_or_expected_percent}%) •{" "}
                           {lead.jee_crl_rank ?? "Awaited"}
                         </td>
-                        <td className="p-3.5 font-semibold text-[#C59B27]">
+                        <td className="p-4 font-semibold text-[#1E6B52] dark:text-emerald-300">
                           {lead.top_matched_college}
                         </td>
                       </tr>

@@ -14,20 +14,30 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { OnboardingSection } from "@/components/OnboardingSection";
-import { FinalActionDesk } from "@/components/FinalActionDesk";
+import {
+  GoogleAuthModal,
+  PaymentGatewayModal,
+} from "@/components/AuthAndPaymentModals";
+import { FinalAdmissionResult } from "@/components/FinalAdmissionResult";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { Footer } from "@/components/Footer";
 import { AiHelpChatbot } from "@/components/AiHelpChatbot";
 
+const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v1";
+
 export default function AdmissionSarthiPage() {
   const [lang, setLang] = useState<Language>("en");
   const [darkMode, setDarkMode] = useState(false);
-  const [step, setStep] = useState<"onboarding" | "action_desk">("onboarding");
+  const [funnelStage, setFunnelStage] = useState<
+    "form" | "result"
+  >("form");
   const [student, setStudent] = useState<StudentProfile>(EMPTY_STUDENT_PROFILE);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [admissionResult, setAdmissionResult] =
     useState<AutoAdmissionResult | null>(null);
-  const [isActivating, setIsActivating] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
@@ -40,21 +50,41 @@ export default function AdmissionSarthiPage() {
   }, [darkMode]);
 
   useEffect(() => {
+    const restorePendingAfterOAuth = (verifiedEmail: string | null) => {
+      try {
+        const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as {
+          student: StudentProfile;
+          admissionResult: AutoAdmissionResult;
+        };
+        if (parsed?.student && parsed?.admissionResult && verifiedEmail) {
+          setStudent(parsed.student);
+          setAdmissionResult(parsed.admissionResult);
+          setShowAuthModal(false);
+          setShowPaymentModal(true);
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+        }
+      } catch {
+        // Ignore corrupt session draft
+      }
+    };
+
     const { isConfigured } = getPublicSupabaseEnv();
     if (!isConfigured) return;
 
     try {
       const supabase = createSupabaseBrowserClient();
       supabase.auth.getUser().then(({ data }) => {
-        if (data.user?.email) {
-          setUserEmail(data.user.email);
-          setStudent((prev) =>
-            prev.email ? prev : { ...prev, email: data.user!.email ?? "" }
-          );
+        const email = data.user?.email ?? null;
+        if (email) {
+          setUserEmail(email);
+          setStudent((prev) => (prev.email ? prev : { ...prev, email }));
+          restorePendingAfterOAuth(email);
         }
       });
     } catch {
-      // Safe fallback when Supabase client is not active
+      // Safe fallback
     }
   }, []);
 
@@ -67,9 +97,10 @@ export default function AdmissionSarthiPage() {
     setUserEmail(null);
   };
 
-  const handleActivateAutoAdmission = async (updatedProfile: StudentProfile) => {
+  // Funnel Step 1 -> Silent Backend Execution -> Step 2 (Google Auth) or Step 3 (Payment)
+  const handleSubmitForm = async (updatedProfile: StudentProfile) => {
     setStudent(updatedProfile);
-    setIsActivating(true);
+    setIsSubmitting(true);
 
     try {
       const res = await fetch("/api/agents/match", {
@@ -98,11 +129,39 @@ export default function AdmissionSarthiPage() {
         }).catch(() => null);
       }
 
-      setStep("action_desk");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!userEmail) {
+        try {
+          sessionStorage.setItem(
+            DRAFT_STORAGE_KEY,
+            JSON.stringify({ student: updatedProfile, admissionResult: result })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+        setShowAuthModal(true);
+      } else {
+        setShowPaymentModal(true);
+      }
     } finally {
-      setIsActivating(false);
+      setIsSubmitting(false);
     }
+  };
+
+  const handleAuthVerified = (email: string) => {
+    setUserEmail(email);
+    setShowAuthModal(false);
+    setShowPaymentModal(true);
+  };
+
+  const handlePaymentComplete = () => {
+    setShowPaymentModal(false);
+    setFunnelStage("result");
+    try {
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleWipeData = async () => {
@@ -112,10 +171,17 @@ export default function AdmissionSarthiPage() {
       body: JSON.stringify({}),
     });
 
+    try {
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
     setStudent(EMPTY_STUDENT_PROFILE);
     setDocuments([]);
     setAdmissionResult(null);
-    setStep("onboarding");
+    setFunnelStage("form");
+    setShowAuthModal(false);
+    setShowPaymentModal(false);
     setWipeToast(true);
     setTimeout(() => setWipeToast(false), 4500);
   };
@@ -128,31 +194,32 @@ export default function AdmissionSarthiPage() {
         darkMode={darkMode}
         onToggleDark={() => setDarkMode((prev) => !prev)}
         userEmail={userEmail}
+        onDemoSignIn={(email) => setUserEmail(email)}
         onSignOut={handleSignOut}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
         {wipeToast && (
-          <div className="mb-6 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+          <div className="mb-6 rounded-2xl border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-5 py-4 text-base font-semibold text-[#1E6B52] dark:text-emerald-300">
             {copy.footer.wipeDone}
           </div>
         )}
 
-        {step === "onboarding" || !admissionResult ? (
+        {funnelStage === "form" || !admissionResult ? (
           <OnboardingSection
             lang={lang}
             profile={student}
             documents={documents}
-            isActivating={isActivating}
+            isSubmitting={isSubmitting}
             onAddDocument={(doc) => setDocuments((prev) => [doc, ...prev])}
-            onActivate={handleActivateAutoAdmission}
+            onSubmitForVerification={handleSubmitForm}
           />
         ) : (
-          <FinalActionDesk
+          <FinalAdmissionResult
             lang={lang}
             student={student}
             result={admissionResult}
-            onEditProfile={() => setStep("onboarding")}
+            onEditApplication={() => setFunnelStage("form")}
           />
         )}
 
@@ -161,6 +228,25 @@ export default function AdmissionSarthiPage() {
 
       <Footer lang={lang} onWipeData={handleWipeData} />
       <AiHelpChatbot lang={lang} />
+
+      {showAuthModal && (
+        <GoogleAuthModal
+          lang={lang}
+          studentEmail={student.email}
+          onClose={() => setShowAuthModal(false)}
+          onVerifiedEmail={handleAuthVerified}
+        />
+      )}
+
+      {showPaymentModal && admissionResult && (
+        <PaymentGatewayModal
+          lang={lang}
+          studentName={student.full_name}
+          sarthiApplicationId={admissionResult.sarthiApplicationId}
+          onCancel={() => setShowPaymentModal(false)}
+          onPaymentComplete={handlePaymentComplete}
+        />
+      )}
     </div>
   );
 }

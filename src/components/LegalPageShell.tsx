@@ -13,29 +13,29 @@ export function LegalPageShell({
   children,
 }: LegalPageShellProps) {
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#0B192C] dark:bg-[#07111E] dark:text-[#FAF8F5]">
-      <header className="border-b border-[#E6DFD3] bg-white dark:border-slate-800 dark:bg-[#0B192C]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
+    <div className="min-h-screen bg-[#F6F1E7] text-[#2C1810] dark:bg-[#140D0A] dark:text-[#F6F1E7]">
+      <header className="border-b border-[#E5D9C5] bg-[#FFFDF9] dark:border-[#3A251B] dark:bg-[#221611]">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B192C] hover:text-[#C59B27] hover:underline dark:text-[#FAF8F5]"
+            className="inline-flex items-center gap-2 text-base font-semibold text-[#2C1810] hover:text-[#B47B2B] hover:underline dark:text-[#F6F1E7]"
           >
-            <ArrowLeft className="h-4 w-4 text-[#C59B27]" />
+            <ArrowLeft className="h-4 w-4 text-[#B47B2B]" />
             <span>Back to AdmissionSarthi AI</span>
           </Link>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C]/65 dark:text-[#FAF8F5]/70">
-            <ShieldCheck className="h-4 w-4 text-[#C59B27]" />
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+            <ShieldCheck className="h-4 w-4 text-[#1E6B52]" />
             Updated: {updatedAt}
           </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <article className="rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743] sm:p-8">
-          <h1 className="text-2xl font-bold text-[#0B192C] dark:text-white">
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <article className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611] sm:p-10">
+          <h1 className="text-2xl font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-3xl">
             {title}
           </h1>
-          <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#0B192C]/80 dark:text-[#FAF8F5]/85">
+          <div className="mt-6 space-y-4 text-base leading-relaxed text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
             {children}
           </div>
         </article>

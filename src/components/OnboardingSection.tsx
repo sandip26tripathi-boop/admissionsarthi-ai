@@ -29,9 +29,9 @@ interface OnboardingSectionProps {
   lang: Language;
   profile: StudentProfile;
   documents: DocumentItem[];
-  isActivating: boolean;
+  isSubmitting: boolean;
   onAddDocument: (doc: DocumentItem) => void;
-  onActivate: (updatedProfile: StudentProfile) => Promise<void>;
+  onSubmitForVerification: (updatedProfile: StudentProfile) => Promise<void>;
 }
 
 const CATEGORIES: Category[] = ["GEN", "OBC", "SC", "ST", "EWS"];
@@ -57,9 +57,9 @@ export function OnboardingSection({
   lang,
   profile,
   documents,
-  isActivating,
+  isSubmitting,
   onAddDocument,
-  onActivate,
+  onSubmitForVerification,
 }: OnboardingSectionProps) {
   const copy = t(lang);
   const [form, setForm] = useState<StudentProfile>(profile);
@@ -70,12 +70,6 @@ export function OnboardingSection({
   useEffect(() => {
     setForm(profile);
   }, [profile]);
-
-  const isTfwEligible =
-    form.annual_family_income_inr !== null &&
-    form.annual_family_income_inr <= 800000;
-
-  const isFemale = form.gender === "Female";
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -160,624 +154,650 @@ export function OnboardingSection({
     e.preventDefault();
     if (!validateForm()) {
       setValidationError(copy.validationAlert);
+      window.scrollTo({ top: 320, behavior: "smooth" });
       return;
     }
     setValidationError(null);
-    await onActivate(form);
+    await onSubmitForVerification(form);
   };
 
   const inputClass =
-    "w-full min-h-[44px] rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3.5 py-2 text-sm text-[#0B192C] placeholder:text-[#0B192C]/40 transition focus:border-[#C59B27] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B27]/25 dark:border-slate-700 dark:bg-[#0B192C] dark:text-[#FAF8F5] dark:placeholder:text-[#FAF8F5]/35 dark:focus:border-[#C59B27]";
+    "w-full min-h-[50px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7]/65 px-4 py-2.5 text-base text-[#2C1810] placeholder:text-[#2C1810]/45 transition focus:border-[#B47B2B] focus:bg-[#FFFDF9] focus:outline-none focus:ring-2 focus:ring-[#B47B2B]/25 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7] dark:placeholder:text-[#F6F1E7]/40";
 
   const labelClass =
-    "mb-1.5 block text-xs font-semibold text-[#0B192C]/85 dark:text-[#FAF8F5]/85";
+    "mb-2 block text-[15px] sm:text-base font-semibold text-[#2C1810] dark:text-[#F6F1E7]";
 
   const requiredStar = <span className="text-rose-600"> *</span>;
 
   return (
     <div className="space-y-8">
-      {/* Luxury Hero Banner */}
-      <section className="overflow-hidden rounded-3xl border border-[#C59B27]/25 bg-[#0B192C] text-[#FAF8F5] shadow-xl">
+      {/* Executive Espresso & Bronze Hero Banner */}
+      <section className="overflow-hidden rounded-3xl border border-[#B47B2B]/35 bg-[#2C1810] text-[#FFFDF9] shadow-xl">
         <div className="grid grid-cols-1 lg:grid-cols-12">
-          <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-7">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#C59B27]/40 bg-[#C59B27]/15 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#D4AF37]">
-              <Sparkles className="h-3.5 w-3.5" />
+          <div className="flex flex-col justify-center p-7 sm:p-10 lg:col-span-7">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#B47B2B]/50 bg-[#B47B2B]/20 px-4 py-1.5 text-sm font-semibold text-[#D4A359]">
+              <Sparkles className="h-4 w-4" />
               {copy.heroBadge}
             </span>
 
-            <h1 className="mt-4 text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+            <h1 className="mt-5 text-[32px] font-bold leading-tight tracking-tight text-[#FFFDF9] sm:text-[42px]">
               {copy.heroTitle}
             </h1>
 
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#FAF8F5]/85 sm:text-base">
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#F6F1E7]/90 sm:text-lg">
               {copy.heroTagline}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 p-3 lg:col-span-5 lg:p-4">
+          <div className="grid grid-cols-2 gap-3 p-4 lg:col-span-5">
             <CampusImage
               src={HERO_CAMPUS_IMAGE}
               alt="Premier Indian Engineering Campus"
-              className="h-44 rounded-2xl sm:h-56 lg:h-full"
+              className="h-52 rounded-2xl sm:h-64 lg:h-full"
             />
             <CampusImage
               src={HERO_STUDENT_IMAGE}
               alt="Indian Engineering Students on Campus"
-              className="h-44 rounded-2xl sm:h-56 lg:h-full"
+              className="h-52 rounded-2xl sm:h-64 lg:h-full"
             />
           </div>
         </div>
       </section>
 
-      {/* Blank, Mandatory & Smart Conditional Onboarding Form */}
-      <section className="rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743] sm:p-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4 dark:border-slate-700">
-          <div>
-            <h2 className="text-xl font-bold text-[#0B192C] dark:text-[#FAF8F5]">
+      {/* Balanced Full-Width 2-Column Split (68% Form Left + 32% Executive Trust Right) */}
+      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+        {/* Left: 68% (8 cols) Main Onboarding Form */}
+        <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-md dark:border-[#3A251B] dark:bg-[#221611] sm:p-8 lg:col-span-8">
+          <div className="mb-6 border-b border-[#E5D9C5] pb-5 dark:border-[#3A251B]">
+            <h2 className="text-2xl font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[28px]">
               {copy.formTitle}
             </h2>
-            <p className="mt-0.5 text-sm text-[#0B192C]/65 dark:text-[#FAF8F5]/70">
+            <p className="mt-1.5 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
               {copy.formSubtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {isTfwEligible && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#C59B27]" />
-                {copy.fields.tfwActive}
-              </span>
-            )}
-            {isFemale && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EFE8] px-3 py-1 text-xs font-semibold text-[#0B192C] ring-1 ring-[#C59B27]/50 dark:bg-[#0B192C] dark:text-[#D4AF37]">
-                <Sparkles className="h-3.5 w-3.5 text-[#C59B27]" />
-                {copy.fields.femaleQuotaActive}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {validationError && (
-          <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{validationError}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-              <label className={labelClass}>
-                {copy.fields.fullName}
-                {requiredStar}
-              </label>
-              <input
-                type="text"
-                required
-                placeholder={copy.fields.fullNamePlaceholder}
-                value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                className={inputClass}
-              />
+          {validationError && (
+            <div className="mb-6 flex items-center gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3.5 text-base font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+              <AlertCircle className="h-5 w-5 shrink-0" />
+              <span>{validationError}</span>
             </div>
+          )}
 
-            <div>
-              <label className={labelClass}>
-                {copy.fields.phone}
-                {requiredStar}
-              </label>
-              <input
-                type="tel"
-                required
-                placeholder={copy.fields.phonePlaceholder}
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.email}
-                {requiredStar}
-              </label>
-              <input
-                type="email"
-                required
-                placeholder={copy.fields.emailPlaceholder}
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.dob}
-                {requiredStar}
-              </label>
-              <input
-                type="date"
-                required
-                value={form.dob}
-                onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.gender}
-                {requiredStar}
-              </label>
-              <select
-                required
-                value={form.gender}
-                onChange={(e) =>
-                  setForm({ ...form, gender: e.target.value as Gender | "" })
-                }
-                className={inputClass}
-              >
-                <option value="">{copy.fields.genderSelect}</option>
-                <option value="Female">{copy.fields.female}</option>
-                <option value="Male">{copy.fields.male}</option>
-                <option value="Other">{copy.fields.other}</option>
-              </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.state}
-                {requiredStar}
-              </label>
-              <select
-                required
-                value={form.state}
-                onChange={(e) => setForm({ ...form, state: e.target.value })}
-                className={inputClass}
-              >
-                <option value="">{copy.fields.stateSelect}</option>
-                {STATES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.category}
-                {requiredStar}
-              </label>
-              <select
-                required
-                value={form.category}
-                onChange={(e) =>
-                  setForm({ ...form, category: e.target.value as Category | "" })
-                }
-                className={inputClass}
-              >
-                <option value="">{copy.fields.categorySelect}</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.income}
-                {requiredStar}
-              </label>
-              <input
-                type="number"
-                min={0}
-                required
-                placeholder={copy.fields.incomePlaceholder}
-                value={form.annual_family_income_inr ?? ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    annual_family_income_inr:
-                      e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.branch}
-                {requiredStar}
-              </label>
-              <select
-                required
-                value={form.preferred_branches[0] ?? ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    preferred_branches: e.target.value ? [e.target.value] : [],
-                  })
-                }
-                className={inputClass}
-              >
-                <option value="">{copy.fields.branchSelect}</option>
-                {BRANCHES.map((b) => (
-                  <option key={b.code} value={b.code}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                {copy.fields.budget}
-                {requiredStar}
-              </label>
-              <input
-                type="number"
-                min={10000}
-                required
-                placeholder={copy.fields.budgetPlaceholder}
-                value={form.max_annual_budget_inr ?? ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    max_annual_budget_inr:
-                      e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          {/* Conditional Block 1: Class 12th Status */}
-          <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F5] p-4 dark:border-slate-700 dark:bg-[#0B192C]/70">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label className={labelClass}>
-                  {copy.fields.class12Status}
+                  {copy.fields.fullName}
                   {requiredStar}
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["appearing", copy.fields.appearing2027],
-                      ["passed", copy.fields.passed],
-                    ] as [Class12Status, string][]
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setForm({ ...form, class_12_status: val })}
-                      className={`min-h-[44px] rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
-                        form.class_12_status === val
-                          ? "bg-[#0B192C] text-[#FAF8F5] ring-1 ring-[#C59B27] dark:bg-[#C59B27] dark:text-[#0B192C]"
-                          : "border border-[#E6DFD3] bg-white text-[#0B192C] dark:border-slate-700 dark:bg-[#132743] dark:text-[#FAF8F5]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <input
+                  type="text"
+                  required
+                  placeholder={copy.fields.fullNamePlaceholder}
+                  value={form.full_name}
+                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  className={inputClass}
+                />
               </div>
 
-              {form.class_12_status === "passed" ? (
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.phone}
+                  {requiredStar}
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder={copy.fields.phonePlaceholder}
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.email}
+                  {requiredStar}
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder={copy.fields.emailPlaceholder}
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.dob}
+                  {requiredStar}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={form.dob}
+                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.gender}
+                  {requiredStar}
+                </label>
+                <select
+                  required
+                  value={form.gender}
+                  onChange={(e) =>
+                    setForm({ ...form, gender: e.target.value as Gender | "" })
+                  }
+                  className={inputClass}
+                >
+                  <option value="">{copy.fields.genderSelect}</option>
+                  <option value="Female">{copy.fields.female}</option>
+                  <option value="Male">{copy.fields.male}</option>
+                  <option value="Other">{copy.fields.other}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.state}
+                  {requiredStar}
+                </label>
+                <select
+                  required
+                  value={form.state}
+                  onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="">{copy.fields.stateSelect}</option>
+                  {STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.category}
+                  {requiredStar}
+                </label>
+                <select
+                  required
+                  value={form.category}
+                  onChange={(e) =>
+                    setForm({ ...form, category: e.target.value as Category | "" })
+                  }
+                  className={inputClass}
+                >
+                  <option value="">{copy.fields.categorySelect}</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.income}
+                  {requiredStar}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  placeholder={copy.fields.incomePlaceholder}
+                  value={form.annual_family_income_inr ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      annual_family_income_inr:
+                        e.target.value === "" ? null : Number(e.target.value),
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.branch}
+                  {requiredStar}
+                </label>
+                <select
+                  required
+                  value={form.preferred_branches[0] ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      preferred_branches: e.target.value ? [e.target.value] : [],
+                    })
+                  }
+                  className={inputClass}
+                >
+                  <option value="">{copy.fields.branchSelect}</option>
+                  {BRANCHES.map((b) => (
+                    <option key={b.code} value={b.code}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.budget}
+                  {requiredStar}
+                </label>
+                <input
+                  type="number"
+                  min={10000}
+                  required
+                  placeholder={copy.fields.budgetPlaceholder}
+                  value={form.max_annual_budget_inr ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      max_annual_budget_inr:
+                        e.target.value === "" ? null : Number(e.target.value),
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Class 12th Conditional Section */}
+            <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/70 p-5 dark:border-[#3A251B] dark:bg-[#140D0A]/70">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>
-                    {copy.fields.pcm}
+                    {copy.fields.class12Status}
                     {requiredStar}
                   </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    max={100}
-                    required
-                    placeholder={copy.fields.pcmPlaceholder}
-                    value={form.pcm_percent ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        pcm_percent:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      })
-                    }
-                    className={inputClass}
-                  />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        ["appearing", copy.fields.appearing2027],
+                        ["passed", copy.fields.passed],
+                      ] as [Class12Status, string][]
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setForm({ ...form, class_12_status: val })}
+                        className={`min-h-[50px] rounded-xl px-3 py-2 text-[15px] font-semibold transition ${
+                          form.class_12_status === val
+                            ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                            : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {form.class_12_status === "passed" ? (
+                  <div>
+                    <label className={labelClass}>
+                      {copy.fields.pcm}
+                      {requiredStar}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min={0}
+                      max={100}
+                      required
+                      placeholder={copy.fields.pcmPlaceholder}
+                      value={form.pcm_percent ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          pcm_percent:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={labelClass}>
+                        {copy.fields.class10}
+                        {requiredStar}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={100}
+                        required
+                        placeholder={copy.fields.class10Placeholder}
+                        value={form.class_10_percent ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            class_10_percent:
+                              e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>
+                        {copy.fields.expectedPcm}
+                        {requiredStar}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={100}
+                        required
+                        placeholder={copy.fields.expectedPcmPlaceholder}
+                        value={form.class_12_expected_percent ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            class_12_expected_percent:
+                              e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* JEE Status + Preferred Region Conditional Section */}
+            <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/70 p-5 dark:border-[#3A251B] dark:bg-[#140D0A]/70">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>
+                    {copy.fields.jeeStatus}
+                    {requiredStar}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        ["awaited", copy.fields.resultAwaited],
+                        ["declared", copy.fields.resultDeclared],
+                      ] as [JeeStatus, string][]
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setForm({ ...form, jee_status: val })}
+                        className={`min-h-[50px] rounded-xl px-3 py-2 text-[15px] font-semibold transition ${
+                          form.jee_status === val
+                            ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                            : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    {copy.fields.region}
+                    {requiredStar}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        ["home_state", copy.fields.regionHome],
+                        ["all_india", copy.fields.regionAllIndia],
+                      ] as [AdmissionRegion, string][]
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setForm({ ...form, preferred_region: val })}
+                        className={`min-h-[50px] rounded-xl px-3 py-2 text-[15px] font-semibold transition ${
+                          form.preferred_region === val
+                            ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                            : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {form.jee_status === "declared" ? (
+                <div className="mt-5 space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={labelClass}>
+                        {copy.fields.jeeScore}
+                        {requiredStar}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        max={100}
+                        required
+                        placeholder={copy.fields.jeeScorePlaceholder}
+                        value={form.jee_main_percentile ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            jee_main_percentile:
+                              e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>
+                        {copy.fields.jeeRank}
+                        {requiredStar}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        placeholder={copy.fields.jeeRankPlaceholder}
+                        value={form.jee_main_crl_rank ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            jee_main_crl_rank:
+                              e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-2.5 text-base font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
+                    <input
+                      type="checkbox"
+                      checked={form.targeting_jee_advanced}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          targeting_jee_advanced: e.target.checked,
+                        })
+                      }
+                      className="h-5 w-5 rounded accent-[#B47B2B]"
+                    />
+                    <span>{copy.fields.targetingAdv}</span>
+                  </label>
                 </div>
               ) : (
+                <p className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] px-4 py-3 text-[15px] leading-relaxed text-[#2C1810]/85 dark:bg-[#221611] dark:text-[#F6F1E7]/85">
+                  {copy.fields.awaitedNotice}
+                </p>
+              )}
+            </div>
+
+            {/* DigiLocker PDF Upload */}
+            <div className="rounded-2xl border border-dashed border-[#B47B2B]/70 bg-[#F6F1E7]/50 p-5 dark:bg-[#140D0A]/50">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                    {copy.fields.digilocker}
+                  </span>
+                  <p className="mt-0.5 text-[15px] text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                    {copy.fields.digilockerHint}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <select
+                    value={docType}
+                    onChange={(e) =>
+                      setDocType(e.target.value as DocumentItem["doc_type"])
+                    }
+                    className="min-h-[46px] rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-3 text-[15px] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                  >
+                    <option value="marksheet_12">12th Marksheet</option>
+                    <option value="marksheet_10">10th Marksheet</option>
+                    <option value="income_cert">Income Certificate</option>
+                    <option value="caste_cert">Caste / EWS Cert</option>
+                    <option value="domicile_cert">Domicile Cert</option>
+                    <option value="jee_scorecard">JEE Scorecard</option>
+                  </select>
+
+                  <label className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-[15px] font-semibold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#F6F1E7]">
+                    {isParsing ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#B47B2B]" />
+                    ) : (
+                      <FileUp className="h-4 w-4 text-[#B47B2B]" />
+                    )}
+                    <span>
+                      {isParsing ? copy.fields.parsingPdf : copy.fields.choosePdf}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,image/png,image/jpeg"
+                      onChange={handleFileUpload}
+                      disabled={isParsing}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {documents.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {documents.map((doc) => {
+                    const ok = doc.verification_status === "verified";
+                    return (
+                      <span
+                        key={doc.id}
+                        className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-medium ${
+                          ok
+                            ? "bg-[#1E6B52]/10 text-[#1E6B52] ring-1 ring-[#1E6B52]/30 dark:text-emerald-300"
+                            : "bg-rose-50 text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
+                        }`}
+                      >
+                        {ok ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <AlertTriangle className="h-4 w-4" />
+                        )}
+                        <span>{doc.file_name}</span>
+                        <span>•</span>
+                        <span>
+                          {doc.name_matched
+                            ? copy.fields.nameMatched
+                            : copy.fields.nameMismatch}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {doc.is_expired
+                            ? copy.fields.expiredDoc
+                            : copy.fields.validDoc}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3.5 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] disabled:opacity-60 dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359] sm:text-lg"
+            >
+              {isSubmitting ? (
                 <>
-                  <div>
-                    <label className={labelClass}>
-                      {copy.fields.class10}
-                      {requiredStar}
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={0}
-                      max={100}
-                      required
-                      placeholder={copy.fields.class10Placeholder}
-                      value={form.class_10_percent ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          class_10_percent:
-                            e.target.value === "" ? null : Number(e.target.value),
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>
-                      {copy.fields.expectedPcm}
-                      {requiredStar}
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={0}
-                      max={100}
-                      required
-                      placeholder={copy.fields.expectedPcmPlaceholder}
-                      value={form.class_12_expected_percent ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          class_12_expected_percent:
-                            e.target.value === "" ? null : Number(e.target.value),
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
+                  <Loader2 className="h-5 w-5 animate-spin text-[#B47B2B] dark:text-[#140D0A]" />
+                  <span>{copy.submittingBtn}</span>
+                </>
+              ) : (
+                <>
+                  <span>{copy.submitBtn}</span>
+                  <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
                 </>
               )}
-            </div>
-          </div>
+            </button>
+          </form>
+        </section>
 
-          {/* Conditional Block 2: JEE / Entrance Status + Region */}
-          <div className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F5] p-4 dark:border-slate-700 dark:bg-[#0B192C]/70">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <div>
-                <label className={labelClass}>
-                  {copy.fields.jeeStatus}
-                  {requiredStar}
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["awaited", copy.fields.resultAwaited],
-                      ["declared", copy.fields.resultDeclared],
-                    ] as [JeeStatus, string][]
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setForm({ ...form, jee_status: val })}
-                      className={`min-h-[44px] rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
-                        form.jee_status === val
-                          ? "bg-[#0B192C] text-[#FAF8F5] ring-1 ring-[#C59B27] dark:bg-[#C59B27] dark:text-[#0B192C]"
-                          : "border border-[#E6DFD3] bg-white text-[#0B192C] dark:border-slate-700 dark:bg-[#132743] dark:text-[#FAF8F5]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+        {/* Right: 32% (4 cols) Executive Trust, Scholarship & Direct Admission Assurance Card */}
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
+          <div className="overflow-hidden rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] shadow-md dark:border-[#3A251B] dark:bg-[#221611]">
+            <CampusImage
+              src={HERO_CAMPUS_IMAGE}
+              alt="Verified Engineering Institutions"
+              className="h-48 w-full"
+            />
+            <div className="p-6">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E6B52]/10 px-3 py-1 text-sm font-semibold text-[#1E6B52] dark:text-emerald-300">
+                <ShieldCheck className="h-4 w-4" />
+                {copy.trustCard.badge}
+              </span>
 
-              <div>
-                <label className={labelClass}>
-                  {copy.fields.region}
-                  {requiredStar}
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["home_state", copy.fields.regionHome],
-                      ["all_india", copy.fields.regionAllIndia],
-                    ] as [AdmissionRegion, string][]
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setForm({ ...form, preferred_region: val })}
-                      className={`min-h-[44px] rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
-                        form.preferred_region === val
-                          ? "bg-[#0B192C] text-[#FAF8F5] ring-1 ring-[#C59B27] dark:bg-[#C59B27] dark:text-[#0B192C]"
-                          : "border border-[#E6DFD3] bg-white text-[#0B192C] dark:border-slate-700 dark:bg-[#132743] dark:text-[#FAF8F5]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <h3 className="mt-4 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                {copy.trustCard.title}
+              </h3>
 
-              {form.jee_status === "declared" && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>
-                      {copy.fields.jeeScore}
-                      {requiredStar}
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      max={100}
-                      required
-                      placeholder={copy.fields.jeeScorePlaceholder}
-                      value={form.jee_main_percentile ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          jee_main_percentile:
-                            e.target.value === "" ? null : Number(e.target.value),
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>
-                      {copy.fields.jeeRank}
-                      {requiredStar}
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      placeholder={copy.fields.jeeRankPlaceholder}
-                      value={form.jee_main_crl_rank ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          jee_main_crl_rank:
-                            e.target.value === "" ? null : Number(e.target.value),
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+              <ul className="mt-4 space-y-3">
+                {copy.trustCard.points.map((pt) => (
+                  <li
+                    key={pt}
+                    className="flex items-start gap-2.5 text-[15px] leading-relaxed text-[#2C1810]/85 dark:text-[#F6F1E7]/85"
+                  >
+                    <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#1E6B52]" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
 
-            {form.jee_status === "declared" ? (
-              <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#0B192C] dark:text-[#FAF8F5]">
-                <input
-                  type="checkbox"
-                  checked={form.targeting_jee_advanced}
-                  onChange={(e) =>
-                    setForm({ ...form, targeting_jee_advanced: e.target.checked })
-                  }
-                  className="h-4 w-4 rounded accent-[#C59B27]"
-                />
-                <span>{copy.fields.targetingAdv}</span>
-              </label>
-            ) : (
-              <p className="mt-3 rounded-xl border border-[#C59B27]/35 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#0B192C]/80 dark:bg-[#132743] dark:text-[#FAF8F5]/85">
-                {copy.fields.awaitedNotice}
+              <p className="mt-5 border-t border-[#E5D9C5] pt-4 text-sm text-[#2C1810]/70 dark:border-[#3A251B] dark:text-[#F6F1E7]/70">
+                {copy.trustCard.sourceNote}
               </p>
-            )}
-          </div>
-
-          {/* DigiLocker PDF Upload */}
-          <div className="rounded-2xl border border-dashed border-[#C59B27]/60 bg-[#FAF8F5] p-4 dark:bg-[#0B192C]/60">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-[#0B192C] dark:text-[#FAF8F5]">
-                  {copy.fields.digilocker}
-                </span>
-                <p className="text-[11px] text-[#0B192C]/65 dark:text-[#FAF8F5]/65">
-                  {copy.fields.digilockerHint}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={docType}
-                  onChange={(e) =>
-                    setDocType(e.target.value as DocumentItem["doc_type"])
-                  }
-                  className="min-h-[38px] rounded-xl border border-[#E6DFD3] bg-white px-2.5 text-xs text-[#0B192C] dark:border-slate-700 dark:bg-[#132743] dark:text-[#FAF8F5]"
-                >
-                  <option value="marksheet_12">12th Marksheet</option>
-                  <option value="marksheet_10">10th Marksheet</option>
-                  <option value="income_cert">Income Certificate</option>
-                  <option value="caste_cert">Caste / EWS Cert</option>
-                  <option value="domicile_cert">Domicile Cert</option>
-                  <option value="jee_scorecard">JEE Scorecard</option>
-                </select>
-
-                <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl border border-[#C59B27] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:bg-[#132743] dark:text-[#FAF8F5]">
-                  {isParsing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C59B27]" />
-                  ) : (
-                    <FileUp className="h-3.5 w-3.5 text-[#C59B27]" />
-                  )}
-                  <span>
-                    {isParsing ? copy.fields.parsingPdf : copy.fields.choosePdf}
-                  </span>
-                  <input
-                    type="file"
-                    accept=".pdf,image/png,image/jpeg"
-                    onChange={handleFileUpload}
-                    disabled={isParsing}
-                    className="hidden"
-                  />
-                </label>
-              </div>
             </div>
-
-            {documents.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {documents.map((doc) => {
-                  const ok = doc.verification_status === "verified";
-                  return (
-                    <span
-                      key={doc.id}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                        ok
-                          ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          : "bg-rose-50 text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
-                      }`}
-                    >
-                      {ok ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : (
-                        <AlertTriangle className="h-3 w-3" />
-                      )}
-                      <span>{doc.file_name}</span>
-                      <span>•</span>
-                      <span>
-                        {doc.name_matched
-                          ? copy.fields.nameMatched
-                          : copy.fields.nameMismatch}
-                      </span>
-                      <span>•</span>
-                      <span>
-                        {doc.is_expired
-                          ? copy.fields.expiredDoc
-                          : copy.fields.validDoc}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-            )}
           </div>
-
-          <button
-            type="submit"
-            disabled={isActivating}
-            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#0B192C] px-6 py-3.5 text-sm font-bold text-[#FAF8F5] shadow-md ring-1 ring-[#C59B27]/50 transition hover:bg-[#132743] disabled:opacity-60 dark:bg-[#C59B27] dark:text-[#0B192C] dark:hover:bg-[#D4AF37] sm:text-base"
-          >
-            {isActivating ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin text-[#C59B27] dark:text-[#0B192C]" />
-                <span>{copy.activatingBtn}</span>
-              </>
-            ) : (
-              <>
-                <span>{copy.activateBtn}</span>
-                <ArrowRight className="h-5 w-5 text-[#C59B27] dark:text-[#0B192C]" />
-              </>
-            )}
-          </button>
-        </form>
-      </section>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -22,6 +22,7 @@ interface NavbarProps {
   darkMode: boolean;
   onToggleDark: () => void;
   userEmail: string | null;
+  onDemoSignIn: (email: string) => void;
   onSignOut: () => void;
 }
 
@@ -31,65 +32,55 @@ export function Navbar({
   darkMode,
   onToggleDark,
   userEmail,
+  onDemoSignIn,
   onSignOut,
 }: NavbarProps) {
   const copy = t(lang);
   const [showManual, setShowManual] = useState(false);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const handleGoogleSignIn = async () => {
     const { isConfigured } = getPublicSupabaseEnv();
     if (!isConfigured) {
-      setAuthNotice(
-        lang === "hi"
-          ? "Google लॉगिन के लिए Vercel में Supabase Keys सेट करें (फिलहाल आप सीधे फॉर्म भर सकते हैं)।"
-          : "Configure Supabase OAuth keys in Vercel to enable live Google Sign-In (you can submit directly below)."
-      );
-      setTimeout(() => setAuthNotice(null), 4000);
+      onDemoSignIn("verified.student@gmail.com");
       return;
     }
 
-    try {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-    } catch {
-      setAuthNotice("Unable to initiate Google Sign-In.");
-      setTimeout(() => setAuthNotice(null), 3500);
-    }
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
   };
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[#E6DFD3] bg-[#FAF8F5]/95 backdrop-blur-md dark:border-slate-800 dark:bg-[#0B192C]/95">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B192C] text-[#C59B27] shadow-sm ring-1 ring-[#C59B27]/40 dark:bg-[#132743]">
-              <GraduationCap className="h-5 w-5" />
+      <header className="sticky top-0 z-30 border-b border-[#E5D9C5] bg-[#FFFDF9]/95 backdrop-blur-md dark:border-[#3A251B] dark:bg-[#140D0A]/95">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2C1810] text-[#B47B2B] shadow-sm ring-1 ring-[#B47B2B]/50">
+              <GraduationCap className="h-6 w-6" />
             </div>
-            <span className="text-base font-bold tracking-tight text-[#0B192C] dark:text-[#FAF8F5] sm:text-lg">
+            <span className="text-lg font-bold tracking-tight text-[#2C1810] dark:text-[#F6F1E7] sm:text-xl">
               {copy.brandName}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {/* EN | हिंदी Toggle */}
             <div
-              className="inline-flex rounded-xl border border-[#E6DFD3] bg-[#F3EFE8] p-0.5 dark:border-slate-700 dark:bg-[#132743]"
+              className="inline-flex rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] p-1 dark:border-[#3A251B] dark:bg-[#221611]"
               role="group"
               aria-label="Language Selector"
             >
               <button
                 type="button"
                 onClick={() => onSelectLang("en")}
-                className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                className={`min-h-[38px] rounded-lg px-3.5 py-1 text-sm font-semibold transition ${
                   lang === "en"
-                    ? "bg-[#0B192C] text-[#FAF8F5] shadow-sm dark:bg-[#C59B27] dark:text-[#0B192C]"
-                    : "text-[#0B192C]/75 hover:text-[#0B192C] dark:text-[#FAF8F5]/75"
+                    ? "bg-[#2C1810] text-[#FFFDF9] shadow-sm dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                    : "text-[#2C1810]/75 hover:text-[#2C1810] dark:text-[#F6F1E7]/75"
                 }`}
               >
                 EN
@@ -97,10 +88,10 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() => onSelectLang("hi")}
-                className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                className={`min-h-[38px] rounded-lg px-3.5 py-1 text-sm font-semibold transition ${
                   lang === "hi"
-                    ? "bg-[#0B192C] text-[#FAF8F5] shadow-sm dark:bg-[#C59B27] dark:text-[#0B192C]"
-                    : "text-[#0B192C]/75 hover:text-[#0B192C] dark:text-[#FAF8F5]/75"
+                    ? "bg-[#2C1810] text-[#FFFDF9] shadow-sm dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                    : "text-[#2C1810]/75 hover:text-[#2C1810] dark:text-[#F6F1E7]/75"
                 }`}
               >
                 हिंदी
@@ -112,31 +103,31 @@ export function Navbar({
               type="button"
               onClick={onToggleDark}
               aria-label="Toggle Day or Night Theme"
-              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[#E6DFD3] bg-white text-[#0B192C] transition hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#132743] dark:text-[#C59B27]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]"
             >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
 
-            {/* Continue with Google (Gmail Sign-In) */}
+            {/* Google Sign-In Status */}
             {userEmail ? (
               <button
                 type="button"
                 onClick={onSignOut}
                 title={userEmail}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E6DFD3] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] transition hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#132743] dark:text-[#FAF8F5]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-3.5 py-2 text-sm font-semibold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:text-emerald-300"
               >
-                <span className="hidden max-w-[130px] truncate sm:inline">
+                <span className="hidden max-w-[160px] truncate sm:inline">
                   {userEmail}
                 </span>
-                <LogOut className="h-3.5 w-3.5 text-[#C59B27]" />
+                <LogOut className="h-4 w-4 shrink-0" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-[#E6DFD3] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] shadow-sm transition hover:bg-[#F3EFE8] dark:border-slate-700 dark:bg-[#132743] dark:text-[#FAF8F5] dark:hover:bg-[#1E3A5F]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-3.5 py-2 text-sm font-semibold text-[#2C1810] shadow-sm transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
               >
-                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     fill="#4285F4"
                     d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -163,52 +154,46 @@ export function Navbar({
               type="button"
               onClick={() => setShowManual(true)}
               aria-label={copy.userManualBtn}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#132743] dark:bg-[#C59B27] dark:text-[#0B192C]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2C1810] px-4 py-2 text-sm font-semibold text-[#FFFDF9] transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
             >
               <Menu className="h-4 w-4" />
               <span className="hidden md:inline">{copy.userManualBtn}</span>
             </button>
           </div>
         </div>
-
-        {authNotice && (
-          <div className="border-t border-[#C59B27]/30 bg-[#0B192C] px-4 py-2 text-center text-xs font-medium text-[#FAF8F5]">
-            {authNotice}
-          </div>
-        )}
       </header>
 
       {/* 4-Step Illustrated User Manual Modal */}
       {showManual && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-[#C59B27]/40 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#132743]">
-            <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-3 dark:border-slate-700">
-              <div className="flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-[#C59B27]" />
-                <h2 className="text-base font-bold text-[#0B192C] dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
+            <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-4 dark:border-[#3A251B]">
+              <div className="flex items-center gap-2.5">
+                <BookOpen className="h-6 w-6 text-[#B47B2B]" />
+                <h2 className="text-xl font-bold text-[#2C1810] dark:text-[#F6F1E7]">
                   {copy.manualTitle}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowManual(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-2 text-[#2C1810]/60 hover:bg-[#F6F1E7] dark:text-[#F6F1E7]/60"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {copy.manualSteps.map((step) => (
                 <div
                   key={step.title}
-                  className="rounded-2xl border border-[#E6DFD3] bg-[#FAF8F5] p-4 dark:border-slate-700 dark:bg-[#0B192C]"
+                  className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]"
                 >
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#0B192C] dark:text-[#D4AF37]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#C59B27]" />
+                  <div className="flex items-center gap-2 text-base font-bold text-[#2C1810] dark:text-[#D4A359]">
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1E6B52]" />
                     <span>{step.title}</span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#0B192C]/75 dark:text-[#FAF8F5]/80">
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
                     {step.desc}
                   </p>
                 </div>

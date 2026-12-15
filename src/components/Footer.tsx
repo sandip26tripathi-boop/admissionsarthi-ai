@@ -21,56 +21,56 @@ export function Footer({ lang, onWipeData }: FooterProps) {
   };
 
   return (
-    <footer className="mt-12 border-t border-[#E6DFD3] bg-white dark:border-slate-800 dark:bg-[#0B192C]">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
-          <div className="max-w-lg space-y-2">
-            <h3 className="text-base font-bold text-[#0B192C] dark:text-[#FAF8F5]">
+    <footer className="mt-14 border-t border-[#E5D9C5] bg-[#FFFDF9] dark:border-[#3A251B] dark:bg-[#221611]">
+      <div className="mx-auto max-w-[1360px] px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-8 md:flex-row md:items-start">
+          <div className="max-w-xl space-y-2.5">
+            <h3 className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
               AdmissionSarthi AI
             </h3>
-            <p className="text-xs font-medium leading-relaxed text-[#0B192C]/80 dark:text-[#FAF8F5]/80">
+            <p className="text-[15px] font-medium leading-relaxed text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
               {copy.attribution}
             </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-[#0B192C]/70 dark:text-[#FAF8F5]/70">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-[15px] text-[#2C1810]/80 dark:text-[#F6F1E7]/80">
               <a
                 href="mailto:ask.sandeepktripathi@gmail.com"
-                className="inline-flex items-center gap-1.5 hover:text-[#C59B27] hover:underline"
+                className="inline-flex items-center gap-1.5 hover:text-[#B47B2B] hover:underline"
               >
-                <Mail className="h-3.5 w-3.5 text-[#C59B27]" />
+                <Mail className="h-4 w-4 text-[#B47B2B]" />
                 ask.sandeepktripathi@gmail.com
               </a>
               <a
                 href="tel:+919039757766"
-                className="inline-flex items-center gap-1.5 hover:text-[#C59B27] hover:underline"
+                className="inline-flex items-center gap-1.5 hover:text-[#B47B2B] hover:underline"
               >
-                <Phone className="h-3.5 w-3.5 text-[#C59B27]" />
+                <Phone className="h-4 w-4 text-[#B47B2B]" />
                 +91 9039757766
               </a>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#C59B27]" />
+                <MapPin className="h-4 w-4 text-[#B47B2B]" />
                 {copy.location}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-3 md:items-end">
+          <div className="flex flex-col items-start gap-4 md:items-end">
             <nav
               aria-label="Legal Navigation"
-              className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-[#0B192C]/80 dark:text-[#FAF8F5]/80"
+              className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-semibold text-[#2C1810]/85 dark:text-[#F6F1E7]/85"
             >
-              <Link href="/privacy-policy" className="hover:text-[#C59B27] hover:underline">
+              <Link href="/privacy-policy" className="hover:text-[#B47B2B] hover:underline">
                 {copy.privacy}
               </Link>
               <Link
                 href="/terms-and-conditions"
-                className="hover:text-[#C59B27] hover:underline"
+                className="hover:text-[#B47B2B] hover:underline"
               >
                 {copy.terms}
               </Link>
-              <Link href="/disclaimer" className="hover:text-[#C59B27] hover:underline">
+              <Link href="/disclaimer" className="hover:text-[#B47B2B] hover:underline">
                 {copy.disclaimer}
               </Link>
-              <Link href="/refund-policy" className="hover:text-[#C59B27] hover:underline">
+              <Link href="/refund-policy" className="hover:text-[#B47B2B] hover:underline">
                 {copy.refund}
               </Link>
             </nav>
@@ -78,9 +78,9 @@ export function Footer({ lang, onWipeData }: FooterProps) {
             <button
               type="button"
               onClick={() => setShowModal(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
               <span>{copy.wipeBtn}</span>
             </button>
           </div>
@@ -88,27 +88,27 @@ export function Footer({ lang, onWipeData }: FooterProps) {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-xl dark:border-rose-900 dark:bg-[#132743]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-[#FFFDF9] p-6 shadow-xl dark:border-rose-900 dark:bg-[#221611]">
             <div className="flex items-center gap-2.5 text-rose-600 dark:text-rose-400">
               <AlertTriangle className="h-5 w-5 shrink-0" />
-              <h4 className="text-base font-bold">{copy.wipeTitle}</h4>
+              <h4 className="text-lg font-bold">{copy.wipeTitle}</h4>
             </div>
-            <p className="mt-3 text-sm text-[#0B192C]/75 dark:text-[#FAF8F5]/80">
+            <p className="mt-3 text-base text-[#2C1810]/80 dark:text-[#F6F1E7]/80">
               {copy.wipeDesc}
             </p>
-            <div className="mt-6 flex justify-end gap-2.5">
+            <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="min-h-[40px] rounded-xl border border-[#E6DFD3] px-4 py-2 text-xs font-semibold text-[#0B192C] dark:border-slate-700 dark:text-[#FAF8F5]"
+                className="min-h-[44px] rounded-xl border border-[#E5D9C5] px-4 py-2 text-sm font-semibold text-[#2C1810] dark:border-[#3A251B] dark:text-[#F6F1E7]"
               >
                 {copy.wipeCancel}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmWipe}
-                className="min-h-[40px] rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                className="min-h-[44px] rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
               >
                 {copy.wipeConfirm}
               </button>

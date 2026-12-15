@@ -12,16 +12,16 @@ function drawHeader(
   doc.text("AdmissionSarthi AI • Verified", 38, 165, { angle: 35 });
   doc.restoreGraphicsState();
 
-  doc.setFillColor(11, 25, 44);
+  doc.setFillColor(44, 24, 16);
   doc.rect(0, 0, 210, 32, "F");
-  doc.setFillColor(197, 155, 39);
+  doc.setFillColor(180, 123, 43);
   doc.rect(0, 32, 210, 1.5, "F");
 
-  doc.setTextColor(250, 248, 245);
+  doc.setTextColor(255, 253, 249);
   doc.setFontSize(16);
   doc.text(title, 14, 15);
   doc.setFontSize(9);
-  doc.setTextColor(212, 175, 55);
+  doc.setTextColor(212, 163, 89);
   doc.text(subtitle, 14, 24);
 }
 

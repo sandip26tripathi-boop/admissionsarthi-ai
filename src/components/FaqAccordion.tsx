@@ -14,30 +14,30 @@ export function FaqAccordion({ lang }: FaqAccordionProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="mt-10 rounded-3xl border border-[#E6DFD3] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#132743] sm:p-8">
-      <h2 className="text-lg font-bold text-[#0B192C] dark:text-white">
+    <section className="mt-10 rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
+      <h2 className="text-2xl font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[26px]">
         {copy.faqTitle}
       </h2>
 
-      <div className="mt-4 divide-y divide-[#E6DFD3] dark:divide-slate-700">
+      <div className="mt-5 divide-y divide-[#E5D9C5] dark:divide-[#3A251B]">
         {copy.faqs.map((item, idx) => {
           const isOpen = openIndex === idx;
           return (
-            <div key={item.q} className="py-3">
+            <div key={item.q} className="py-4">
               <button
                 type="button"
                 onClick={() => setOpenIndex(isOpen ? null : idx)}
-                className="flex w-full items-center justify-between gap-4 py-1 text-left text-sm font-semibold text-[#0B192C] dark:text-[#FAF8F5]"
+                className="flex w-full items-center justify-between gap-4 py-1 text-left text-base font-semibold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[17px]"
               >
                 <span>{item.q}</span>
                 <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-[#C59B27] transition-transform ${
+                  className={`h-5 w-5 shrink-0 text-[#B47B2B] transition-transform ${
                     isOpen ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {isOpen && (
-                <p className="mt-2 text-xs leading-relaxed text-[#0B192C]/75 dark:text-[#FAF8F5]/80">
+                <p className="mt-2.5 text-[15px] leading-relaxed text-[#2C1810]/80 dark:text-[#F6F1E7]/85 sm:text-base">
                   {item.a}
                 </p>
               )}

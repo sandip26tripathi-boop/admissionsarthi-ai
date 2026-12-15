@@ -6,20 +6,23 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        navy: {
-          900: "#0B192C",
-          800: "#132743",
-          700: "#1E3A5F",
+        sandalwood: {
+          bg: "#F6F1E7",
+          card: "#FFFDF9",
+          border: "#E5D9C5",
         },
-        ivory: {
-          50: "#FAF8F5",
-          100: "#F3EFE8",
-          200: "#E6DFD3",
+        espresso: {
+          DEFAULT: "#2C1810",
+          hover: "#3E2318",
+          cocoa: "#140D0A",
+          card: "#221611",
         },
-        champagne: {
-          400: "#D4AF37",
-          500: "#C59B27",
-          600: "#A6801B",
+        bronze: {
+          DEFAULT: "#B47B2B",
+          light: "#D4A359",
+        },
+        sage: {
+          DEFAULT: "#1E6B52",
         },
       },
     },
