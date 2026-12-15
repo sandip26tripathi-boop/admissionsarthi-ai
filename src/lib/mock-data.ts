@@ -28,6 +28,8 @@ export const EMPTY_STUDENT_PROFILE: StudentProfile = {
   preferred_branches: [],
   preferred_region: "home_state",
   max_annual_budget_inr: null,
+  digilocker_fetched: false,
+  dpdp_consent: false,
 };
 
 export const COLLEGE_CATALOG: CollegeCatalogItem[] = [

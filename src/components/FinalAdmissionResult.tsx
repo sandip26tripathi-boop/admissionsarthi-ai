@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   BadgeCheck,
   CheckCircle2,
+  ClipboardList,
   FileDown,
   Share2,
+  X,
 } from "lucide-react";
 import { AutoAdmissionResult, Language, StudentProfile } from "@/types/edupath";
 import { t } from "@/lib/i18n";
@@ -28,6 +30,7 @@ export function FinalAdmissionResult({
 }: FinalAdmissionResultProps) {
   const copy = t(lang).resultScreen;
   const [selectedId, setSelectedId] = useState<string>(result.top5[0]?.id ?? "");
+  const [showLogsModal, setShowLogsModal] = useState(false);
 
   const activeCollege =
     result.top5.find((c) => c.id === selectedId) ?? result.top5[0];
@@ -52,7 +55,6 @@ export function FinalAdmissionResult({
 
   return (
     <div className="space-y-7">
-      {/* Direct Final Result Banner */}
       <section className="overflow-hidden rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] shadow-xl dark:border-[#3A251B] dark:bg-[#221611]">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           <div className="p-6 sm:p-9 lg:col-span-8">
@@ -67,14 +69,25 @@ export function FinalAdmissionResult({
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={onEditApplication}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-2 text-sm font-semibold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>{copy.editBtn}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLogsModal(true)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-3.5 py-1.5 text-sm font-semibold text-[#2C1810] hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+                >
+                  <ClipboardList className="h-4 w-4 text-[#B47B2B]" />
+                  <span>{copy.viewLogsBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onEditApplication}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-1.5 text-sm font-semibold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>{copy.editBtn}</span>
+                </button>
+              </div>
             </div>
 
             <h1 className="mt-5 text-[28px] font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[36px]">
@@ -205,6 +218,45 @@ export function FinalAdmissionResult({
             })}
           </div>
         </section>
+      )}
+
+      {/* Optional Subtle Backend Activity Log Modal */}
+      {showLogsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-xl rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611] sm:p-7">
+            <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3.5 dark:border-[#3A251B]">
+              <h3 className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                {copy.logsModalTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowLogsModal(false)}
+                className="rounded-lg p-1.5 text-[#2C1810]/60 hover:bg-[#F6F1E7] dark:text-[#F6F1E7]/60"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {result.proofLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-4 text-[15px] dark:border-[#3A251B] dark:bg-[#140D0A]"
+                >
+                  <div className="flex items-center justify-between font-bold text-[#2C1810] dark:text-[#D4A359]">
+                    <span>{log.engine}</span>
+                    <span className="font-mono text-xs text-[#2C1810]/60 dark:text-[#F6F1E7]/60">
+                      {log.timestamp}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
+                    {lang === "hi" ? log.action_hi : log.action_en}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

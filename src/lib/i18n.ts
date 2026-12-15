@@ -9,20 +9,20 @@ export const translations = {
     manualTitle: "How AdmissionSarthi AI Works (4 Simple Steps)",
     manualSteps: [
       {
-        title: "1. Submit Profile Once",
-        desc: "Fill your Class 12th status (Appearing or Passed), JEE status, category, income, and optional DigiLocker PDF.",
+        title: "1. Complete Blank Mandatory Form",
+        desc: "Enter your Class 12th status (Appearing or Passed), JEE status, multi-select branches, and upload or fetch your DigiLocker documents.",
       },
       {
         title: "2. Verify with Google Sign-In",
         desc: "Authenticate securely with your Gmail account so your application and documents stay protected.",
       },
       {
-        title: "3. Complete ₹299 Processing Fee",
-        desc: "Pay the one-time autonomous admission & seat-lock processing fee via UPI, Card, or NetBanking.",
+        title: "3. Silent Backend Auto-Admission",
+        desc: "Our system builds your counselling choices, verifies TFW/MMVY/Female quotas, and contacts top colleges silently.",
       },
       {
         title: "4. Get Direct Admission Result",
-        desc: "View your matched college seat, scholarship/quota status, download your Provisional Admission Letter PDF, and share on WhatsApp.",
+        desc: "View your matched college seat, Sarthi Application ID, download Provisional Admission Letter PDF, and share on WhatsApp.",
       },
     ],
     heroBadge: "Autonomous Engineering Admission Engine",
@@ -44,8 +44,14 @@ export const translations = {
     formTitle: "Student Onboarding Form",
     formSubtitle:
       "All fields marked with * are strictly mandatory. Leave nothing blank for accurate seat matching.",
-    validationAlert:
-      "Please fill in every mandatory (*) field before proceeding to Google Sign-In.",
+    validationErrors: {
+      missingFields:
+        "Please complete all mandatory (*) personal, academic, and multi-branch fields.",
+      missingDocs:
+        "Mandatory Documents Required: Upload at least one DigiLocker PDF or click 'Authorize / Fetch via DigiLocker'.",
+      missingConsent:
+        "Mandatory Legal Consent Required: Please accept the DPDP Act 2023 consent checkbox before submitting.",
+    },
     fields: {
       fullName: "Student Full Name",
       fullNamePlaceholder: "e.g., Priya Verma",
@@ -84,29 +90,32 @@ export const translations = {
       targetingAdv: "Targeting JEE Advanced (IIT Track)",
       awaitedNotice:
         "No rank required right now. Our system automatically tracks upcoming JEE Main, JEE Advanced, State CETs, BITSAT & VITEEE registrations and notifies you when results or seats open.",
-      branch: "Preferred Engineering Branch",
-      branchSelect: "Select Branch",
+      branches: "Preferred Engineering Branches (Select 1 or more)",
       region: "Preferred Admission Region",
       regionHome: "Home State Only",
       regionAllIndia: "All India",
       budget: "Annual Fee Budget (₹)",
       budgetPlaceholder: "e.g., 150000",
-      digilocker: "DigiLocker PDF Upload (Optional)",
-      digilockerHint:
-        "Upload Marksheet, Income, Caste or Domicile PDF — auto-extracts marks, checks expiry & verifies name.",
-      choosePdf: "Upload DigiLocker PDF",
+      vaultTitle: "Mandatory Document Vault (10th/12th, Domicile, Income, Caste)",
+      noAadhaarNotice:
+        "Do NOT upload Aadhaar card or Aadhaar numbers. Upload only academic marksheets and eligibility certificates.",
+      choosePdf: "Option A: Upload DigiLocker PDFs",
+      fetchDigilockerBtn: "Option B: Authorize / Fetch via DigiLocker",
+      digilockerFetchedBadge: "DigiLocker Documents Linked (Marksheets, Domicile & Income)",
       parsingPdf: "Verifying PDF...",
       nameMatched: "Name Matched",
       nameMismatch: "Name Mismatch",
       validDoc: "Valid",
       expiredDoc: "Expired",
+      dpdpConsentLabel:
+        "I voluntarily consent (and confirm parent/guardian consent if under 18) under the DPDP Act 2023 to process my academic and eligibility documents solely for autonomous college matching, form filling, and seat confirmation.",
     },
     submitBtn: "Submit & Proceed to Admission",
-    submittingBtn: "Preparing Secure Verification...",
+    submittingBtn: "Running Silent Verification...",
     authModal: {
       title: "Google Secure Sign-In Required",
       subtitle:
-        "Verify your identity with Google to securely save your application in Supabase and unlock the Official Payment Gateway.",
+        "Verify your identity with Google to securely save your application in Supabase and view your Direct Final Admission Result.",
       googleBtn: "Continue with Google (Gmail)",
       fallbackBtn: "Verify with Submitted Email & Continue",
       close: "Back to Form",
@@ -125,11 +134,13 @@ export const translations = {
       cancel: "Cancel",
     },
     resultScreen: {
-      verifiedBadge: "Payment Confirmed • Final Admission Result Ready",
+      verifiedBadge: "Verified & Processed • Final Admission Result Ready",
       appIdLabel: "Sarthi Application ID",
       title: "Your Direct Final Admission Result",
       subtitle:
         "Your application has been verified, pre-filled, and matched to the highest-ROI seat for your profile.",
+      viewLogsBtn: "View Backend Activity Log",
+      logsModalTitle: "Backend Activity Log (Autonomous Execution Record)",
       editBtn: "Edit Application",
       collegeLabel: "Top Matched / Allotted Institution",
       branchLabel: "Allotted Branch",
@@ -155,8 +166,8 @@ export const translations = {
         a: "Yes. Based on your Gender, Home State, Board %, and Family Income, the engine checks TFW (≤ ₹8 Lakh), MP MMVY, Female Supernumerary seats, and AICTE Pragati scholarships.",
       },
       {
-        q: "Why is Google Sign-In required before payment?",
-        a: "Google Sign-In ensures your personal academic records, DigiLocker PDFs, and Provisional Admission Letter are securely tied to your verified account so you can return anytime.",
+        q: "Why should I NOT upload my Aadhaar card?",
+        a: "In line with DPDP Act 2023 data-minimization standards, we only require academic marksheets and eligibility certificates (Domicile, Income, Caste) — never Aadhaar numbers.",
       },
       {
         q: "Can I permanently delete my personal data after admission?",
@@ -171,7 +182,7 @@ export const translations = {
     },
     footer: {
       attribution:
-        "Conceptualized & Developed by Sandeep K. Tripathi — M.Sc. Mathematics, M.A., B.Ed.",
+        "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator)",
       location: "Bhopal / Narmadapuram, Madhya Pradesh, India",
       privacy: "Privacy Policy",
       terms: "Terms & Conditions",
@@ -194,20 +205,20 @@ export const translations = {
     manualTitle: "AdmissionSarthi AI कैसे काम करता है (4 सरल चरण)",
     manualSteps: [
       {
-        title: "1. एक बार फॉर्म भरें",
-        desc: "कक्षा 12वीं की स्थिति (Appearing या Passed), JEE स्थिति, श्रेणी, आय और वैकल्पिक DigiLocker PDF भरें।",
+        title: "1. अनिवार्य फॉर्म भरें",
+        desc: "कक्षा 12वीं की स्थिति (Appearing या Passed), JEE स्थिति, पसंदीदा ब्रांच चुनें और DigiLocker दस्तावेज़ अपलोड या लिंक करें।",
       },
       {
         title: "2. Google से सुरक्षित लॉगिन",
         desc: "अपना आवेदन और दस्तावेज़ सुरक्षित रखने के लिए Gmail से पहचान सत्यापित करें।",
       },
       {
-        title: "3. ₹299 प्रोसेसिंग फीस भुगतान",
-        desc: "UPI, कार्ड या नेटबैंकिंग द्वारा एकमुश्त स्वायत्त एडमिशन प्रोसेसिंग शुल्क पूरा करें।",
+        title: "3. शांत स्वायत्त बैकएंड प्रक्रिया",
+        desc: "हमारा सिस्टम चॉइस-फिलिंग तैयार करता है, TFW/MMVY/महिला कोटा जांचता है और कॉलेजों से संपर्क करता है।",
       },
       {
         title: "4. सीधा फाइनल एडमिशन परिणाम",
-        desc: "अपना मैच किया गया कॉलेज, कोटा/स्कॉलरशिप स्थिति देखें, एडमिशन लेटर PDF डाउनलोड करें और WhatsApp पर साझा करें।",
+        desc: "अपना मैच किया गया कॉलेज, सारथी आवेदन आईडी देखें, एडमिशन लेटर PDF डाउनलोड करें और WhatsApp पर साझा करें।",
       },
     ],
     heroBadge: "स्वायत्त इंजीनियरिंग एडमिशन इंजन",
@@ -229,8 +240,14 @@ export const translations = {
     formTitle: "छात्र पंजीकरण फॉर्म",
     formSubtitle:
       "सटीक सीट और कोटा मिलान के लिए * चिह्नित सभी फ़ील्ड भरना अनिवार्य है।",
-    validationAlert:
-      "कृपया आगे बढ़ने से पहले * चिह्नित सभी अनिवार्य फ़ील्ड पूरा करें।",
+    validationErrors: {
+      missingFields:
+        "कृपया सभी अनिवार्य (*) व्यक्तिगत, शैक्षणिक और ब्रांच फ़ील्ड पूरा करें।",
+      missingDocs:
+        "अनिवार्य दस्तावेज़: कृपया कम से कम एक DigiLocker PDF अपलोड करें या 'Authorize / Fetch via DigiLocker' दबाएं।",
+      missingConsent:
+        "अनिवार्य सहमति: कृपया आगे बढ़ने से पहले DPDP Act 2023 कानूनी सहमति बॉक्स पर टिक करें।",
+    },
     fields: {
       fullName: "छात्र का पूरा नाम",
       fullNamePlaceholder: "जैसे: प्रिया वर्मा",
@@ -269,29 +286,32 @@ export const translations = {
       targetingAdv: "JEE Advanced (IIT) का लक्ष्य",
       awaitedNotice:
         "अभी रैंक आवश्यक नहीं है। हमारा सिस्टम आगामी JEE Main, JEE Advanced, State CET, BITSAT व VITEEE फॉर्म ट्रैक कर स्वतः सूचित करेगा।",
-      branch: "पसंदीदा ब्रांच",
-      branchSelect: "ब्रांच चुनें",
+      branches: "पसंदीदा इंजीनियरिंग ब्रांच (1 या अधिक चुनें)",
       region: "पसंदीदा एडमिशन क्षेत्र",
       regionHome: "केवल गृह राज्य",
       regionAllIndia: "संपूर्ण भारत",
       budget: "वार्षिक फीस बजट (₹)",
       budgetPlaceholder: "जैसे: 150000",
-      digilocker: "DigiLocker PDF अपलोड (वैकल्पिक)",
-      digilockerHint:
-        "अंकसूची, आय, जाति या निवास PDF अपलोड करें — अंक स्वतः निकलेंगे और वैधता व नाम मिलान जांचा जाएगा।",
-      choosePdf: "DigiLocker PDF अपलोड करें",
+      vaultTitle: "अनिवार्य दस्तावेज़ वॉल्ट (10वीं/12वीं, निवास, आय, जाति प्रमाणपत्र)",
+      noAadhaarNotice:
+        "कृपया आधार कार्ड या आधार नंबर अपलोड न करें। केवल शैक्षणिक अंकसूची और पात्रता प्रमाणपत्र ही अपलोड करें।",
+      choosePdf: "विकल्प A: DigiLocker PDF अपलोड करें",
+      fetchDigilockerBtn: "विकल्प B: Authorize / Fetch via DigiLocker",
+      digilockerFetchedBadge: "DigiLocker दस्तावेज़ लिंक हो गए (अंकसूची, निवास व आय)",
       parsingPdf: "PDF जांची जा रही है...",
       nameMatched: "नाम मेल खाता है",
       nameMismatch: "नाम में अंतर",
       validDoc: "मान्य",
       expiredDoc: "समाप्त",
+      dpdpConsentLabel:
+        "मैं DPDP Act 2023 के अंतर्गत स्वेच्छा से सहमति देता/देती हूँ (तथा 18 वर्ष से कम होने पर माता-पिता/अभिभावक की सहमति की पुष्टि करता/करती हूँ) कि मेरे दस्तावेज़ों का उपयोग केवल एडमिशन मैचिंग, फॉर्म भरने और सीट कन्फर्मेशन के लिए किया जाए।",
     },
     submitBtn: "Submit & Proceed to Admission",
-    submittingBtn: "सुरक्षित सत्यापन तैयार हो रहा है...",
+    submittingBtn: "सत्यापन और मैचिंग जारी है...",
     authModal: {
       title: "Google सुरक्षित साइन-इन आवश्यक",
       subtitle:
-        "अपना आवेदन Supabase में सुरक्षित रखने और आधिकारिक पेमेंट गेटवे खोलने के लिए Google से साइन-इन करें।",
+        "अपना आवेदन Supabase में सुरक्षित रखने और सीधा फाइनल एडमिशन परिणाम देखने के लिए Google से साइन-इन करें।",
       googleBtn: "Continue with Google (Gmail)",
       fallbackBtn: "दर्ज ईमेल से सत्यापित कर आगे बढ़ें",
       close: "फॉर्म पर वापस जाएं",
@@ -310,11 +330,13 @@ export const translations = {
       cancel: "रद्द करें",
     },
     resultScreen: {
-      verifiedBadge: "भुगतान सफल • फाइनल एडमिशन परिणाम तैयार",
+      verifiedBadge: "सत्यापित और पूर्ण • फाइनल एडमिशन परिणाम तैयार",
       appIdLabel: "सारथी आवेदन आईडी",
       title: "आपका सीधा फाइनल एडमिशन परिणाम",
       subtitle:
         "आपकी प्रोफाइल सत्यापित हो चुकी है और सर्वोत्तम ROI कॉलेज सीट मैच हो गई है।",
+      viewLogsBtn: "बैकएंड एक्टिविटी लॉग देखें",
+      logsModalTitle: "बैकएंड एक्टिविटी लॉग (स्वायत्त निष्पादन रिकॉर्ड)",
       editBtn: "आवेदन बदलें",
       collegeLabel: "सर्वोत्तम मैच / आवंटित संस्थान",
       branchLabel: "आवंटित ब्रांच",
@@ -339,8 +361,8 @@ export const translations = {
         a: "हाँ। आपकी पारिवारिक आय, राज्य, बोर्ड % और लिंग के आधार पर TFW (≤ ₹8 लाख), MP MMVY और AICTE Pragati छात्रवृत्तियाँ स्वतः अनलॉक होती हैं।",
       },
       {
-        q: "भुगतान से पहले Google साइन-इन क्यों आवश्यक है?",
-        a: "Google साइन-इन से आपका आवेदन, DigiLocker दस्तावेज़ और प्रोविजनल एडमिशन लेटर आपके सुरक्षित खाते से जुड़े रहते हैं।",
+        q: "आधार कार्ड अपलोड न करने की सलाह क्यों दी गई है?",
+        a: "DPDP Act 2023 डेटा-सुरक्षा नियमों के तहत हमें केवल आपकी अंकसूची और पात्रता प्रमाणपत्र (निवास, आय, जाति) चाहिए — आधार संख्या की आवश्यकता नहीं है।",
       },
       {
         q: "क्या एडमिशन के बाद मैं अपना व्यक्तिगत डेटा हटा सकता हूँ?",
@@ -355,7 +377,7 @@ export const translations = {
     },
     footer: {
       attribution:
-        "Conceptualized & Developed by Sandeep K. Tripathi — M.Sc. Mathematics, M.A., B.Ed.",
+        "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator)",
       location: "भोपाल / नर्मदापुरम, मध्यप्रदेश, भारत",
       privacy: "Privacy Policy",
       terms: "Terms & Conditions",

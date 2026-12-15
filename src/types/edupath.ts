@@ -28,6 +28,8 @@ export interface StudentProfile {
   preferred_branches: string[];
   preferred_region: AdmissionRegion;
   max_annual_budget_inr: number | null;
+  digilocker_fetched: boolean;
+  dpdp_consent: boolean;
 }
 
 export interface DocumentItem {
@@ -39,7 +41,7 @@ export interface DocumentItem {
     | "income_cert"
     | "caste_cert"
     | "domicile_cert";
-  source: "digilocker_pdf" | "manual_upload";
+  source: "digilocker_pdf" | "digilocker_oauth" | "manual_upload";
   file_name: string;
   extracted_name: string;
   name_matched: boolean;
@@ -143,8 +145,20 @@ export interface AdminLeadRecord {
   pcm_or_expected_percent: number;
   jee_status: string;
   jee_crl_rank: number | null;
-  preferred_branch: string;
+  preferred_branches: string;
   preferred_region: string;
   top_matched_college: string;
+  docs_count: number;
+  dpdp_consent: boolean;
+  created_at: string;
+}
+
+export interface AdminAgentLogRecord {
+  id: string;
+  sarthi_application_id: string;
+  student_name: string;
+  agent_name: string;
+  status: string;
+  summary: string;
   created_at: string;
 }

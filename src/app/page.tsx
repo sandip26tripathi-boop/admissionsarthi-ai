@@ -9,7 +9,7 @@ import {
 } from "@/types/edupath";
 import { EMPTY_STUDENT_PROFILE } from "@/lib/mock-data";
 import { computeAutoAdmissionResult } from "@/lib/match-engine";
-import { getPublicSupabaseEnv } from "@/lib/env";
+import { getPublicPaymentConfig, getPublicSupabaseEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
@@ -28,9 +28,7 @@ const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v1";
 export default function AdmissionSarthiPage() {
   const [lang, setLang] = useState<Language>("en");
   const [darkMode, setDarkMode] = useState(false);
-  const [funnelStage, setFunnelStage] = useState<
-    "form" | "result"
-  >("form");
+  const [funnelStage, setFunnelStage] = useState<"form" | "result">("form");
   const [student, setStudent] = useState<StudentProfile>(EMPTY_STUDENT_PROFILE);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [admissionResult, setAdmissionResult] =
@@ -42,6 +40,7 @@ export default function AdmissionSarthiPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
   const copy = t(lang);
+  const { enablePayment } = getPublicPaymentConfig();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -62,8 +61,12 @@ export default function AdmissionSarthiPage() {
           setStudent(parsed.student);
           setAdmissionResult(parsed.admissionResult);
           setShowAuthModal(false);
-          setShowPaymentModal(true);
           sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+          if (enablePayment) {
+            setShowPaymentModal(true);
+          } else {
+            setFunnelStage("result");
+          }
         }
       } catch {
         // Ignore corrupt session draft
@@ -86,7 +89,7 @@ export default function AdmissionSarthiPage() {
     } catch {
       // Safe fallback
     }
-  }, []);
+  }, [enablePayment]);
 
   const handleSignOut = async () => {
     const { isConfigured } = getPublicSupabaseEnv();
@@ -97,7 +100,7 @@ export default function AdmissionSarthiPage() {
     setUserEmail(null);
   };
 
-  // Funnel Step 1 -> Silent Backend Execution -> Step 2 (Google Auth) or Step 3 (Payment)
+  // Funnel: Step 1 (Form) -> Step 2 (Google Sign-In) -> Step 3 (Direct Result when NEXT_PUBLIC_ENABLE_PAYMENT=false)
   const handleSubmitForm = async (updatedProfile: StudentProfile) => {
     setStudent(updatedProfile);
     setIsSubmitting(true);
@@ -106,7 +109,10 @@ export default function AdmissionSarthiPage() {
       const res = await fetch("/api/agents/match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: updatedProfile }),
+        body: JSON.stringify({
+          profile: updatedProfile,
+          docsCount: Math.max(documents.length, updatedProfile.digilocker_fetched ? 1 : 0),
+        }),
       });
 
       const result: AutoAdmissionResult = res.ok
@@ -139,8 +145,11 @@ export default function AdmissionSarthiPage() {
           // Ignore storage quota errors
         }
         setShowAuthModal(true);
-      } else {
+      } else if (enablePayment) {
         setShowPaymentModal(true);
+      } else {
+        setFunnelStage("result");
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
     } finally {
       setIsSubmitting(false);
@@ -150,17 +159,23 @@ export default function AdmissionSarthiPage() {
   const handleAuthVerified = (email: string) => {
     setUserEmail(email);
     setShowAuthModal(false);
-    setShowPaymentModal(true);
-  };
-
-  const handlePaymentComplete = () => {
-    setShowPaymentModal(false);
-    setFunnelStage("result");
     try {
       sessionStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch {
       // Ignore
     }
+
+    if (enablePayment) {
+      setShowPaymentModal(true);
+    } else {
+      setFunnelStage("result");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handlePaymentComplete = () => {
+    setShowPaymentModal(false);
+    setFunnelStage("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -238,7 +253,7 @@ export default function AdmissionSarthiPage() {
         />
       )}
 
-      {showPaymentModal && admissionResult && (
+      {enablePayment && showPaymentModal && admissionResult && (
         <PaymentGatewayModal
           lang={lang}
           studentName={student.full_name}

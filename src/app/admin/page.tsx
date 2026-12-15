@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Lock, ShieldCheck } from "lucide-react";
-import { AdminLeadRecord } from "@/types/edupath";
+import { Activity, ArrowLeft, Download, Lock, ShieldCheck } from "lucide-react";
+import { AdminAgentLogRecord, AdminLeadRecord } from "@/types/edupath";
 import { getPublicSupabaseEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -13,10 +13,11 @@ export default function AdminLeadsPage() {
   const [authorizedEmail, setAuthorizedEmail] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState("");
   const [leads, setLeads] = useState<AdminLeadRecord[]>([]);
+  const [logs, setLogs] = useState<AdminAgentLogRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const loadLeads = async (emailForQuery: string) => {
+  const loadAdminData = async (emailForQuery: string) => {
     setLoading(true);
     setError(null);
     try {
@@ -28,8 +29,12 @@ export default function AdminLeadsPage() {
         setAuthorizedEmail(null);
         return;
       }
-      const data = (await res.json()) as { leads: AdminLeadRecord[] };
+      const data = (await res.json()) as {
+        leads: AdminLeadRecord[];
+        logs: AdminAgentLogRecord[];
+      };
       setLeads(data.leads ?? []);
+      setLogs(data.logs ?? []);
       setAuthorizedEmail(emailForQuery);
     } finally {
       setLoading(false);
@@ -44,7 +49,7 @@ export default function AdminLeadsPage() {
       const supabase = createSupabaseBrowserClient();
       supabase.auth.getUser().then(({ data }) => {
         if (data.user?.email?.toLowerCase() === ADMIN_EMAIL) {
-          loadLeads(data.user.email);
+          loadAdminData(data.user.email);
         }
       });
     } catch {
@@ -67,9 +72,11 @@ export default function AdminLeadsPage() {
       "PCM %",
       "JEE Status",
       "JEE CRL Rank",
-      "Preferred Branch",
+      "Preferred Branches",
       "Region",
       "Top Matched College",
+      "Docs Count",
+      "DPDP Consent",
       "Created At",
     ];
     const rows = leads.map((l) =>
@@ -87,9 +94,11 @@ export default function AdminLeadsPage() {
         l.pcm_or_expected_percent,
         l.jee_status,
         l.jee_crl_rank ?? "",
-        l.preferred_branch,
+        `"${l.preferred_branches}"`,
         l.preferred_region,
         `"${l.top_matched_college}"`,
+        l.docs_count,
+        l.dpdp_consent ? "Yes" : "No",
         l.created_at,
       ].join(",")
     );
@@ -116,7 +125,7 @@ export default function AdminLeadsPage() {
           </Link>
           <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B47B2B]">
             <ShieldCheck className="h-4 w-4" />
-            Admin Lead Export
+            Admin Control Room
           </span>
         </div>
       </header>
@@ -139,7 +148,7 @@ export default function AdminLeadsPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                loadLeads(emailInput.trim());
+                loadAdminData(emailInput.trim());
               }}
               className="mt-5 space-y-3"
             >
@@ -156,17 +165,20 @@ export default function AdminLeadsPage() {
                 disabled={loading}
                 className="min-h-[48px] w-full rounded-xl bg-[#2C1810] px-4 py-2 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
               >
-                {loading ? "Verifying..." : "Unlock Admin Leads"}
+                {loading ? "Verifying..." : "Unlock Admin Control Room"}
               </button>
             </form>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
               <div>
-                <h1 className="text-2xl font-bold">Registered Student Leads</h1>
+                <h1 className="text-2xl font-bold">
+                  Live Students & Backend Execution Control Room
+                </h1>
                 <p className="text-base text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                  Authorized as {authorizedEmail} • {leads.length} record(s)
+                  Authorized as {authorizedEmail} • {leads.length} student(s) •{" "}
+                  {logs.length} agent log(s)
                 </p>
               </div>
               <button
@@ -175,19 +187,20 @@ export default function AdminLeadsPage() {
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#2C1810] px-5 py-2.5 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
               >
                 <Download className="h-5 w-5" />
-                <span>Export Excel / CSV</span>
+                <span>Export to Excel / CSV</span>
               </button>
             </div>
 
+            {/* Live Students Table */}
             <div className="overflow-x-auto rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
-              <table className="w-full min-w-[760px] text-left text-[15px]">
+              <table className="w-full min-w-[820px] text-left text-[15px]">
                 <thead>
                   <tr className="border-b border-[#E5D9C5] bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#140D0A]">
                     <th className="p-4 font-bold">Sarthi ID</th>
-                    <th className="p-4 font-bold">Name</th>
+                    <th className="p-4 font-bold">Student</th>
                     <th className="p-4 font-bold">Contact</th>
-                    <th className="p-4 font-bold">State / Cat</th>
-                    <th className="p-4 font-bold">12th / JEE</th>
+                    <th className="p-4 font-bold">State / Quota</th>
+                    <th className="p-4 font-bold">Branches</th>
                     <th className="p-4 font-bold">Top College</th>
                   </tr>
                 </thead>
@@ -214,10 +227,7 @@ export default function AdminLeadsPage() {
                         <td className="p-4">
                           {lead.state} • {lead.category}
                         </td>
-                        <td className="p-4">
-                          {lead.class_12_status} ({lead.pcm_or_expected_percent}%) •{" "}
-                          {lead.jee_crl_rank ?? "Awaited"}
-                        </td>
+                        <td className="p-4">{lead.preferred_branches}</td>
                         <td className="p-4 font-semibold text-[#1E6B52] dark:text-emerald-300">
                           {lead.top_matched_college}
                         </td>
@@ -226,6 +236,38 @@ export default function AdminLeadsPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Live agent_logs Feed */}
+            <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+              <h2 className="flex items-center gap-2 text-xl font-bold">
+                <Activity className="h-5 w-5 text-[#B47B2B]" />
+                <span>Live Backend Agent Logs Feed</span>
+              </h2>
+              <div className="mt-4 space-y-2.5">
+                {logs.length === 0 ? (
+                  <p className="text-base text-[#2C1810]/60">
+                    No backend logs recorded yet.
+                  </p>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-3 text-[15px] dark:border-[#3A251B] dark:bg-[#140D0A]"
+                    >
+                      <div>
+                        <span className="font-mono font-bold text-[#B47B2B]">
+                          [{log.sarthi_application_id}]
+                        </span>{" "}
+                        <strong>{log.agent_name}:</strong> {log.summary}
+                      </div>
+                      <span className="rounded-full bg-[#1E6B52]/15 px-3 py-0.5 text-xs font-bold uppercase text-[#1E6B52] dark:text-emerald-300">
+                        {log.status}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}

@@ -13,6 +13,13 @@ export function getPublicSupabaseEnv() {
   };
 }
 
+export function getPublicPaymentConfig() {
+  return {
+    enablePayment: process.env.NEXT_PUBLIC_ENABLE_PAYMENT === "true",
+    razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "",
+  };
+}
+
 export function getServerEnv() {
   return {
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",

@@ -6,7 +6,10 @@ import { StudentProfile } from "@/types/edupath";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { profile?: StudentProfile };
+    const body = (await req.json()) as {
+      profile?: StudentProfile;
+      docsCount?: number;
+    };
     if (!body?.profile) {
       return NextResponse.json(
         { error: "Student profile is required." },
@@ -15,7 +18,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = computeAutoAdmissionResult(body.profile);
-    await recordStudentLead(body.profile, result);
+    await recordStudentLead(body.profile, result, body.docsCount ?? 1);
 
     const { groqApiKey } = getServerEnv();
     if (groqApiKey && !groqApiKey.includes("your_")) {

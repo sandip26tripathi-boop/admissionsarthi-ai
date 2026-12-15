@@ -1,10 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { getServerEnv } from "@/lib/env";
-import { AdminLeadRecord, AutoAdmissionResult, StudentProfile } from "@/types/edupath";
+import {
+  AdminAgentLogRecord,
+  AdminLeadRecord,
+  AutoAdmissionResult,
+  StudentProfile,
+} from "@/types/edupath";
 
-// Ephemeral fallback store for serverless instances when Supabase isn't configured yet
 const globalForLeads = globalThis as unknown as {
   __sarthiLeads?: AdminLeadRecord[];
+  __sarthiLogs?: AdminAgentLogRecord[];
 };
 
 function getMemoryLeads(): AdminLeadRecord[] {
@@ -14,10 +19,20 @@ function getMemoryLeads(): AdminLeadRecord[] {
   return globalForLeads.__sarthiLeads;
 }
 
+function getMemoryLogs(): AdminAgentLogRecord[] {
+  if (!globalForLeads.__sarthiLogs) {
+    globalForLeads.__sarthiLogs = [];
+  }
+  return globalForLeads.__sarthiLogs;
+}
+
 export async function recordStudentLead(
   profile: StudentProfile,
-  result: AutoAdmissionResult
+  result: AutoAdmissionResult,
+  docsCount = 1
 ): Promise<void> {
+  const createdAt = new Date().toISOString();
+
   const lead: AdminLeadRecord = {
     id: result.sarthiApplicationId,
     sarthi_application_id: result.sarthiApplicationId,
@@ -36,17 +51,29 @@ export async function recordStudentLead(
         : profile.class_12_expected_percent ?? 0,
     jee_status: profile.jee_status,
     jee_crl_rank: profile.jee_main_crl_rank,
-    preferred_branch: profile.preferred_branches[0] ?? "CSE",
+    preferred_branches: profile.preferred_branches.join(", "),
     preferred_region: profile.preferred_region,
     top_matched_college: result.top5[0]?.short_name ?? "Pending",
-    created_at: new Date().toISOString(),
+    docs_count: docsCount,
+    dpdp_consent: profile.dpdp_consent,
+    created_at: createdAt,
   };
 
-  const memory = getMemoryLeads();
-  const filtered = memory.filter(
+  const memoryLeads = getMemoryLeads().filter(
     (l) => l.sarthi_application_id !== lead.sarthi_application_id
   );
-  globalForLeads.__sarthiLeads = [lead, ...filtered].slice(0, 500);
+  globalForLeads.__sarthiLeads = [lead, ...memoryLeads].slice(0, 500);
+
+  const newLogs: AdminAgentLogRecord[] = result.proofLogs.map((log, i) => ({
+    id: `${result.sarthiApplicationId}-log-${i + 1}`,
+    sarthi_application_id: result.sarthiApplicationId,
+    student_name: profile.full_name,
+    agent_name: log.engine,
+    status: log.status,
+    summary: log.action_en,
+    created_at: createdAt,
+  }));
+  globalForLeads.__sarthiLogs = [...newLogs, ...getMemoryLogs()].slice(0, 1000);
 
   const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
   if (
@@ -58,7 +85,6 @@ export async function recordStudentLead(
       const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
         auth: { persistSession: false },
       });
-      // Upsert into agent_logs or students if auth user exists; safe non-blocking log
       await admin.from("students").upsert(
         {
           full_name: profile.full_name,
@@ -80,19 +106,41 @@ export async function recordStudentLead(
           advisor_summary: {
             sarthi_application_id: result.sarthiApplicationId,
             top_college: result.top5[0]?.short_name ?? null,
+            dpdp_consent: profile.dpdp_consent,
+            docs_count: docsCount,
           },
           onboarding_completed: true,
         },
         { onConflict: "email" }
       );
+
+      for (const log of result.proofLogs) {
+        await admin.from("agent_logs").insert({
+          agent_name: "agent_5_advisor",
+          status: "completed",
+          llm_provider: "rule_engine",
+          summary_en: `${result.sarthiApplicationId}: ${log.action_en}`,
+          summary_hi: `${result.sarthiApplicationId}: ${log.action_hi}`,
+          output_payload: {
+            engine: log.engine,
+            sarthi_application_id: result.sarthiApplicationId,
+          },
+        });
+      }
     } catch {
-      // Do not fail user flow if optional Supabase table schema differs
+      // Safe fallback when optional Supabase tables aren't linked to auth.users yet
     }
   }
 }
 
-export async function fetchAllLeads(): Promise<AdminLeadRecord[]> {
+export async function fetchAdminControlData(): Promise<{
+  leads: AdminLeadRecord[];
+  logs: AdminAgentLogRecord[];
+}> {
   const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  let leads = getMemoryLeads();
+  let logs = getMemoryLogs();
+
   if (
     supabaseUrl &&
     supabaseServiceRoleKey &&
@@ -102,19 +150,27 @@ export async function fetchAllLeads(): Promise<AdminLeadRecord[]> {
       const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
         auth: { persistSession: false },
       });
-      const { data } = await admin
-        .from("students")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(1000);
+      const [{ data: studentRows }, { data: logRows }] = await Promise.all([
+        admin
+          .from("students")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(1000),
+        admin
+          .from("agent_logs")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(200),
+      ]);
 
-      if (data && data.length > 0) {
-        return data.map((row: Record<string, unknown>) => {
-          const summary = (row.advisor_summary as Record<string, string>) ?? {};
+      if (studentRows && studentRows.length > 0) {
+        leads = studentRows.map((row: Record<string, unknown>) => {
+          const summary = (row.advisor_summary as Record<string, unknown>) ?? {};
           return {
             id: String(row.id ?? ""),
-            sarthi_application_id:
-              summary.sarthi_application_id ?? String(row.id ?? "").slice(0, 12),
+            sarthi_application_id: String(
+              summary.sarthi_application_id ?? String(row.id ?? "").slice(0, 12)
+            ),
             full_name: String(row.full_name ?? ""),
             email: String(row.email ?? ""),
             phone: String(row.phone ?? ""),
@@ -131,19 +187,38 @@ export async function fetchAllLeads(): Promise<AdminLeadRecord[]> {
             jee_crl_rank: row.jee_main_crl_rank
               ? Number(row.jee_main_crl_rank)
               : null,
-            preferred_branch: Array.isArray(row.preferred_branches)
-              ? String(row.preferred_branches[0] ?? "")
+            preferred_branches: Array.isArray(row.preferred_branches)
+              ? row.preferred_branches.join(", ")
               : "",
             preferred_region: "india",
-            top_matched_college: summary.top_college ?? "",
+            top_matched_college: String(summary.top_college ?? ""),
+            docs_count: Number(summary.docs_count ?? 0),
+            dpdp_consent: Boolean(summary.dpdp_consent ?? true),
+            created_at: String(row.created_at ?? new Date().toISOString()),
+          };
+        });
+      }
+
+      if (logRows && logRows.length > 0) {
+        logs = logRows.map((row: Record<string, unknown>) => {
+          const payload = (row.output_payload as Record<string, unknown>) ?? {};
+          return {
+            id: String(row.id ?? ""),
+            sarthi_application_id: String(
+              payload.sarthi_application_id ?? "SARTHI"
+            ),
+            student_name: String(row.student_id ?? "Verified Student"),
+            agent_name: String(payload.engine ?? row.agent_name ?? "Agent"),
+            status: String(row.status ?? "completed"),
+            summary: String(row.summary_en ?? ""),
             created_at: String(row.created_at ?? new Date().toISOString()),
           };
         });
       }
     } catch {
-      // Fallback to in-memory leads
+      // Fallback cleanly to memory logs
     }
   }
 
-  return getMemoryLeads();
+  return { leads, logs };
 }

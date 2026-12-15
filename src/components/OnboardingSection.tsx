@@ -5,9 +5,12 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
   FileUp,
+  Link2,
   Loader2,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -46,11 +49,14 @@ const STATES = [
   "Gujarat",
 ];
 const BRANCHES = [
-  { code: "CSE", label: "Computer Science (CSE)" },
+  { code: "CSE", label: "CSE" },
   { code: "AI_ML", label: "AI & Machine Learning" },
-  { code: "IT", label: "Information Technology" },
-  { code: "ECE", label: "Electronics & Comm. (ECE)" },
-  { code: "ME", label: "Mechanical Engineering" },
+  { code: "DS", label: "Data Science" },
+  { code: "IT", label: "IT" },
+  { code: "ECE", label: "ECE" },
+  { code: "EE", label: "Electrical" },
+  { code: "ME", label: "Mechanical" },
+  { code: "CE", label: "Civil" },
 ];
 
 export function OnboardingSection({
@@ -71,40 +77,54 @@ export function OnboardingSection({
     setForm(profile);
   }, [profile]);
 
+  const toggleBranch = (code: string) => {
+    setForm((prev) => {
+      const exists = prev.preferred_branches.includes(code);
+      return {
+        ...prev,
+        preferred_branches: exists
+          ? prev.preferred_branches.filter((b) => b !== code)
+          : [...prev.preferred_branches, code],
+      };
+    });
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
 
     setIsParsing(true);
     try {
-      const res = await fetch("/api/documents/parse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          docType,
-          source: "digilocker_pdf",
-          studentName: form.full_name || "Student",
-        }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { document: DocumentItem };
-        onAddDocument(data.document);
-        if (data.document.extracted_pcm_percent) {
-          setForm((prev) =>
-            prev.class_12_status === "passed"
-              ? { ...prev, pcm_percent: data.document.extracted_pcm_percent! }
-              : {
-                  ...prev,
-                  class_12_expected_percent: data.document.extracted_pcm_percent!,
-                }
-          );
-        }
-        if (data.document.extracted_income_inr !== undefined) {
-          setForm((prev) => ({
-            ...prev,
-            annual_family_income_inr: data.document.extracted_income_inr!,
-          }));
+      for (const file of files) {
+        const res = await fetch("/api/documents/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            docType,
+            source: "digilocker_pdf",
+            studentName: form.full_name || "Student",
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { document: DocumentItem };
+          onAddDocument(data.document);
+          if (data.document.extracted_pcm_percent) {
+            setForm((prev) =>
+              prev.class_12_status === "passed"
+                ? { ...prev, pcm_percent: data.document.extracted_pcm_percent! }
+                : {
+                    ...prev,
+                    class_12_expected_percent: data.document.extracted_pcm_percent!,
+                  }
+            );
+          }
+          if (data.document.extracted_income_inr !== undefined) {
+            setForm((prev) => ({
+              ...prev,
+              annual_family_income_inr: data.document.extracted_income_inr!,
+            }));
+          }
         }
       }
     } finally {
@@ -113,8 +133,25 @@ export function OnboardingSection({
     }
   };
 
-  const validateForm = (): boolean => {
-    if (
+  const handleAuthorizeDigiLocker = () => {
+    setForm((prev) => ({ ...prev, digilocker_fetched: true }));
+    onAddDocument({
+      id: `dl-oauth-${Date.now()}`,
+      doc_type: "marksheet_12",
+      source: "digilocker_oauth",
+      file_name: "DigiLocker_Verified_Bundle.pdf",
+      extracted_name: form.full_name || "Verified Student",
+      name_matched: true,
+      expiry_date: "2027-03-31",
+      is_expired: false,
+      verification_status: "verified",
+      extracted_summary_en: "DigiLocker OAuth Linked: Marksheets, Domicile & Income",
+      extracted_summary_hi: "DigiLocker से लिंक: अंकसूची, निवास व आय प्रमाणपत्र",
+    });
+  };
+
+  const getValidationError = (): string | null => {
+    const coreMissing =
       !form.full_name.trim() ||
       !form.dob ||
       !form.gender ||
@@ -124,36 +161,36 @@ export function OnboardingSection({
       !form.category ||
       form.annual_family_income_inr === null ||
       form.preferred_branches.length === 0 ||
-      form.max_annual_budget_inr === null
-    ) {
-      return false;
+      form.max_annual_budget_inr === null;
+
+    const academicMissing =
+      (form.class_12_status === "passed" && form.pcm_percent === null) ||
+      (form.class_12_status === "appearing" &&
+        (form.class_10_percent === null ||
+          form.class_12_expected_percent === null)) ||
+      (form.jee_status === "declared" &&
+        (form.jee_main_percentile === null || form.jee_main_crl_rank === null));
+
+    if (coreMissing || academicMissing) {
+      return copy.validationErrors.missingFields;
     }
 
-    if (form.class_12_status === "passed" && form.pcm_percent === null) {
-      return false;
+    if (documents.length === 0 && !form.digilocker_fetched) {
+      return copy.validationErrors.missingDocs;
     }
 
-    if (
-      form.class_12_status === "appearing" &&
-      (form.class_10_percent === null || form.class_12_expected_percent === null)
-    ) {
-      return false;
+    if (!form.dpdp_consent) {
+      return copy.validationErrors.missingConsent;
     }
 
-    if (
-      form.jee_status === "declared" &&
-      (form.jee_main_percentile === null || form.jee_main_crl_rank === null)
-    ) {
-      return false;
-    }
-
-    return true;
+    return null;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm()) {
-      setValidationError(copy.validationAlert);
+    const err = getValidationError();
+    if (err) {
+      setValidationError(err);
       window.scrollTo({ top: 320, behavior: "smooth" });
       return;
     }
@@ -206,7 +243,6 @@ export function OnboardingSection({
 
       {/* Balanced Full-Width 2-Column Split (68% Form Left + 32% Executive Trust Right) */}
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
-        {/* Left: 68% (8 cols) Main Onboarding Form */}
         <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-md dark:border-[#3A251B] dark:bg-[#221611] sm:p-8 lg:col-span-8">
           <div className="mb-6 border-b border-[#E5D9C5] pb-5 dark:border-[#3A251B]">
             <h2 className="text-2xl font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[28px]">
@@ -369,32 +405,7 @@ export function OnboardingSection({
                 />
               </div>
 
-              <div>
-                <label className={labelClass}>
-                  {copy.fields.branch}
-                  {requiredStar}
-                </label>
-                <select
-                  required
-                  value={form.preferred_branches[0] ?? ""}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      preferred_branches: e.target.value ? [e.target.value] : [],
-                    })
-                  }
-                  className={inputClass}
-                >
-                  <option value="">{copy.fields.branchSelect}</option>
-                  {BRANCHES.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
+              <div className="sm:col-span-2">
                 <label className={labelClass}>
                   {copy.fields.budget}
                   {requiredStar}
@@ -414,6 +425,34 @@ export function OnboardingSection({
                   }
                   className={inputClass}
                 />
+              </div>
+            </div>
+
+            {/* Multi-Select Preferred Engineering Branches (Mandatory Min 1) */}
+            <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/70 p-5 dark:border-[#3A251B] dark:bg-[#140D0A]/70">
+              <label className={labelClass}>
+                {copy.fields.branches}
+                {requiredStar}
+              </label>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {BRANCHES.map((branch) => {
+                  const selected = form.preferred_branches.includes(branch.code);
+                  return (
+                    <button
+                      key={branch.code}
+                      type="button"
+                      onClick={() => toggleBranch(branch.code)}
+                      className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-3 py-2 text-[15px] font-semibold transition ${
+                        selected
+                          ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                          : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                      }`}
+                    >
+                      {selected && <Check className="h-4 w-4 shrink-0 text-[#D4A359] dark:text-[#140D0A]" />}
+                      <span>{branch.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -655,45 +694,50 @@ export function OnboardingSection({
               )}
             </div>
 
-            {/* DigiLocker PDF Upload */}
-            <div className="rounded-2xl border border-dashed border-[#B47B2B]/70 bg-[#F6F1E7]/50 p-5 dark:bg-[#140D0A]/50">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                    {copy.fields.digilocker}
-                  </span>
-                  <p className="mt-0.5 text-[15px] text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                    {copy.fields.digilockerHint}
-                  </p>
-                </div>
+            {/* Mandatory Document Vault (Dual Options + No-Aadhaar Notice) */}
+            <div className="space-y-4 rounded-2xl border border-dashed border-[#B47B2B]/80 bg-[#F6F1E7]/55 p-5 dark:bg-[#140D0A]/55">
+              <div>
+                <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                  {copy.fields.vaultTitle}
+                  {requiredStar}
+                </span>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                  <span>{copy.fields.noAadhaarNotice}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {/* Option A: Manual Multi-File PDF Upload */}
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-3.5 dark:border-[#3A251B] dark:bg-[#221611]">
                   <select
                     value={docType}
                     onChange={(e) =>
                       setDocType(e.target.value as DocumentItem["doc_type"])
                     }
-                    className="min-h-[46px] rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-3 text-[15px] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                    className="min-h-[44px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3 text-[15px] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
                   >
                     <option value="marksheet_12">12th Marksheet</option>
                     <option value="marksheet_10">10th Marksheet</option>
+                    <option value="domicile_cert">Domicile Certificate</option>
                     <option value="income_cert">Income Certificate</option>
-                    <option value="caste_cert">Caste / EWS Cert</option>
-                    <option value="domicile_cert">Domicile Cert</option>
+                    <option value="caste_cert">Caste / EWS Certificate</option>
                     <option value="jee_scorecard">JEE Scorecard</option>
                   </select>
 
-                  <label className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-[15px] font-semibold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#F6F1E7]">
+                  <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2C1810] px-4 py-2 text-[15px] font-semibold text-[#FFFDF9] transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]">
                     {isParsing ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#B47B2B]" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <FileUp className="h-4 w-4 text-[#B47B2B]" />
+                      <FileUp className="h-4 w-4 text-[#D4A359] dark:text-[#140D0A]" />
                     )}
                     <span>
                       {isParsing ? copy.fields.parsingPdf : copy.fields.choosePdf}
                     </span>
                     <input
                       type="file"
+                      multiple
                       accept=".pdf,image/png,image/jpeg"
                       onChange={handleFileUpload}
                       disabled={isParsing}
@@ -701,10 +745,33 @@ export function OnboardingSection({
                     />
                   </label>
                 </div>
+
+                {/* Option B: Authorize / Fetch via DigiLocker */}
+                <button
+                  type="button"
+                  onClick={handleAuthorizeDigiLocker}
+                  className={`flex min-h-[72px] items-center justify-center gap-2.5 rounded-xl border px-4 py-3 text-[15px] font-bold transition ${
+                    form.digilocker_fetched
+                      ? "border-[#1E6B52] bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
+                      : "border-[#B47B2B] bg-[#FFFDF9] text-[#2C1810] hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#FFFDF9]"
+                  }`}
+                >
+                  {form.digilocker_fetched ? (
+                    <>
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1E6B52]" />
+                      <span>{copy.fields.digilockerFetchedBadge}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-5 w-5 shrink-0 text-[#B47B2B]" />
+                      <span>{copy.fields.fetchDigilockerBtn}</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {documents.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   {documents.map((doc) => {
                     const ok = doc.verification_status === "verified";
                     return (
@@ -728,18 +795,28 @@ export function OnboardingSection({
                             ? copy.fields.nameMatched
                             : copy.fields.nameMismatch}
                         </span>
-                        <span>•</span>
-                        <span>
-                          {doc.is_expired
-                            ? copy.fields.expiredDoc
-                            : copy.fields.validDoc}
-                        </span>
                       </span>
                     );
                   })}
                 </div>
               )}
             </div>
+
+            {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/80 p-4 dark:border-[#3A251B] dark:bg-[#140D0A]/80">
+              <input
+                type="checkbox"
+                checked={form.dpdp_consent}
+                onChange={(e) =>
+                  setForm({ ...form, dpdp_consent: e.target.checked })
+                }
+                className="mt-1 h-5 w-5 shrink-0 rounded accent-[#1E6B52]"
+              />
+              <span className="text-[15px] leading-relaxed text-[#2C1810] dark:text-[#F6F1E7]">
+                {copy.fields.dpdpConsentLabel}
+                {requiredStar}
+              </span>
+            </label>
 
             <button
               type="submit"
@@ -761,7 +838,7 @@ export function OnboardingSection({
           </form>
         </section>
 
-        {/* Right: 32% (4 cols) Executive Trust, Scholarship & Direct Admission Assurance Card */}
+        {/* Right: 32% (4 cols) Institutional Trust & Direct Admission Assurance Panel */}
         <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
           <div className="overflow-hidden rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] shadow-md dark:border-[#3A251B] dark:bg-[#221611]">
             <CampusImage

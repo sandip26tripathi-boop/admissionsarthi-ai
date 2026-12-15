@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getPublicSupabaseEnv } from "@/lib/env";
-import { fetchAllLeads } from "@/lib/lead-store";
+import { fetchAdminControlData } from "@/lib/lead-store";
 
 const ADMIN_EMAIL = "ask.sandeepktripathi@gmail.com";
 
@@ -28,8 +28,9 @@ export async function GET(request: NextRequest) {
       );
     }
   } else {
-    // When Supabase Auth isn't configured yet, require explicit ?adminEmail=ask.sandeepktripathi@gmail.com
-    const emailParam = request.nextUrl.searchParams.get("adminEmail")?.toLowerCase();
+    const emailParam = request.nextUrl.searchParams
+      .get("adminEmail")
+      ?.toLowerCase();
     if (emailParam !== ADMIN_EMAIL) {
       return NextResponse.json(
         { error: "Unauthorized. Restricted to ask.sandeepktripathi@gmail.com." },
@@ -38,6 +39,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const leads = await fetchAllLeads();
-  return NextResponse.json({ leads });
+  const data = await fetchAdminControlData();
+  return NextResponse.json(data);
 }
