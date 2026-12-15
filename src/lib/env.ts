@@ -1,0 +1,27 @@
+/**
+ * Centralized environment variable accessors.
+ * Never hardcode API keys or secrets in source files.
+ */
+
+export function getPublicSupabaseEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  return {
+    url,
+    anonKey,
+    isConfigured: Boolean(url && anonKey),
+  };
+}
+
+export function getServerEnv() {
+  return {
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+    groqApiKey: process.env.GROQ_API_KEY ?? "",
+    geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+    resendApiKey: process.env.RESEND_API_KEY ?? "",
+    resendFromEmail:
+      process.env.RESEND_FROM_EMAIL ?? "admissions@edupath.example.com",
+    appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  };
+}
