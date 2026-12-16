@@ -46,14 +46,45 @@ export function ExamPrepDesk({
     result.trackedExams[0]?.code ?? "JEE_MAIN_2027"
   );
   const [fetching, setFetching] = useState(false);
+  const [outreachSending, setOutreachSending] = useState(false);
   const [showLogsModal, setShowLogsModal] = useState(false);
+
+  const isMpHomeOutreach =
+    student.preferred_region === "home_state" &&
+    (!student.state || student.state === "Madhya Pradesh");
+
+  const homeOutreachEntry: ExamCalendarEntry = {
+    id: "outreach-mp-private",
+    code: isMpHomeOutreach ? "MP_AUTONOMOUS_OUTREACH" : "STATE_PRIVATE_OUTREACH",
+    name_en: isMpHomeOutreach
+      ? copy.mpOutreachTitle
+      : `${student.state} ${copy.otherHomeOutreachSuffix}`,
+    name_hi: isMpHomeOutreach
+      ? copy.mpOutreachTitle
+      : `${student.state} ${copy.otherHomeOutreachSuffix}`,
+    conducting_body: isMpHomeOutreach
+      ? "LNCT • Medicaps • Oriental (MP Direct Outreach)"
+      : `${student.state} Top Autonomous & Private Institutes`,
+    registration_start: "2026-11-01",
+    registration_deadline: "Rolling Spot / Direct Merit",
+    exam_date: "Direct AI Profile Dispatch",
+    exam_fee_gen: 0,
+    exam_fee_reserved: 0,
+    admit_card_status_en:
+      "AI Agent emailed your verified profile, marks & TFW/MMVY scholarship inquiry to LNCT, Medicaps & Oriental admission cells.",
+    admit_card_status_hi:
+      "AI एजेंट ने आपका सत्यापित प्रोफाइल व TFW/MMVY छात्रवृत्ति अनुरोध LNCT, Medicaps और Oriental एडमिशन सेल को ईमेल कर दिया है।",
+    exam_city_hint: "Bhopal / Indore",
+    cutoff_window_note: "TFW & Direct Merit",
+    official_url: "https://dte.mponline.gov.in/",
+  };
 
   const handleAgreeAndProceed = async (exam: ExamCalendarEntry) => {
     const examTitle = lang === "hi" ? exam.name_hi : exam.name_en;
     setDecisions((prev) => ({ ...prev, [exam.code]: "agreed" }));
     setSummaryExam(exam);
 
-    // Simultaneously open the real official exam portal in a new tab
+    // Simultaneously open the real official exam/university portal in a new tab
     window.open(exam.official_url, "_blank", "noopener,noreferrer");
 
     await Promise.allSettled([
@@ -63,6 +94,7 @@ export function ExamPrepDesk({
         body: JSON.stringify({
           sarthiApplicationId: result.sarthiApplicationId,
           studentName: student.full_name,
+          studentEmail: student.email,
           examCode: exam.code,
           examName: examTitle,
           decision: "agreed",
@@ -85,6 +117,71 @@ export function ExamPrepDesk({
     ]);
   };
 
+  const handleHomeStateOutreach = async () => {
+    setOutreachSending(true);
+    try {
+      setDecisions((prev) => ({ ...prev, [homeOutreachEntry.code]: "agreed" }));
+      setSummaryExam(homeOutreachEntry);
+
+      const recipients = isMpHomeOutreach
+        ? [
+            { id: "lnct-bhopal", email: "admissions@lnct.ac.in", name: "LNCT Group Bhopal" },
+            { id: "medicaps-indore", email: "admissions@medicaps.ac.in", name: "Medicaps University Indore" },
+            { id: "oriental-bhopal", email: "admissions@oriental.ac.in", name: "Oriental Group Bhopal" },
+          ]
+        : [
+            {
+              id: "state-autonomous",
+              email: "admissions@state-engineering.edu.in",
+              name: `${student.state} Autonomous Institutes`,
+            },
+          ];
+
+      await Promise.allSettled([
+        ...recipients.map((inst) =>
+          fetch("/api/outreach/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              collegeId: inst.id,
+              recipientEmail: inst.email,
+              subject: `Verified Seat & TFW/MMVY Scholarship Inquiry (${result.sarthiApplicationId}) — ${student.full_name}`,
+              body: `Student: ${student.full_name} | Category: ${student.category} | Home State: ${student.state} | Branches: ${student.preferred_branches.join(", ")} | Quotas: ${result.unlockedQuotas.join(", ")}. Please share direct merit / scholarship seat availability.`,
+            }),
+          })
+        ),
+        fetch("/api/exams/decision", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
+            studentName: student.full_name,
+            studentEmail: student.email,
+            examCode: homeOutreachEntry.code,
+            examName: homeOutreachEntry.name_en,
+            decision: "agreed",
+          }),
+        }),
+        fetch("/api/notifications/trigger", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
+            milestone: "Exam Form Ready for Agree/Skip",
+            studentName: student.full_name,
+            studentEmail: student.email,
+            studentPhone: student.phone,
+            parentEmail: student.parent_email,
+            parentPhone: student.parent_phone,
+            details: `Direct AI Seat & Scholarship Outreach emails dispatched to ${recipients.map((r) => r.name).join(", ")}.`,
+          }),
+        }),
+      ]);
+    } finally {
+      setOutreachSending(false);
+    }
+  };
+
   const handleSkipExam = async (exam: ExamCalendarEntry) => {
     const examTitle = lang === "hi" ? exam.name_hi : exam.name_en;
     setDecisions((prev) => ({ ...prev, [exam.code]: "skipped" }));
@@ -95,6 +192,7 @@ export function ExamPrepDesk({
       body: JSON.stringify({
         sarthiApplicationId: result.sarthiApplicationId,
         studentName: student.full_name,
+        studentEmail: student.email,
         examCode: exam.code,
         examName: examTitle,
         decision: "skipped",
@@ -147,6 +245,7 @@ export function ExamPrepDesk({
     ["Student Mobile", student.phone],
     ["Student Email", student.email],
     ["Parent Mobile", student.parent_phone],
+    ["Parent Email", student.parent_email],
     ["Domicile State", student.state],
     ["Category", student.category],
     [
@@ -246,7 +345,11 @@ export function ExamPrepDesk({
                     <span className="text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
                       Official Fee
                     </span>
-                    <p className="font-bold">₹{fee.toLocaleString("en-IN")}</p>
+                    <p className="font-bold">
+                      {fee === 0
+                        ? copy.freeFeeLabel
+                        : `₹${fee.toLocaleString("en-IN")}`}
+                    </p>
                   </div>
                 </div>
 
@@ -283,6 +386,83 @@ export function ExamPrepDesk({
             </div>
           );
         })}
+
+        {/* Dedicated Home State Direct AI Outreach Card (e.g., MP Top Autonomous & Private Institutes) */}
+        {student.preferred_region === "home_state" && (
+          <div className="flex flex-col justify-between rounded-3xl border-2 border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-md dark:border-[#B47B2B]/40 dark:bg-[#221611] lg:col-span-2">
+            <div>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span className="text-sm font-bold uppercase tracking-wider text-[#B47B2B]">
+                    {homeOutreachEntry.conducting_body}
+                  </span>
+                  <h2 className="mt-1 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                    {homeOutreachEntry.name_en}
+                  </h2>
+                </div>
+
+                {decisions[homeOutreachEntry.code] === "agreed" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#1E6B52] px-3 py-1 text-xs font-bold text-white">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {copy.agreedOutreachTag}
+                  </span>
+                ) : decisions[homeOutreachEntry.code] === "skipped" ? (
+                  <span className="rounded-full bg-[#F6F1E7] px-3 py-1 text-xs font-bold text-[#2C1810]/70">
+                    {copy.skippedTag}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1 text-xs font-bold text-[#2C1810] dark:bg-[#140D0A] dark:text-[#D4A359]">
+                    {copy.actionRequiredBadge}
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-3 text-[15px] leading-relaxed text-[#2C1810]/80 dark:text-[#F6F1E7]/85">
+                {copy.mpOutreachSubtitle}
+              </p>
+
+              {decisions[homeOutreachEntry.code] === "agreed" && (
+                <div className="mt-4 rounded-xl border border-[#1E6B52]/30 bg-[#1E6B52]/10 p-3.5 text-[15px] text-[#1E6B52] dark:text-emerald-300">
+                  <div className="flex items-center gap-2 font-bold">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      {lang === "hi"
+                        ? homeOutreachEntry.admit_card_status_hi
+                        : homeOutreachEntry.admit_card_status_en}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#E5D9C5] pt-4 dark:border-[#3A251B]">
+              <button
+                type="button"
+                disabled={outreachSending}
+                onClick={handleHomeStateOutreach}
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#2C1810] px-5 py-2 text-sm font-bold text-[#FFFDF9] transition hover:bg-[#3E2318] disabled:opacity-60 dark:bg-[#B47B2B] dark:text-[#140D0A]"
+              >
+                {outreachSending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Dispatching AI Outreach...</span>
+                  </>
+                ) : (
+                  <span>{copy.mpOutreachBtn}</span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSkipExam(homeOutreachEntry)}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-2 text-sm font-semibold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              >
+                <SkipForward className="h-4 w-4" />
+                <span>{copy.skipBtn}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Calm Single-Line Future Stages Notice */}

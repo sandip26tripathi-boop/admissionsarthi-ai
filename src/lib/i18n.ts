@@ -135,19 +135,28 @@ export const translations = {
       cancel: "Cancel",
     },
     examDesk: {
-      badge: "Mode A • Active Exam Application Desk",
-      title: "Currently Open Exam Applications & Result Tracker",
+      badge: "Mode A • Open National & University Applications",
+      title: "Currently Open Applications & Result Tracker",
       subtitle:
-        "Because your exam result is awaited, no premature college seat is shown. Review your pre-filled draft for currently open registration(s) below, or enter your Roll Number once exams conclude.",
-      actionRequiredBadge: "Form Ready — Action Required",
+        "Because your exam result is awaited, no premature college seat is shown. All major December-window B.Tech applications are pre-filled below—click Agree to open the official portal with 1-click Copy Helper, or enter your Roll Number once exams conclude.",
+      actionRequiredBadge: "Application Live • Form Pre-Filled",
       agreeBtn: "Agree & Proceed to Official Portal",
       agreedTag: "Agreed • Portal Opened",
+      agreedOutreachTag: "Agreed • AI Outreach Dispatched",
       skipBtn: "Skip Exam",
       skippedTag: "Skipped",
       admitCardLabel: "Admit Card & Exam City Alert",
+      freeFeeLabel: "₹0 (Free Application)",
+      mpOutreachTitle:
+        "MP Top Autonomous & Private Institutes (LNCT, Medicaps, Oriental) — Direct AI Seat & Scholarship Outreach",
+      mpOutreachSubtitle:
+        "Home State Only Shield: Our AI Agent directly emails verified student profiles & TFW/MMVY scholarship requests to MP autonomous/private admission offices.",
+      mpOutreachBtn: "Agree & Send Verified AI Outreach",
+      otherHomeOutreachSuffix:
+        "Top Autonomous & Private Institutes — Direct AI Seat & Scholarship Outreach",
       futureNotice:
-        "Future stages (JEE Advanced, CUET-UG, and State DTE Counselling) will automatically appear here and notify you once their official registration windows open.",
-      summaryModalTitle: "Pre-Filled Application Summary (1-Click Copy for Portal)",
+        "Future stages like JEE Advanced, CUET-UG, and State DTE Counselling will automatically unlock and notify you once their official portals open.",
+      summaryModalTitle: "Pre-Filled Form Copy Helper",
       copyFieldBtn: "Copy",
       copiedFieldBtn: "Copied!",
       openPortalAgainBtn: "Open Official Portal",
@@ -379,19 +388,28 @@ export const translations = {
       cancel: "रद्द करें",
     },
     examDesk: {
-      badge: "मोड A • सक्रिय परीक्षा आवेदन डेस्क",
+      badge: "मोड A • सक्रिय राष्ट्रीय व विश्वविद्यालय आवेदन डेस्क",
       title: "वर्तमान में खुली परीक्षाएं और रोल नंबर रिजल्ट ट्रैकर",
       subtitle:
-        "चूँकि आपका परिणाम प्रतीक्षित है, इसलिए कोई नकली कॉलेज सीट नहीं दिखाई गई है। नीचे केवल वर्तमान में खुली परीक्षा का प्री-फिल्ड फॉर्म जांचें और परीक्षा के बाद रोल नंबर दर्ज करें।",
-      actionRequiredBadge: "फॉर्म तैयार — कार्रवाई आवश्यक",
+        "चूँकि आपका परिणाम प्रतीक्षित है, इसलिए कोई नकली कॉलेज सीट नहीं दिखाई गई है। नीचे दिसंबर विंडो में खुले सभी B.Tech आवेदन प्री-फिल्ड हैं—आधिकारिक पोर्टल व कॉपी हेल्पर खोलने के लिए Agree दबाएं।",
+      actionRequiredBadge: "आवेदन सक्रिय • फॉर्म प्री-फिल्ड",
       agreeBtn: "Agree & आधिकारिक पोर्टल पर जाएं",
       agreedTag: "स्वीकृत • पोर्टल खोला गया",
+      agreedOutreachTag: "स्वीकृत • AI आउटरीच भेजा गया",
       skipBtn: "परीक्षा छोड़ें (Skip)",
       skippedTag: "छोड़ा गया",
       admitCardLabel: "एडमिट कार्ड व एग्जाम सिटी अलर्ट",
+      freeFeeLabel: "₹0 (निःशुल्क आवेदन)",
+      mpOutreachTitle:
+        "MP प्रमुख ऑटोनॉमस व प्राइवेट संस्थान (LNCT, Medicaps, Oriental) — डायरेक्ट AI सीट व स्कॉलरशिप आउटरीच",
+      mpOutreachSubtitle:
+        "गृह राज्य सुरक्षा कवच: हमारा AI एजेंट आपके सत्यापित प्रोफाइल और TFW/MMVY स्कॉलरशिप अनुरोध को सीधे इन संस्थानों के एडमिशन सेल को ईमेल करता है।",
+      mpOutreachBtn: "Agree & डायरेक्ट AI आउटरीच भेजें",
+      otherHomeOutreachSuffix:
+        "प्रमुख ऑटोनॉमस व प्राइवेट संस्थान — डायरेक्ट AI सीट व स्कॉलरशिप आउटरीच",
       futureNotice:
-        "आगामी चरण (JEE Advanced, CUET-UG, और State DTE काउंसलिंग) उनकी आधिकारिक पंजीकरण तिथियाँ खुलते ही स्वतः यहाँ दिखाई देंगे और आपको सूचित किया जाएगा।",
-      summaryModalTitle: "प्री-फिल्ड आवेदन सारांश (पोर्टल के लिए 1-क्लिक कॉपी)",
+        "आगामी चरण जैसे JEE Advanced, CUET-UG, और State DTE काउंसलिंग उनके आधिकारिक पोर्टल खुलते ही स्वतः यहाँ सक्रिय होकर आपको सूचित करेंगे।",
+      summaryModalTitle: "प्री-फिल्ड फॉर्म कॉपी हेल्पर (1-क्लिक कॉपी)",
       copyFieldBtn: "कॉपी करें",
       copiedFieldBtn: "कॉपी हुआ!",
       openPortalAgainBtn: "आधिकारिक पोर्टल खोलें",

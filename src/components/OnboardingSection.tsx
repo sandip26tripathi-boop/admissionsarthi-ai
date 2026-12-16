@@ -924,13 +924,17 @@ export function OnboardingSection({
                       className="flex flex-col justify-between gap-3 rounded-xl border-2 border-[#1E6B52]/60 bg-[#1E6B52]/5 p-3.5 dark:bg-[#1E6B52]/10"
                     >
                       <div className="flex items-start gap-3">
-                        {/* Live Thumbnail Preview for Image Files */}
+                        {/* Live Thumbnail Preview for Image Files (Photo & Signature) */}
                         {slot.isImage && uploaded.preview_url && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={uploaded.preview_url}
                             alt={uploaded.file_name}
-                            className="h-14 w-14 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-cover"
+                            className={
+                              slot.slot === "signature"
+                                ? "h-14 w-24 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-contain p-1"
+                                : "h-16 w-16 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-cover"
+                            }
                           />
                         )}
 

@@ -6,6 +6,7 @@ import { appendAgentLog } from "@/lib/lead-store";
 interface ExamDecisionPayload {
   sarthiApplicationId: string;
   studentName: string;
+  studentEmail?: string;
   examCode: string;
   examName: string;
   decision: "agreed" | "skipped";
@@ -51,6 +52,36 @@ export async function POST(req: NextRequest) {
             sarthi_application_id: body.sarthiApplicationId,
           },
         });
+
+        if (body.studentEmail) {
+          const { data: studentRow } = await admin
+            .from("students")
+            .select("advisor_summary")
+            .eq("email", body.studentEmail)
+            .maybeSingle();
+
+          const currentSummary =
+            (studentRow?.advisor_summary as Record<string, unknown>) ?? {};
+          const currentDecisions =
+            (currentSummary.exam_decisions as Record<string, unknown>) ?? {};
+
+          await admin
+            .from("students")
+            .update({
+              advisor_summary: {
+                ...currentSummary,
+                exam_decisions: {
+                  ...currentDecisions,
+                  [body.examCode]: {
+                    decision: body.decision,
+                    examName: body.examName,
+                    updatedAt: new Date().toISOString(),
+                  },
+                },
+              },
+            })
+            .eq("email", body.studentEmail);
+        }
       } catch {
         // Safe non-blocking fallback
       }

@@ -86,7 +86,16 @@ export function evaluateTrackedExams(
   profile: StudentProfile,
   calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR
 ): ExamCalendarEntry[] {
-  const wantedCodes = new Set<string>(["JEE_MAIN_2027", "CUET_ENGG_2027"]);
+  // Include currently open National, Deemed & Private University forms + scheduled tracks
+  const wantedCodes = new Set<string>([
+    "JEE_MAIN_2027",
+    "VITEEE_2027",
+    "SRMJEEE_2027",
+    "MET_2027",
+    "AEEE_2027",
+    "KIITEE_2027",
+    "CUET_ENGG_2027",
+  ]);
   if (profile.targeting_jee_advanced || profile.jee_status === "awaited") {
     wantedCodes.add("JEE_ADV_2027");
   }
@@ -95,7 +104,6 @@ export function evaluateTrackedExams(
   }
   if (profile.preferred_region === "all_india") {
     wantedCodes.add("BITSAT_2027");
-    wantedCodes.add("VITEEE_2027");
   }
 
   // Strictly show ONLY currently open / immediate registration windows
