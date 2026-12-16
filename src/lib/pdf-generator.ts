@@ -153,3 +153,68 @@ export function downloadChoiceFillingCsv(
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export function downloadChoiceFillingPdf(
+  student: StudentProfile,
+  shortlist: CollegeMatch[],
+  sarthiApplicationId: string
+) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  drawHeader(
+    doc,
+    "PRIORITY-RANKED COUNSELLING CHOICE-FILLING SHEET",
+    `Application ID: ${sarthiApplicationId} • Candidate: ${student.full_name} (${student.category})`
+  );
+
+  doc.setTextColor(44, 24, 16);
+  doc.setFontSize(11);
+  doc.text(
+    `Region: ${
+      student.preferred_region === "home_state"
+        ? `${student.state} (Home State)`
+        : "All India"
+    } | Preferred Branches: ${student.preferred_branches.join(", ")}`,
+    14,
+    43
+  );
+
+  let y = 54;
+  shortlist.forEach((c, idx) => {
+    doc.setDrawColor(229, 217, 197);
+    doc.setFillColor(246, 241, 231);
+    doc.roundedRect(14, y - 5, 182, 22, 2, 2, "FD");
+    doc.setFontSize(10);
+    doc.setTextColor(44, 24, 16);
+    doc.text(
+      `Rank #${idx + 1}: ${c.short_name} — ${c.branch_name} (${c.branch_code})`,
+      18,
+      y + 1
+    );
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 82, 70);
+    doc.text(
+      `Authority: ${c.counselling_authority} | Quota: ${c.quota_applied} | 4-Yr Net Fee: Rs. ${c.total_4yr_net_fee_inr.toLocaleString(
+        "en-IN"
+      )} | Median: Rs. ${c.nirf_median_package_lpa} LPA | Chance: ${
+        c.match_probability_pct
+      }%`,
+      18,
+      y + 9
+    );
+    y += 26;
+  });
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    "AdmissionSarthi AI • Ranked strictly by eligibility, ROI, NIRF & placement metrics.",
+    14,
+    286
+  );
+  doc.save(
+    `Choice_Filling_Preference_${sarthiApplicationId}_${student.full_name.replace(
+      /\s+/g,
+      "_"
+    )}.pdf`
+  );
+}

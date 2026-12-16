@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   AutoAdmissionResult,
+  DocumentItem,
   ExamCalendarEntry,
   Language,
   ResultStatus,
@@ -27,10 +28,21 @@ import {
 import { t } from "@/lib/i18n";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
 
+const PRIVATE_UNIVERSITY_EMAILS: Record<string, string> = {
+  VITEEE_2027: "ugadmission@vit.ac.in",
+  SRMJEEE_2027: "admissions@srmist.edu.in",
+  MET_2027: "admissions@manipal.edu",
+  AEEE_2027: "admissions@amrita.edu",
+  KIITEE_2027: "admission@kiit.ac.in",
+};
+
 interface ExamPrepDeskProps {
   lang: Language;
   student: StudentProfile;
+  documents: DocumentItem[];
   result: AutoAdmissionResult;
+  agreedCodes: string[];
+  onUpdateAgreedCodes: (codes: string[]) => void;
   onResultFetched: (percentile: number, crlRank: number) => Promise<void>;
   onBackToHome: () => void;
 }
@@ -38,7 +50,10 @@ interface ExamPrepDeskProps {
 export function ExamPrepDesk({
   lang,
   student,
+  documents,
   result,
+  agreedCodes,
+  onUpdateAgreedCodes,
   onResultFetched,
   onBackToHome,
 }: ExamPrepDeskProps) {
@@ -114,11 +129,22 @@ export function ExamPrepDesk({
   const handleAgreeAndProceed = async (exam: ExamCalendarEntry) => {
     const examTitle = lang === "hi" ? exam.name_hi : exam.name_en;
     setDecisions((prev) => ({ ...prev, [exam.code]: "agreed" }));
+    if (!agreedCodes.includes(exam.code)) {
+      onUpdateAgreedCodes([...agreedCodes, exam.code]);
+    }
     setSummaryExam(exam);
 
     window.open(exam.official_url, "_blank", "noopener,noreferrer");
 
-    await Promise.allSettled([
+    const privateEmail = PRIVATE_UNIVERSITY_EMAILS[exam.code];
+    const academicSummary =
+      student.class_12_status === "passed"
+        ? `12th Passed (${student.pcm_percent ?? 0}% PCM)`
+        : `12th Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${
+            student.class_12_expected_percent ?? 0
+          }%)`;
+
+    const calls: Promise<unknown>[] = [
       fetch("/api/exams/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -145,54 +171,75 @@ export function ExamPrepDesk({
           details: `Student agreed to proceed on ${examTitle} official portal (${exam.official_url}). Admit Card Radar armed.`,
         }),
       }),
-    ]);
+    ];
+
+    if (privateEmail) {
+      calls.push(
+        fetch("/api/outreach/college", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
+            studentName: student.full_name,
+            studentEmail: student.email,
+            state: student.state,
+            category: student.category,
+            incomeSlab: student.income_slab,
+            academicSummary,
+            preferredBranches: student.preferred_branches,
+            targetCode: exam.code,
+            targetName: examTitle,
+            recipientEmails: [privateEmail],
+          }),
+        })
+      );
+    }
+
+    await Promise.allSettled(calls);
   };
 
   const handleHomeStateOutreach = async () => {
     setOutreachSending(true);
     try {
       setDecisions((prev) => ({ ...prev, [homeOutreachEntry.code]: "agreed" }));
+      if (!agreedCodes.includes(homeOutreachEntry.code)) {
+        onUpdateAgreedCodes([...agreedCodes, homeOutreachEntry.code]);
+      }
       setSummaryExam(homeOutreachEntry);
 
-      const recipients = isMpHomeOutreach
+      const recipientEmails = isMpHomeOutreach
         ? [
-            {
-              id: "lnct-bhopal",
-              email: "admissions@lnct.ac.in",
-              name: "LNCT Group Bhopal",
-            },
-            {
-              id: "medicaps-indore",
-              email: "admissions@medicaps.ac.in",
-              name: "Medicaps University Indore",
-            },
-            {
-              id: "oriental-bhopal",
-              email: "admissions@oriental.ac.in",
-              name: "Oriental Group Bhopal",
-            },
+            "admissions@lnct.ac.in",
+            "admissions@medicaps.ac.in",
+            "admissions@oriental.ac.in",
           ]
-        : [
-            {
-              id: "state-autonomous",
-              email: "admissions@state-engineering.edu.in",
-              name: `${student.state} Autonomous Institutes`,
-            },
-          ];
+        : ["admissions@state-engineering.edu.in"];
+
+      const academicSummary =
+        student.class_12_status === "passed"
+          ? `12th Passed (${student.pcm_percent ?? 0}% PCM)`
+          : `12th Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${
+              student.class_12_expected_percent ?? 0
+            }%)`;
 
       await Promise.allSettled([
-        ...recipients.map((inst) =>
-          fetch("/api/outreach/send", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              collegeId: inst.id,
-              recipientEmail: inst.email,
-              subject: `Verified Seat & TFW/MMVY Scholarship Inquiry (${result.sarthiApplicationId}) — ${student.full_name}`,
-              body: `Student: ${student.full_name} | Category: ${student.category} | Home State: ${student.state} | Branches: ${student.preferred_branches.join(", ")} | Quotas: ${result.unlockedQuotas.join(", ")}. Please share direct merit / scholarship seat availability.`,
-            }),
-          })
-        ),
+        fetch("/api/outreach/college", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
+            studentName: student.full_name,
+            studentEmail: student.email,
+            state: student.state,
+            category: student.category,
+            incomeSlab: student.income_slab,
+            academicSummary,
+            preferredBranches: student.preferred_branches,
+            targetCode: homeOutreachEntry.code,
+            targetName: homeOutreachEntry.name_en,
+            recipientEmails,
+          }),
+        }),
         fetch("/api/exams/decision", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -486,6 +533,25 @@ export function ExamPrepDesk({
         <p className="mt-2 max-w-3xl text-base leading-relaxed text-[#F6F1E7]/85">
           {copy.subtitle}
         </p>
+
+        {/* Calm 3-Stage Student Journey Indicator (Zero Technical Jargon) */}
+        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {rootCopy.counsellingDesk.stages.map((stLabel, idx) => (
+            <div
+              key={stLabel}
+              className={`rounded-2xl border px-4 py-2.5 text-xs font-bold ${
+                idx === 0
+                  ? "border-emerald-400/50 bg-[#1E6B52]/30 text-emerald-100"
+                  : idx === 1
+                  ? "border-[#B47B2B] bg-[#B47B2B]/25 text-[#FFFDF9]"
+                  : "border-white/15 bg-white/5 text-white/60"
+              }`}
+            >
+              {idx === 0 ? "✓ " : idx === 1 ? "● " : "○ "}
+              {stLabel}
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Priority-Ranked Open Applications Grid (Never Alphabetical + Skip Option) */}
@@ -661,7 +727,10 @@ export function ExamPrepDesk({
       </div>
 
       {/* Global Roll Number Auto-Fetch Result Card */}
-      <section className="rounded-3xl border-2 border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-md dark:border-[#B47B2B]/40 dark:bg-[#221611] sm:p-8">
+      <section
+        id="roll-tracker-section"
+        className="rounded-3xl border-2 border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-md dark:border-[#B47B2B]/40 dark:bg-[#221611] sm:p-8"
+      >
         <div className="flex items-center gap-2.5">
           <SearchCheck className="h-6 w-6 text-[#B47B2B]" />
           <h2 className="text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-2xl">
@@ -720,6 +789,7 @@ export function ExamPrepDesk({
           portalTitle={lang === "hi" ? summaryExam.name_hi : summaryExam.name_en}
           officialUrl={summaryExam.official_url}
           student={student}
+          documents={documents}
           onClose={() => setSummaryExam(null)}
         />
       )}

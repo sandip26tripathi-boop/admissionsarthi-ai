@@ -65,6 +65,13 @@ export interface DocumentItem {
   verification_status: "verified" | "pending" | "mismatch" | "expired" | "invalid_doc";
   alert_message_en?: string;
   alert_message_hi?: string;
+  renewal_advisory?: boolean;
+  advisory_message_en?: string;
+  advisory_message_hi?: string;
+  optimized_preview_url?: string;
+  optimized_file_name?: string;
+  optimized_size_bytes?: number;
+  optimized_spec_label?: string;
   extracted_pcm_percent?: number;
   extracted_income_inr?: number;
   extracted_summary_en: string;
@@ -203,6 +210,20 @@ export interface AdminAgentLogRecord {
   status: string;
   summary: string;
   created_at: string;
+}
+
+export interface PersonalizedAlertItem {
+  id: string;
+  category: "action_required" | "admit_radar" | "outreach_seat";
+  title_en: string;
+  title_hi: string;
+  body_en: string;
+  body_hi: string;
+  action_type: "open_form" | "upload_roll" | "review_offer";
+  action_label_en: string;
+  action_label_hi: string;
+  target_code?: string;
+  timestamp: string;
 }
 
 export type ResultStatus = "Awaiting Result" | "Qualified" | "Passed" | "Not Qualified";

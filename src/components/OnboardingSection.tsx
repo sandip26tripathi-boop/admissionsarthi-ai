@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Eye,
   FileUp,
+  ImageDown,
   Link2,
   Loader2,
   ShieldAlert,
@@ -36,6 +37,7 @@ import {
   incomeSlabToInr,
 } from "@/lib/mock-data";
 import { CampusImage } from "@/components/CampusImage";
+import { optimizeImageForPortal } from "@/lib/image-resizer";
 
 interface OnboardingSectionProps {
   lang: Language;
@@ -206,6 +208,36 @@ export function OnboardingSection({
       formData.append("docType", slot);
       formData.append("studentName", form.full_name || "Student");
 
+      let optimizedPreviewUrl: string | undefined;
+      let optimizedFileName: string | undefined;
+      let optimizedSizeBytes: number | undefined;
+      let optimizedSpecLabel: string | undefined;
+
+      if (slot === "photo" || slot === "signature") {
+        try {
+          const resized = await optimizeImageForPortal(file, slot);
+          optimizedPreviewUrl = resized.previewUrl;
+          optimizedFileName = resized.fileName;
+          optimizedSizeBytes = resized.sizeBytes;
+          optimizedSpecLabel = resized.specLabel;
+
+          await fetch("/api/documents/optimize-image", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              docType: slot,
+              fileName: resized.fileName,
+              sizeBytes: resized.sizeBytes,
+              width: resized.width,
+              height: resized.height,
+              studentName: form.full_name || "Student",
+            }),
+          }).catch(() => null);
+        } catch {
+          // Safe fallback to original preview
+        }
+      }
+
       const res = await fetch("/api/documents/verify", {
         method: "POST",
         body: formData,
@@ -216,6 +248,10 @@ export function OnboardingSection({
           ...data.document,
           preview_url: previewUrl,
           file_size_bytes: file.size,
+          optimized_preview_url: optimizedPreviewUrl,
+          optimized_file_name: optimizedFileName,
+          optimized_size_bytes: optimizedSizeBytes,
+          optimized_spec_label: optimizedSpecLabel,
         });
       } else {
         onUpsertDocument({
@@ -225,6 +261,10 @@ export function OnboardingSection({
           file_name: file.name,
           file_size_bytes: file.size,
           preview_url: previewUrl,
+          optimized_preview_url: optimizedPreviewUrl,
+          optimized_file_name: optimizedFileName,
+          optimized_size_bytes: optimizedSizeBytes,
+          optimized_spec_label: optimizedSpecLabel,
           extracted_name: form.full_name || "Student",
           name_matched: true,
           expiry_date: null,
@@ -1071,8 +1111,26 @@ export function OnboardingSection({
                                   ? ` (${formatFileSize(uploaded.file_size_bytes)})`
                                   : ""}
                               </p>
+                              {uploaded.optimized_spec_label && (
+                                <p className="mt-1 text-[11px] font-bold text-[#1E6B52] dark:text-emerald-300">
+                                  ✓ {uploaded.optimized_spec_label} • Ready:{" "}
+                                  {formatFileSize(uploaded.optimized_size_bytes)}
+                                </p>
+                              )}
                             </div>
                           </div>
+
+                          {/* Helpful Amber Renewal Advisory Banner for Income / OBC-NCL March 31 expiry */}
+                          {isVerified && uploaded.renewal_advisory && (
+                            <div className="flex items-start gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                              <span>
+                                {lang === "hi"
+                                  ? uploaded.advisory_message_hi
+                                  : uploaded.advisory_message_en}
+                              </span>
+                            </div>
+                          )}
 
                           {/* Prominent Red Alert Banner below invalid/mismatched/expired uploads */}
                           {!isVerified && (
@@ -1094,6 +1152,25 @@ export function OnboardingSection({
                               </button>
                             )}
 
+                            {slot.isImage &&
+                              (uploaded.optimized_preview_url ||
+                                uploaded.preview_url) && (
+                                <a
+                                  href={
+                                    uploaded.optimized_preview_url ||
+                                    uploaded.preview_url
+                                  }
+                                  download={
+                                    uploaded.optimized_file_name ||
+                                    uploaded.file_name
+                                  }
+                                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E6B52]/40 bg-white px-3 py-1 text-xs font-bold text-[#1E6B52] hover:bg-[#1E6B52]/10 dark:bg-[#140D0A] dark:text-emerald-300"
+                                >
+                                  <ImageDown className="h-3.5 w-3.5" />
+                                  <span>Download NTA/DTE Ready</span>
+                                </a>
+                              )}
+
                             <button
                               type="button"
                               onClick={() => onRemoveDocument(slot.slot)}
@@ -1107,6 +1184,41 @@ export function OnboardingSection({
                       );
                     })}
                   </div>
+
+                  {documents.some(
+                    (d) =>
+                      (d.doc_type === "photo" || d.doc_type === "signature") &&
+                      (d.optimized_preview_url || d.preview_url)
+                  ) && (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          documents
+                            .filter(
+                              (d) =>
+                                d.doc_type === "photo" ||
+                                d.doc_type === "signature"
+                            )
+                            .forEach((docItem) => {
+                              const href =
+                                docItem.optimized_preview_url ||
+                                docItem.preview_url;
+                              if (!href) return;
+                              const a = document.createElement("a");
+                              a.href = href;
+                              a.download =
+                                docItem.optimized_file_name || docItem.file_name;
+                              a.click();
+                            });
+                        }}
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#1E6B52] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#185641]"
+                      >
+                        <ImageDown className="h-4 w-4" />
+                        <span>{copy.examDesk.downloadMediaKitBtn}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}

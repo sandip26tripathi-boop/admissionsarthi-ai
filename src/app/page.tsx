@@ -5,6 +5,7 @@ import {
   AutoAdmissionResult,
   DocumentItem,
   Language,
+  PersonalizedAlertItem,
   StudentProfile,
 } from "@/types/edupath";
 import { EMPTY_STUDENT_PROFILE } from "@/lib/mock-data";
@@ -23,6 +24,7 @@ import { CounsellingDesk } from "@/components/CounsellingDesk";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { Footer } from "@/components/Footer";
 import { AiHelpChatbot } from "@/components/AiHelpChatbot";
+import { LiveAlertsDrawer } from "@/components/LiveAlertsDrawer";
 
 const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v2";
 
@@ -39,6 +41,7 @@ export default function AdmissionSarthiPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
 
   const copy = t(lang);
   const { enablePayment } = getPublicPaymentConfig();
@@ -299,6 +302,7 @@ export default function AdmissionSarthiPage() {
     setStudent(EMPTY_STUDENT_PROFILE);
     setDocuments([]);
     setAdmissionResult(null);
+    setAgreedExamCodes([]);
     setFunnelStage("form");
     setShowAuthModal(false);
     setShowPaymentModal(false);
@@ -311,6 +315,31 @@ export default function AdmissionSarthiPage() {
     setShowAuthModal(false);
     setShowPaymentModal(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleAlertAction = (alert: PersonalizedAlertItem) => {
+    if (!admissionResult) {
+      setFunnelStage("form");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (alert.id.startsWith("alert-renewal-")) {
+      setFunnelStage("form");
+      window.scrollTo({ top: 320, behavior: "smooth" });
+      return;
+    }
+
+    setFunnelStage("result");
+    if (alert.action_type === "upload_roll") {
+      setTimeout(() => {
+        document
+          .getElementById("roll-tracker-section")
+          ?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   return (
@@ -348,7 +377,10 @@ export default function AdmissionSarthiPage() {
           <ExamPrepDesk
             lang={lang}
             student={student}
+            documents={documents}
             result={admissionResult}
+            agreedCodes={agreedExamCodes}
+            onUpdateAgreedCodes={setAgreedExamCodes}
             onResultFetched={handleRollResultFetched}
             onBackToHome={handleGoHome}
           />
@@ -367,6 +399,14 @@ export default function AdmissionSarthiPage() {
       </main>
 
       <Footer lang={lang} onWipeData={handleWipeData} />
+      <LiveAlertsDrawer
+        lang={lang}
+        student={student}
+        documents={documents}
+        admissionResult={admissionResult}
+        agreedExamCodes={agreedExamCodes}
+        onAlertAction={handleAlertAction}
+      />
       <AiHelpChatbot lang={lang} />
 
       {showAuthModal && (

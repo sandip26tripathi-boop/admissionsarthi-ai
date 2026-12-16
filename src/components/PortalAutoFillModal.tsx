@@ -6,11 +6,12 @@ import {
   Copy,
   Download,
   ExternalLink,
+  ImageDown,
   Sparkles,
   Wand2,
   X,
 } from "lucide-react";
-import { Language, StudentProfile } from "@/types/edupath";
+import { DocumentItem, Language, StudentProfile } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 
 interface PortalAutoFillModalProps {
@@ -18,6 +19,7 @@ interface PortalAutoFillModalProps {
   portalTitle: string;
   officialUrl: string;
   student: StudentProfile;
+  documents?: DocumentItem[];
   onClose: () => void;
 }
 
@@ -26,12 +28,16 @@ export function PortalAutoFillModal({
   portalTitle,
   officialUrl,
   student,
+  documents = [],
   onClose,
 }: PortalAutoFillModalProps) {
   const copy = t(lang).examDesk;
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
   const bookmarkRef = useRef<HTMLAnchorElement | null>(null);
+
+  const photoDoc = documents.find((d) => d.doc_type === "photo");
+  const sigDoc = documents.find((d) => d.doc_type === "signature");
 
   const preFilledRows: [string, string][] = [
     ["Candidate Name", student.full_name],
@@ -44,10 +50,10 @@ export function PortalAutoFillModal({
     ["Domicile State", student.state],
     ["Category", student.category],
     [
-      "Class 12th Status",
+      "Class 12th / PCM %",
       student.class_12_status === "passed"
         ? `Passed (${student.pcm_percent ?? 0}% PCM)`
-        : `Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${
+        : `Appearing (10th: ${student.class_10_percent ?? 0}%, Exp: ${
             student.class_12_expected_percent ?? 0
           }%)`,
     ],
@@ -55,6 +61,10 @@ export function PortalAutoFillModal({
   ];
 
   const bookmarkletScript = useMemo(() => {
+    const pcmVal =
+      student.class_12_status === "passed"
+        ? String(student.pcm_percent ?? "")
+        : String(student.class_12_expected_percent ?? "");
     const payload = JSON.stringify({
       name: student.full_name,
       dob: student.dob,
@@ -64,9 +74,13 @@ export function PortalAutoFillModal({
       parentMobile: student.parent_phone,
       parentEmail: student.parent_email,
       state: student.state,
+      district: student.district || student.state,
       category: student.category,
+      tenth: student.class_10_percent ? String(student.class_10_percent) : "",
+      pcm: pcmVal,
+      jeePct: student.jee_main_percentile ? String(student.jee_main_percentile) : "",
     });
-    return `javascript:(function(){var d=${payload};var n=0;var rules=[[/name|candidate|applicant|student/i,d.name],[/dob|birth/i,d.dob],[/mobile|phone|whatsapp|contact/i,d.mobile],[/parent.*mail|guardian.*mail/i,d.parentEmail],[/email|mail/i,d.email],[/parent.*phone|father.*mob|guardian.*mob/i,d.parentMobile],[/state|domicile/i,d.state],[/category|caste/i,d.category],[/gender|sex/i,d.gender]];document.querySelectorAll('input,select,textarea').forEach(function(el){if(el.disabled||el.readOnly||el.type==='hidden'||el.type==='file')return;var key=(el.name||'')+' '+(el.id||'')+' '+(el.placeholder||'')+' '+((el.labels&&el.labels[0])?el.labels[0].innerText:'');for(var i=0;i<rules.length;i++){if(rules[i][0].test(key)&&rules[i][1]){el.value=rules[i][1];el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));n++;break;}}});alert('AdmissionSarthi AI Auto-Filled '+n+' field(s)! Review carefully before final submit.');})();`;
+    return `javascript:(function(){var d=${payload};var n=0;var rules=[[/name|candidate|applicant|student/i,d.name],[/dob|birth/i,d.dob],[/mobile|phone|whatsapp|contact/i,d.mobile],[/parent.*mail|guardian.*mail/i,d.parentEmail],[/email|mail/i,d.email],[/parent.*phone|father.*mob|guardian.*mob/i,d.parentMobile],[/district|city|town|address/i,d.district],[/state|domicile/i,d.state],[/category|caste/i,d.category],[/gender|sex/i,d.gender],[/10th|ssc|matric/i,d.tenth],[/12th|pcm|hsc|twelfth/i,d.pcm],[/percentile|jee/i,d.jeePct]];document.querySelectorAll('input,select,textarea').forEach(function(el){if(el.disabled||el.readOnly||el.type==='hidden'||el.type==='file')return;var key=(el.name||'')+' '+(el.id||'')+' '+(el.placeholder||'')+' '+((el.labels&&el.labels[0])?el.labels[0].innerText:'');for(var i=0;i<rules.length;i++){if(rules[i][0].test(key)&&rules[i][1]){el.value=rules[i][1];el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));n++;break;}}});alert('AdmissionSarthi Smart Auto-Fill populated '+n+' field(s)! Verify all entries before submitting.');})();`;
   }, [student]);
 
   useEffect(() => {
@@ -81,7 +95,7 @@ export function PortalAutoFillModal({
       setCopiedField(label);
       setTimeout(() => setCopiedField(null), 1800);
     } catch {
-      // Ignore if clipboard permission blocked
+      // Clipboard blocked
     }
   };
 
@@ -95,25 +109,28 @@ export function PortalAutoFillModal({
     }
   };
 
-  const handleDownloadJson = () => {
-    const profileJson = {
-      platform: "AdmissionSarthi AI",
-      targetPortal: officialUrl,
-      student,
-      exportedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(profileJson, null, 2)], {
-      type: "application/json",
-    });
+  const handleDownloadFormKit = () => {
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>AdmissionSarthi Pre-Filled Form Kit</title><style>body{font-family:Arial,sans-serif;background:#F6F1E7;color:#2C1810;padding:24px}h1{color:#2C1810;border-bottom:2px solid #B47B2B;padding-bottom:8px}table{width:100%;border-collapse:collapse;background:#FFFDF9}td{padding:10px;border:1px solid #E5D9C5}td:first-child{font-weight:bold;width:36%}</style></head><body><h1>AdmissionSarthi AI — Pre-Filled Form Kit</h1><p><strong>Target Portal:</strong> ${portalTitle} (<a href="${officialUrl}">${officialUrl}</a>)</p><table>${preFilledRows
+      .map(([k, v]) => `<tr><td>${k}</td><td>${v || "-"}</td></tr>`)
+      .join("")}</table></body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `AdmissionSarthi_AutoFill_${(student.full_name || "Profile").replace(
-      /\s+/g,
-      "_"
-    )}.json`;
+    a.download = `PreFilled_Form_Kit_${(student.full_name || "Student").replace(/\s+/g, "_")}.html`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadExamReadyMedia = () => {
+    [photoDoc, sigDoc].forEach((docItem) => {
+      const href = docItem?.optimized_preview_url || docItem?.preview_url;
+      if (!href || !docItem) return;
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = docItem.optimized_file_name || docItem.file_name;
+      a.click();
+    });
   };
 
   return (
@@ -135,7 +152,7 @@ export function PortalAutoFillModal({
           </button>
         </div>
 
-        {/* 1-Click Auto-Fill Helper (Bookmarklet + JSON Profile) */}
+        {/* Zero-Typing 1-Click Auto-Fill Assistant + Form Kit */}
         <div className="mt-4 rounded-2xl border border-[#B47B2B]/50 bg-[#2C1810] p-4 text-[#FFFDF9]">
           <div className="flex items-center gap-2 text-sm font-bold text-[#D4A359]">
             <Wand2 className="h-4 w-4" />
@@ -144,7 +161,7 @@ export function PortalAutoFillModal({
           <p className="mt-1 text-xs leading-relaxed text-[#F6F1E7]/85">
             {copy.autofillDesc}
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <a
               ref={bookmarkRef}
               onClick={(e) => e.preventDefault()}
@@ -174,12 +191,23 @@ export function PortalAutoFillModal({
 
             <button
               type="button"
-              onClick={handleDownloadJson}
+              onClick={handleDownloadFormKit}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/20"
             >
               <Download className="h-3.5 w-3.5 text-[#D4A359]" />
               <span>{copy.autofillDownloadJsonBtn}</span>
             </button>
+
+            {(photoDoc || sigDoc) && (
+              <button
+                type="button"
+                onClick={handleDownloadExamReadyMedia}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1E6B52] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#185641]"
+              >
+                <ImageDown className="h-3.5 w-3.5" />
+                <span>{copy.downloadMediaKitBtn}</span>
+              </button>
+            )}
           </div>
         </div>
 

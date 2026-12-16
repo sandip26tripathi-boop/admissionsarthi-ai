@@ -26,6 +26,7 @@ import {
 import { t } from "@/lib/i18n";
 import {
   downloadChoiceFillingCsv,
+  downloadChoiceFillingPdf,
   downloadProvisionalAdmissionLetterPdf,
 } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
@@ -83,16 +84,69 @@ export function CounsellingDesk({
     setPortalCollege(col);
     window.open(portalUrl, "_blank", "noopener,noreferrer");
 
-    await fetch("/api/exams/decision", {
+    const calls: Promise<unknown>[] = [
+      fetch("/api/exams/decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sarthiApplicationId: result.sarthiApplicationId,
+          studentName: student.full_name,
+          studentEmail: student.email,
+          examCode: col.id,
+          examName: col.short_name,
+          decision: "agreed",
+        }),
+      }),
+    ];
+
+    if (
+      col.college_type.includes("Private") ||
+      col.college_type.includes("Deemed")
+    ) {
+      calls.push(
+        fetch("/api/outreach/college", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
+            studentName: student.full_name,
+            studentEmail: student.email,
+            state: student.state,
+            category: student.category,
+            incomeSlab: student.income_slab,
+            academicSummary: `JEE CRL ${student.jee_main_crl_rank ?? "Merit"} | ${
+              student.pcm_percent ?? student.class_12_expected_percent ?? 0
+            }% PCM`,
+            preferredBranches: student.preferred_branches,
+            targetCode: col.id,
+            targetName: col.short_name,
+            recipientEmails: [col.admission_email],
+          }),
+        })
+      );
+    }
+
+    await Promise.allSettled(calls);
+  };
+
+  const handleDownloadChoiceSheet = async () => {
+    downloadChoiceFillingCsv(
+      student,
+      visibleShortlist,
+      result.sarthiApplicationId
+    );
+    downloadChoiceFillingPdf(
+      student,
+      visibleShortlist,
+      result.sarthiApplicationId
+    );
+    await fetch("/api/counselling/choice-list", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         sarthiApplicationId: result.sarthiApplicationId,
-        studentName: student.full_name,
-        studentEmail: student.email,
-        examCode: col.id,
-        examName: col.short_name,
-        decision: "agreed",
+        student,
+        choices: visibleShortlist,
       }),
     }).catch(() => null);
   };
@@ -251,6 +305,23 @@ export function CounsellingDesk({
               {copy.subtitle}
             </p>
 
+            {/* Calm 3-Stage Student Journey Indicator */}
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {copy.stages.map((stLabel, idx) => (
+                <div
+                  key={stLabel}
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                    idx < 2
+                      ? "border-[#1E6B52]/40 bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
+                      : "border-[#B47B2B] bg-[#2C1810] text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                  }`}
+                >
+                  {idx < 2 ? "✓ " : "● "}
+                  {stLabel}
+                </div>
+              ))}
+            </div>
+
             {/* Urgent Document Discrepancy Fix Alert */}
             <div
               className={`mt-5 flex items-start gap-3 rounded-2xl border p-4 text-[15px] font-semibold ${
@@ -293,38 +364,63 @@ export function CounsellingDesk({
               </p>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]">
-                <span className="text-sm text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                  {copy.netFeeLabel}
-                </span>
-                <p className="mt-1 text-xl font-extrabold text-[#2C1810] dark:text-[#FFFDF9]">
-                  ₹{activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]">
-                <span className="text-sm text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                  {copy.medianLabel}
-                </span>
-                <p className="mt-1 text-xl font-extrabold text-[#1E6B52] dark:text-emerald-300">
-                  ₹{activeCollege.nirf_median_package_lpa} LPA
-                </p>
-              </div>
-              <div className="rounded-2xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]">
-                <span className="text-sm text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                  {copy.placementLabel}
-                </span>
-                <p className="mt-1 text-xl font-extrabold text-[#2C1810] dark:text-[#FFFDF9]">
-                  {activeCollege.three_year_placement_pct}%
-                </p>
-              </div>
-              <div className="rounded-2xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]">
-                <span className="text-sm text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                  {copy.roiLabel}
-                </span>
-                <p className="mt-1 text-xl font-extrabold text-[#B47B2B]">
-                  {activeCollege.roi_score}%
-                </p>
+            {/* Parent-Friendly 1-Page Decision Summary Card (4 Plain-Language Metrics) */}
+            <div className="mt-5 rounded-2xl border-2 border-[#B47B2B]/50 bg-[#F6F1E7] p-5 dark:border-[#B47B2B]/40 dark:bg-[#140D0A]">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#B47B2B]">
+                {copy.parentCardTitle}
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611]">
+                  <span className="text-xs font-semibold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                    1. {copy.parentFeeLabel}
+                  </span>
+                  <p className="mt-1 text-xl font-extrabold text-[#2C1810] dark:text-[#FFFDF9]">
+                    ₹{activeCollege.total_4yr_net_fee_inr.toLocaleString("en-IN")}
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#1E6B52] dark:text-emerald-300">
+                    ₹{activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr • {activeCollege.quota_applied}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611]">
+                  <span className="text-xs font-semibold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                    2. {copy.parentPkgLabel}
+                  </span>
+                  <p className="mt-1 text-xl font-extrabold text-[#1E6B52] dark:text-emerald-300">
+                    ₹{activeCollege.nirf_median_package_lpa} LPA Median
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                    Highest: ₹{activeCollege.highest_package_lpa} LPA •{" "}
+                    {activeCollege.three_year_placement_pct}% Placed
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611]">
+                  <span className="text-xs font-semibold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                    3. {copy.parentHostelLabel}
+                  </span>
+                  <p className="mt-1 text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                    On-Campus Boys &amp; Girls Hostels Available
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                    Approx. ₹{activeCollege.hostel_fee_annual_inr.toLocaleString("en-IN")}/year (Mess Included Option)
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611]">
+                  <span className="text-xs font-semibold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                    4. {copy.parentTravelLabel}
+                  </span>
+                  <p className="mt-1 text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                    {activeCollege.city}, {activeCollege.state}
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                    {activeCollege.state.toLowerCase() ===
+                    (student.state || "").toLowerCase()
+                      ? `Within Your Home State (${student.state}) — Easy 2–6 hr Rail/Road Access`
+                      : `National Education Hub from ${student.state || "Home State"} — Direct Rail/Air Link`}
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -372,13 +468,7 @@ export function CounsellingDesk({
 
               <button
                 type="button"
-                onClick={() =>
-                  downloadChoiceFillingCsv(
-                    student,
-                    visibleShortlist,
-                    result.sarthiApplicationId
-                  )
-                }
+                onClick={handleDownloadChoiceSheet}
                 className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[#B47B2B] bg-[#FFFDF9] px-5 py-3 text-base font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
               >
                 <FileSpreadsheet className="h-5 w-5 text-[#B47B2B]" />
@@ -501,6 +591,7 @@ export function CounsellingDesk({
           portalTitle={`${portalCollege.short_name} — ${portalCollege.counselling_authority}`}
           officialUrl={portalCollege.official_url || "https://josaa.nic.in/"}
           student={student}
+          documents={documents}
           onClose={() => setPortalCollege(null)}
         />
       )}

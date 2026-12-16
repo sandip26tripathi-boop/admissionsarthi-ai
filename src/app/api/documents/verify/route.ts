@@ -9,6 +9,9 @@ interface GeminiVerifyResponse {
   reasonEn: string;
   reasonHi: string;
   isExpired?: boolean;
+  renewalAdvisory?: boolean;
+  advisoryEn?: string;
+  advisoryHi?: string;
 }
 
 const EXPECTED_DOC_LABELS: Record<DocumentSlotType, string> = {
@@ -104,10 +107,22 @@ function heuristicCheck(
     };
   }
 
+  const hasRenewalRisk =
+    (slot === "income_cert" || slot === "category_cert") &&
+    !lower.includes("2027_28") &&
+    !lower.includes("2027-28");
+
   return {
     authentic: true,
     detectedType: EXPECTED_DOC_LABELS[slot],
     extractedName: studentName,
+    renewalAdvisory: hasRenewalRisk,
+    advisoryEn: hasRenewalRisk
+      ? "Renewal Advisory: This certificate may expire before counselling rounds (March 31 fiscal boundary); please keep an updated copy ready."
+      : undefined,
+    advisoryHi: hasRenewalRisk
+      ? "नवीनीकरण सलाह: यह प्रमाणपत्र जून-जुलाई काउंसलिंग राउंड से पहले (31 मार्च को) समाप्त हो सकता है; कृपया अद्यतन (Updated) प्रति तैयार रखें।"
+      : undefined,
     reasonEn: `AI Verified genuine ${EXPECTED_DOC_LABELS[slot]}.`,
     reasonHi: `AI द्वारा ${EXPECTED_DOC_LABELS[slot]} सफलतापूर्वक सत्यापित।`,
   };
@@ -130,9 +145,9 @@ async function verifyWithGeminiVision(
     `The student "${studentName}" uploaded this file for slot "${slot}" (Expected: ${expectedDesc}).`,
     `Verify strictly:`,
     `1) Is this genuinely a ${expectedDesc}? (Reject if it is an Aadhaar card, blank page, random meme/screenshot, or wrong document type—e.g. a receipt instead of a Class 10 marksheet).`,
-    `2) If it has a readable name or expiry date, check if it looks valid for admission.`,
+    `2) Inspect issue dates on Income and OBC-NCL/Category certificates. If a certificate is outdated or scheduled to expire after March 31 before June/July counselling rounds, set "renewalAdvisory": true.`,
     `Respond ONLY in valid JSON with exact keys:`,
-    `{"authentic": boolean, "detectedType": string, "extractedName": string, "isExpired": boolean, "reasonEn": string, "reasonHi": string}`,
+    `{"authentic": boolean, "detectedType": string, "extractedName": string, "isExpired": boolean, "renewalAdvisory": boolean, "reasonEn": string, "reasonHi": string}`,
   ].join("\n");
 
   try {
@@ -246,6 +261,10 @@ export async function POST(req: NextRequest) {
     else if (!finalVerdict.authentic) status = "invalid_doc";
     else if (!nameMatched) status = "mismatch";
 
+    const renewalAdvisory = Boolean(
+      finalVerdict.renewalAdvisory ?? baseResult.renewalAdvisory
+    );
+
     const doc: DocumentItem = {
       id: `doc-${slot}-${Date.now()}`,
       doc_type: slot,
@@ -254,9 +273,23 @@ export async function POST(req: NextRequest) {
       file_size_bytes: fileSizeBytes,
       extracted_name: extractedName,
       name_matched: nameMatched,
-      expiry_date: slot === "income_cert" ? (status === "expired" ? "2024-03-31" : "2027-03-31") : null,
+      expiry_date:
+        slot === "income_cert" || slot === "category_cert"
+          ? status === "expired"
+            ? "2024-03-31"
+            : "2027-03-31"
+          : null,
       is_expired: status === "expired",
       verification_status: status,
+      renewal_advisory: status === "verified" ? renewalAdvisory : false,
+      advisory_message_en: renewalAdvisory
+        ? finalVerdict.advisoryEn ||
+          "Renewal Advisory: This certificate may expire before counselling rounds; please keep an updated copy ready."
+        : undefined,
+      advisory_message_hi: renewalAdvisory
+        ? finalVerdict.advisoryHi ||
+          "नवीनीकरण सलाह: यह प्रमाणपत्र काउंसलिंग राउंड से पहले समाप्त हो सकता है; कृपया अद्यतन प्रति तैयार रखें।"
+        : undefined,
       alert_message_en: finalVerdict.reasonEn,
       alert_message_hi: finalVerdict.reasonHi,
       extracted_summary_en: finalVerdict.reasonEn,
