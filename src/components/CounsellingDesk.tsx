@@ -881,10 +881,6 @@ export function CounsellingDesk({
                   </p>
                 </div>
               </div>
-
-              <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs leading-relaxed text-[#2C1810] dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
-                {copy.aiDisclaimer}
-              </div>
             </div>
 
             {/* 1-Click Freeze / Float / Slide Decision Helper */}

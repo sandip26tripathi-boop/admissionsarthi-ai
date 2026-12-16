@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Mail, MapPin, Phone, Trash2 } from "lucide-react";
+import { AlertTriangle, Mail, MapPin, Phone, ShieldCheck, Trash2 } from "lucide-react";
 import { Language } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 
@@ -89,8 +89,9 @@ export function Footer({ lang, onWipeData }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-8 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-4 text-xs leading-relaxed text-[#2C1810]/85 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]/80">
-          {t(lang).counsellingDesk.aiDisclaimer}
+        <div className="mt-8 flex items-start gap-3 rounded-2xl border border-[#C8A97E] bg-[#EFE6D5] p-4 text-xs leading-relaxed text-[#2C1810] shadow-sm dark:border-[#C8A97E]/40 dark:bg-[#1A100C] dark:text-[#F6F1E7]/90 sm:p-5 sm:text-[13px]">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#8A5A19] dark:text-[#D4A359]" />
+          <p>{t(lang).counsellingDesk.aiDisclaimer}</p>
         </div>
       </div>
 
