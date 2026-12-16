@@ -1562,6 +1562,10 @@ export function OnboardingSection({
               <p className="mt-5 border-t border-[#E5D9C5] pt-4 text-sm text-[#2C1810]/70 dark:border-[#3A251B] dark:text-[#F6F1E7]/70">
                 {copy.trustCard.sourceNote}
               </p>
+
+              <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs leading-relaxed text-[#2C1810] dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
+                {t(lang).counsellingDesk.aiDisclaimer}
+              </div>
             </div>
           </div>
         </aside>

@@ -255,24 +255,37 @@ export const translations = {
       compareBtn: "Compare Any 2 Colleges",
       loanEmiBtn: "Education Loan & EMI",
       knowBranchBtn: "Know This Branch",
-      callbackBtn: "Request 5-Min Expert Verification Call",
-      callbackDone:
-        "Verification Call Requested! A senior advisor will call your Student/Parent mobile within 5 minutes.",
+      aiDisclaimer:
+        "Disclaimer: AdmissionSarthi AI is an automated AI-based educational guidance and workflow assistance platform. While our AI agents analyze official trends, scholarships, and institutional data to assist your admission journey, students and parents are strongly advised to independently verify all fee structures, scholarship rules, cutoffs, and deadlines directly on the respective official exam or college website before making any final admission or financial decision.",
       parentCardTitle: "Parent Decision Summary Card (1-Page Plain View)",
       parentFeeLabel: "Total 4-Year Net Fee (After Scholarship)",
       parentPkgLabel: "Average & Median Placement Package",
       parentHostelLabel: "Hostel & Campus Availability",
       parentTravelLabel: "Location & Distance from Home",
     },
-    faqTitle: "Frequently Asked Questions",
+    faqTitle: "Self-Help Troubleshooting & Frequently Asked Questions",
+    faqSearchPlaceholder: "Search upload, certificate, OTP, TFW, MMVY, or seat issues...",
+    faqNoResults: "No matching help article found. Ask our 24×7 AI Sarthi assistant in the bottom-right!",
     faqs: [
+      {
+        q: "How do I fix Passport Photo, Signature, or PDF upload errors?",
+        a: "Passport Photo and Signature accept JPG/PNG images (our AI automatically resizes them to NTA limits: 10KB–200KB for photo and 4KB–30KB for signature). Marksheets and Category/Domicile/Income certificates must be clear PDFs or scans under 5MB.",
+      },
+      {
+        q: "Why did my Income or OBC-NCL certificate trigger a validity warning?",
+        a: "State and JoSAA counselling rounds require Income and OBC-NCL certificates valid after March 31 of the current admission cycle. Upload a newly issued certificate before Round 1 locking to avoid seat cancellation.",
+      },
+      {
+        q: "I am not receiving an email/SMS OTP or cannot sign in — what should I do?",
+        a: "AdmissionSarthi AI uses one-tap Google (Gmail) OAuth authentication, so you do not need to wait for SMS OTPs. For official exam portals (NTA/DTE), allow 2–5 minutes, check your Spam/Promotions folder, and ensure your student email & mobile match your profile.",
+      },
       {
         q: "Why don't 12th Appearing students see an allotted college seat immediately?",
         a: "Seeing a fake seat before exams would be misleading. For Appearing/Result Awaited students, AdmissionSarthi AI opens the Exam Prep Desk with Agree/Skip exam drafts, Admit Card alerts, and Roll-Number auto-fetch that unlocks Counselling only after real scores arrive.",
       },
       {
         q: "Why do you ask for Parent Mobile and Email along with Student details?",
-        a: "Counselling rounds, Admit Cards, and Spot/CLC deadlines often close within hours. Dual-contact alerts ensure both student and parent receive instant Email and WhatsApp milestones.",
+        a: "Counselling rounds, Admit Cards, and Spot/CLC deadlines often close within hours. Dual-contact alerts ensure both student and parent receive instant Email and WhatsApp milestones without human intervention.",
       },
       {
         q: "Why should I NOT upload my Aadhaar card?",
@@ -280,7 +293,7 @@ export const translations = {
       },
       {
         q: "What does the Physical Reporting Checklist PDF include?",
-        a: "Once you Freeze/Lock a seat, the PDF provides your college reporting date, campus address, and the exact original documents checklist (TC, Migration, Character, Medical Certificate).",
+        a: "Once you Freeze/Lock a seat, the PDF provides your college reporting date, campus address, official college admission helpline, and the exact original documents checklist (TC, Migration, Character, Medical Certificate).",
       },
     ],
     chat: {
@@ -559,17 +572,30 @@ export const translations = {
       compareBtn: "2 कॉलेजों की तुलना करें",
       loanEmiBtn: "शिक्षा ऋण व EMI देखें",
       knowBranchBtn: "ब्रांच विवरण जानें",
-      callbackBtn: "5-मिनट विशेषज्ञ सत्यापन कॉल का अनुरोध करें",
-      callbackDone:
-        "कॉल अनुरोध दर्ज! वरिष्ठ परामर्शदाता 5 मिनट के भीतर छात्र/अभिभावक मोबाइल पर कॉल करेंगे।",
+      aiDisclaimer:
+        "Disclaimer: AdmissionSarthi AI is an automated AI-based educational guidance and workflow assistance platform. While our AI agents analyze official trends, scholarships, and institutional data to assist your admission journey, students and parents are strongly advised to independently verify all fee structures, scholarship rules, cutoffs, and deadlines directly on the respective official exam or college website before making any final admission or financial decision.",
       parentCardTitle: "अभिभावक 1-पेज निर्णय कार्ड (सरल विवरण)",
       parentFeeLabel: "कुल 4-वर्षीय वास्तविक फीस (छूट बाद)",
       parentPkgLabel: "औसत व मीडियन प्लेसमेंट पैकेज",
       parentHostelLabel: "हॉस्टल व कैंपस उपलब्धता",
       parentTravelLabel: "स्थान और घर से दूरी / यात्रा सुविधा",
     },
-    faqTitle: "अक्सर पूछे जाने वाले प्रश्न (FAQ)",
+    faqTitle: "सेल्फ-हेल्प समाधान और अक्सर पूछे जाने वाले प्रश्न (FAQ)",
+    faqSearchPlaceholder: "अपलोड, प्रमाणपत्र, OTP, TFW, MMVY या सीट से जुड़ी समस्या खोजें...",
+    faqNoResults: "कोई मेल खाने वाला प्रश्न नहीं मिला। नीचे दाईं ओर 24×7 AI सारथी से सीधे पूछें!",
     faqs: [
+      {
+        q: "फोटो, हस्ताक्षर या PDF अपलोड त्रुटि कैसे ठीक करें?",
+        a: "फोटो और हस्ताक्षर JPG/PNG में अपलोड करें (हमारा AI स्वतः उन्हें NTA आकार 10KB–200KB व 4KB–30KB में बदल देता है)। अंकसूची और अन्य प्रमाणपत्र 5MB से कम की स्पष्ट PDF होनी चाहिए।",
+      },
+      {
+        q: "मेरे आय या OBC-NCL प्रमाणपत्र पर नवीनीकरण चेतावनी क्यों आई?",
+        a: "काउंसलिंग राउंड में 31 मार्च के बाद वैध आय व OBC-NCL प्रमाणपत्र अनिवार्य होता है। सीट निरस्त होने से बचने के लिए राउंड-1 लॉकिंग से पहले नया प्रमाणपत्र अपलोड करें।",
+      },
+      {
+        q: "ईमेल/SMS OTP न मिलने या साइन-इन न होने पर क्या करें?",
+        a: "AdmissionSarthi AI में वन-टैप Google (Gmail) लॉगिन है, अतः यहाँ OTP की आवश्यकता नहीं है। सरकारी परीक्षा पोर्टल (NTA/DTE) के लिए 2–5 मिनट प्रतीक्षा करें और Spam फ़ोल्डर जांचें।",
+      },
       {
         q: "12वीं Appearing छात्रों को तुरंत कॉलेज सीट क्यों नहीं दिखाई जाती?",
         a: "परीक्षा से पहले नकली सीट दिखाना भ्रामक होगा। Appearing छात्रों के लिए सिस्टम पहले Exam Prep डेस्क (Agree/Skip, एडमिट कार्ड अलर्ट व रोल नंबर रिजल्ट फेच) दिखाता है और वास्तविक स्कोर आते ही काउंसलिंग खोलता है।",
@@ -584,7 +610,7 @@ export const translations = {
       },
       {
         q: "फिजिकल रिपोर्टिंग चेकलिस्ट PDF में क्या-क्या रहता है?",
-        a: "सीट Freeze/लॉक होते ही इसमें कॉलेज रिपोर्टिंग की तारीख, कैंपस पता और सभी मूल दस्तावेजों (TC, Migration, Character, Medical Certificate) की पूरी सूची मिलती है।",
+        a: "सीट Freeze/लॉक होते ही इसमें कॉलेज रिपोर्टिंग की तारीख, कैंपस पता, आधिकारिक कॉलेज हेल्पलाइन नंबर और सभी मूल दस्तावेजों (TC, Migration, Character, Medical Certificate) की पूरी सूची मिलती है।",
       },
     ],
     chat: {

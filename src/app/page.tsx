@@ -14,7 +14,7 @@ import {
   computeAutoAdmissionResult,
   evaluateTrackedExams,
 } from "@/lib/match-engine";
-import { getPublicPaymentConfig, getPublicSupabaseEnv } from "@/lib/env";
+import { getPublicSupabaseEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
@@ -48,13 +48,8 @@ export default function AdmissionSarthiPage() {
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
-  const [selectedPlan, setSelectedPlan] = useState<{
-    name: string;
-    amount: number;
-  }>({ name: "Sarthi Pro", amount: 499 });
 
   const copy = t(lang);
-  const { enablePayment } = getPublicPaymentConfig();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -129,8 +124,7 @@ export default function AdmissionSarthiPage() {
           setAdmissionResult(parsed.admissionResult);
           setShowAuthModal(false);
           sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-          if (enablePayment) setShowPaymentModal(true);
-          else setFunnelStage("result");
+          setShowPaymentModal(true);
         }
       } catch {
         // Ignore corrupt session draft
@@ -153,7 +147,7 @@ export default function AdmissionSarthiPage() {
     } catch {
       // Safe fallback
     }
-  }, [enablePayment]);
+  }, []);
 
   const handleSignOut = async () => {
     const { isConfigured } = getPublicSupabaseEnv();
@@ -270,11 +264,8 @@ export default function AdmissionSarthiPage() {
           // Ignore storage errors
         }
         setShowAuthModal(true);
-      } else if (enablePayment) {
-        setShowPaymentModal(true);
       } else {
-        setFunnelStage("result");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        setShowPaymentModal(true);
       }
     } finally {
       setIsSubmitting(false);
@@ -291,12 +282,7 @@ export default function AdmissionSarthiPage() {
       // Ignore
     }
 
-    if (enablePayment) {
-      setShowPaymentModal(true);
-    } else {
-      setFunnelStage("result");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    setShowPaymentModal(true);
   };
 
   const handlePaymentComplete = () => {
@@ -475,9 +461,12 @@ export default function AdmissionSarthiPage() {
 
         <PricingSection
           lang={lang}
-          onSelectPlan={(name, amount) => {
-            setSelectedPlan({ name, amount });
-            setShowPaymentModal(true);
+          onActivateClick={() => {
+            if (admissionResult && userEmail) {
+              setShowPaymentModal(true);
+            } else {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
           }}
         />
         <FaqAccordion lang={lang} />
@@ -493,7 +482,11 @@ export default function AdmissionSarthiPage() {
         onAlertAction={handleAlertAction}
         onSyncCalendar={handleSyncCalendar}
       />
-      <AiHelpChatbot lang={lang} />
+      <AiHelpChatbot
+        lang={lang}
+        student={student}
+        shortlistedColleges={admissionResult?.top5 ?? []}
+      />
 
       {showAuthModal && (
         <GoogleAuthModal
@@ -504,13 +497,11 @@ export default function AdmissionSarthiPage() {
         />
       )}
 
-      {enablePayment && showPaymentModal && admissionResult && (
+      {showPaymentModal && admissionResult && (
         <PaymentGatewayModal
           lang={lang}
           studentName={student.full_name}
           sarthiApplicationId={admissionResult.sarthiApplicationId}
-          planName={selectedPlan.name}
-          amountInr={selectedPlan.amount}
           onCancel={() => setShowPaymentModal(false)}
           onPaymentComplete={handlePaymentComplete}
         />

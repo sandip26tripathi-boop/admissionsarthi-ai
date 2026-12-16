@@ -9,8 +9,7 @@ interface NotificationPayload {
     | "Exam Form Ready for Agree/Skip"
     | "Admit Card Out"
     | "Result Fetched"
-    | "Seat Locked"
-    | "Expert Callback Requested";
+    | "Seat Locked";
   studentName: string;
   studentEmail: string;
   studentPhone: string;

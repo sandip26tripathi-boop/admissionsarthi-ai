@@ -1,192 +1,133 @@
 "use client";
 
-import { CheckCircle2, Lock, Sparkles } from "lucide-react";
-import { Language } from "@/types/edupath";
+import React from "react";
+import { CheckCircle2, ShieldCheck, Sparkles, ArrowRight } from "lucide-react";
+import type { Language } from "@/types/edupath";
 import { getPublicPaymentConfig } from "@/lib/env";
 
 interface PricingSectionProps {
   lang: Language;
-  onSelectPlan?: (planName: string, amountInr: number) => void;
+  onActivateClick?: () => void;
 }
 
-export function PricingSection({ lang, onSelectPlan }: PricingSectionProps) {
-  const { enablePayment } = getPublicPaymentConfig();
+export function PricingSection({ lang, onActivateClick }: PricingSectionProps) {
+  const { enablePayment, serviceFeeInr } = getPublicPaymentConfig();
 
-  const tiers = [
-    {
-      id: "free",
-      name: lang === "hi" ? "फ्री स्टार्टर (Free Starter)" : "Free Starter",
-      price: "₹0",
-      amount: 0,
-      badge: lang === "hi" ? "हमेशा निःशुल्क" : "Free Forever",
-      features:
-        lang === "hi"
-          ? [
-              "3-चरणीय स्मार्ट छात्र प्रोफाइल",
-              "TFW, MMVY व सखी छात्रवृत्ति रडार",
-              "शीर्ष 3 प्राथमिकता-रैंकिंग कॉलेज मिलान",
-            ]
-          : [
-              "3-Step AI-Verified Student Profile",
-              "TFW, MMVY & Sakhi Scholarship Radar",
-              "Top 3 Priority-Ranked College Matches",
-            ],
-    },
-    {
-      id: "pro",
-      name: lang === "hi" ? "सारथी प्रो (Sarthi Pro)" : "Sarthi Pro",
-      price: "₹499",
-      amount: 499,
-      badge: lang === "hi" ? "सबसे लोकप्रिय • वन-टाइम" : "Most Popular • One-Time",
-      highlight: true,
-      features:
-        lang === "hi"
-          ? [
-              "सभी खुले परीक्षा फॉर्म व 1-क्लिक ऑटो-फिल किट",
-              "कॉलेज एडमिशन ऑफिस को 2-वे छात्रवृत्ति आउटरीच",
-              "रोल नंबर से लाइव रिजल्ट ट्रैकिंग व अलर्ट ड्रॉअर",
-            ]
-          : [
-              "All Open Forms + 1-Click Auto-Fill Kit",
-              "Two-Way College Scholarship Outreach Emails",
-              "Live Roll-Number Result Tracking & Alerts Drawer",
-            ],
-    },
-    {
-      id: "complete",
-      name:
-        lang === "hi"
-          ? "सारथी कम्प्लीट केयर (Complete Care)"
-          : "Sarthi Complete Care",
-      price: "₹999",
-      amount: 999,
-      badge: lang === "hi" ? "अभिभावक पसंदीदा" : "Full Counselling & Callback",
-      features:
-        lang === "hi"
-          ? [
-              "पसंदीदा चॉइस-फिलिंग शीट (PDF & CSV)",
-              "अभिभावक 1-पेज निर्णय कार्ड व लोन EMI गाइड",
-              "5-मिनट विशेषज्ञ सत्यापन कॉल व रिपोर्टिंग चेकलिस्ट",
-            ]
-          : [
-              "Counselling Choice-Filling Sheet (PDF & CSV)",
-              "1-Page Parent Decision Card & Loan EMI Tool",
-              "5-Min Expert Verification Call & Reporting Kit",
-            ],
-    },
-  ];
+  const features =
+    lang === "hi"
+      ? [
+          "1-क्लिक स्मार्ट फॉर्म ऑटो-फिल किट (NTA / राज्य पोर्टल)",
+          "कॉलेजों को दो-तरफ़ा स्कॉलरशिप व फीस-माफ़ी ईमेल संवाद",
+          "एडमिट कार्ड अलर्ट व रोल नंबर से रैंक/रिज़ल्ट सिंक",
+          "रैंक-आधारित काउंसलिंग चॉइस-फिलिंग शीट (PDF / CSV)",
+          "अभिभावकों के लिए 1-पेज निर्णय कार्ड (नेट फीस व प्लेसमेंट)",
+          "फ़ाइनल कॉलेज रिपोर्टिंग व दस्तावेज़ चेकलिस्ट PDF",
+        ]
+      : [
+          "1-Click Form Auto-Fill Kit for Official Exam & University Portals",
+          "Two-Way Autonomous College Scholarship & Fee-Waiver Outreach",
+          "Live Admit Card Radar & Roll-Number Result / Rank Sync",
+          "Rank & ROI Based Counselling Choice-Filling Sheet (PDF / CSV)",
+          "Parent 1-Page Decision Card (Net Payable Fee & Placement Clarity)",
+          "Provisional Confirmation & Physical Reporting Checklist PDF",
+        ];
 
   return (
-    <section className="mt-12 rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[28px]">
-            {lang === "hi" ? "पारदर्शी योजनाएं और मूल्य (Plans & Pricing)" : "Transparent Plans & Pricing"}
-          </h2>
-          <p className="mt-1 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
-            {lang === "hi"
-              ? "कोई छिपा हुआ शुल्क नहीं — एक बार की सरल सहायता।"
-              : "Zero hidden commissions — simple one-time support aligned with Razorpay / UPI & Auto-GST."}
-          </p>
-        </div>
-
-        {!enablePayment && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-4 py-1.5 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            {lang === "hi"
-              ? "टेस्टिंग पूर्वावलोकन: सभी Pro व Complete Care सुविधाएं अभी निःशुल्क सक्रिय"
-              : "Testing Preview Active: All Pro & Complete Care Features Unlocked Free"}
-          </span>
-        )}
+    <section
+      id="pricing"
+      className="mt-10 rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611] sm:p-8"
+    >
+      <div className="mx-auto max-w-3xl text-center">
+        <span className="inline-flex items-center gap-2 rounded-full bg-[#B47B2B]/15 px-3.5 py-1.5 text-sm font-bold text-[#8A5A19] dark:text-[#D4A359]">
+          <Sparkles className="h-4 w-4" />
+          {lang === "hi"
+            ? "सरल, पारदर्शी और एकमुश्त शुल्क"
+            : "One Simple All-Inclusive Plan • Zero Hidden Charges"}
+        </span>
+        <h2 className="mt-3 text-2xl font-extrabold text-[#2C1810] dark:text-[#FFFDF9] sm:text-3xl">
+          {lang === "hi"
+            ? "सम्पूर्ण एडमिशन सहायता — मात्र ₹" + serviceFeeInr + " एकमुश्त"
+            : `All-Inclusive Complete Admission Assistance — ₹${serviceFeeInr} One-Time`}
+        </h2>
+        <p className="mt-2 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+          {lang === "hi"
+            ? "कोई छिपा शुल्क या अलग प्लान नहीं। प्रोफाइल, दस्तावेज़ जाँच और Gmail साइन-इन पूरी तरह निःशुल्क हैं।"
+            : "No multi-tier confusion or hidden charges. Profile creation, AI document verification, and Gmail Sign-In are completely free."}
+        </p>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-        {tiers.map((tier) => (
-          <div
-            key={tier.id}
-            className={`flex flex-col justify-between rounded-3xl border p-6 transition ${
-              tier.highlight
-                ? "border-2 border-[#B47B2B] bg-[#2C1810] text-[#FFFDF9] shadow-lg"
-                : "border-[#E5D9C5] bg-[#F6F1E7]/70 text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
-            }`}
-          >
-            <div>
-              <span
-                className={`inline-block rounded-full px-3 py-0.5 text-xs font-bold ${
-                  tier.highlight
-                    ? "bg-[#B47B2B] text-[#140D0A]"
-                    : "bg-[#FFFDF9] text-[#B47B2B] dark:bg-[#221611]"
-                }`}
-              >
-                {tier.badge}
-              </span>
-              <h3 className="mt-3 text-xl font-bold">{tier.name}</h3>
-              <p className="mt-2 text-3xl font-extrabold">
-                {tier.price}
-                {tier.amount > 0 && (
-                  <span className="ml-1.5 text-xs font-semibold opacity-75">
-                    / one-time (GST Incl.)
-                  </span>
-                )}
-              </p>
-
-              <ul className="mt-4 space-y-2.5 text-sm">
-                {tier.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <CheckCircle2
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        tier.highlight ? "text-[#D4A359]" : "text-[#1E6B52]"
-                      }`}
-                    />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-6 pt-3">
-              {tier.amount === 0 ? (
-                <a
-                  href="#top"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#2C1810]/25 bg-white px-4 py-2 text-sm font-bold text-[#2C1810] hover:bg-[#F6F1E7]"
-                >
-                  Start Free Now
-                </a>
-              ) : enablePayment && onSelectPlan ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectPlan(tier.name, tier.amount)}
-                  className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition ${
-                    tier.highlight
-                      ? "bg-[#B47B2B] text-[#140D0A] hover:bg-[#D4A359]"
-                      : "bg-[#2C1810] text-[#FFFDF9] hover:bg-[#3E2318]"
-                  }`}
-                >
-                  <Lock className="h-4 w-4" />
-                  <span>
-                    Proceed via Razorpay / UPI ({tier.price})
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                  className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-bold transition ${
-                    tier.highlight
-                      ? "bg-[#B47B2B] text-[#140D0A] hover:bg-[#D4A359]"
-                      : "bg-[#2C1810] text-[#FFFDF9] hover:bg-[#3E2318]"
-                  }`}
-                >
-                  Unlocked Free in Testing Preview
-                </button>
-              )}
-            </div>
+      <div className="mx-auto mt-6 max-w-3xl rounded-3xl border-2 border-[#B47B2B] bg-[#F6F1E7] p-6 shadow-md dark:bg-[#140D0A] sm:p-8">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#E5D9C5] pb-5 dark:border-[#3A251B] sm:flex-row sm:items-center">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2C1810] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {lang === "hi" ? "पूर्ण स्वायत्त पैकेज" : "Full Autonomous Journey"}
+            </span>
+            <h3 className="mt-2 text-xl font-extrabold text-[#2C1810] dark:text-[#FFFDF9] sm:text-2xl">
+              {lang === "hi"
+                ? "AdmissionSarthi पूर्ण सहायता पास"
+                : "AdmissionSarthi Complete Admission Pass"}
+            </h3>
           </div>
-        ))}
+
+          <div className="text-left sm:text-right">
+            <div className="flex items-baseline gap-2 sm:justify-end">
+              <span className="text-4xl font-black text-[#2C1810] dark:text-[#D4A359]">
+                ₹{serviceFeeInr}
+              </span>
+              <span className="text-sm font-bold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                {lang === "hi" ? "/ एकमुश्त (One-Time)" : "/ One-Time Only"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
+              {!enablePayment
+                ? lang === "hi"
+                  ? `टेस्टिंग प्रीव्यू मोड: ₹${serviceFeeInr} शुल्क माफ़ — अभी निःशुल्क सक्रिय करें`
+                  : `Testing Preview Mode: ₹${serviceFeeInr} Fee Waived — Activate Free Now`
+                : lang === "hi"
+                ? "UPI / Razorpay द्वारा सुरक्षित भुगतान"
+                : "Instant Activation via UPI / Razorpay"}
+            </p>
+          </div>
+        </div>
+
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+          {features.map((item) => (
+            <li
+              key={item}
+              className="flex items-start gap-2.5 text-[15px] font-medium text-[#2C1810] dark:text-[#F6F1E7]"
+            >
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#1E6B52] dark:text-emerald-400" />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611] sm:flex-row">
+          <p className="text-sm font-medium text-[#2C1810]/80 dark:text-[#F6F1E7]/80">
+            {lang === "hi"
+              ? "100% सेल्फ-सर्विस AI सहायता — बिना किसी कॉल सेंटर या एजेंट के दबाव के।"
+              : "100% Self-Service AI Engine — zero human call-center spam or manual delays."}
+          </p>
+          {onActivateClick && (
+            <button
+              type="button"
+              onClick={onActivateClick}
+              className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#2C1810] px-6 py-2.5 text-[15px] font-bold text-[#FFFDF9] shadow-sm transition hover:bg-[#3F2419] dark:bg-[#B47B2B] dark:text-[#140D0A] sm:w-auto"
+            >
+              <span>
+                {!enablePayment
+                  ? lang === "hi"
+                    ? "अभी निःशुल्क सक्रिय करें"
+                    : "Activate Free in Preview"
+                  : lang === "hi"
+                  ? `₹${serviceFeeInr} के साथ शुरू करें`
+                  : `Proceed (₹${serviceFeeInr} One-Time)`}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

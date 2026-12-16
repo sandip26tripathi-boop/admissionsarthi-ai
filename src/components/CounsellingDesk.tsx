@@ -14,7 +14,6 @@ import {
   ExternalLink,
   FileDown,
   FileSpreadsheet,
-  PhoneCall,
   PlusCircle,
   Scale,
   Search,
@@ -96,7 +95,6 @@ export function CounsellingDesk({
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [loanModalCollege, setLoanModalCollege] = useState<CollegeMatch | null>(null);
   const [branchModalCode, setBranchModalCode] = useState<string | null>(null);
-  const [callbackRequested, setCallbackRequested] = useState(false);
   const [comms, setComms] = useState<CollegeCommunicationRecord[]>([]);
   const [offerModalCollege, setOfferModalCollege] = useState<CollegeMatch | null>(null);
   const [simulatingReply, setSimulatingReply] = useState(false);
@@ -440,24 +438,6 @@ export function CounsellingDesk({
     );
   };
 
-  const handleRequestExpertCallback = async () => {
-    setCallbackRequested(true);
-    await fetch("/api/notifications/trigger", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sarthiApplicationId: result.sarthiApplicationId,
-        milestone: "Expert Callback Requested",
-        studentName: student.full_name,
-        studentEmail: student.email,
-        studentPhone: student.phone,
-        parentEmail: student.parent_email,
-        parentPhone: student.parent_phone,
-        details: `Student/Parent requested 5-Min Expert Verification Call for ${activeCollege.short_name} (${activeCollege.branch_code}).`,
-      }),
-    }).catch(() => null);
-  };
-
   const birthYear = student.dob ? Number(student.dob.slice(0, 4)) : 0;
   const hasDropYearGap =
     student.class_12_status === "passed" &&
@@ -625,6 +605,40 @@ export function CounsellingDesk({
                 {activeCollege.address}
               </p>
 
+              {/* Direct Official College Admissions Desk */}
+              <div className="mt-3 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3 text-xs dark:border-[#3A251B] dark:bg-[#221611]">
+                <span className="font-bold uppercase tracking-wider text-[#B47B2B]">
+                  {lang === "hi"
+                    ? "आधिकारिक कॉलेज एडमिशन डेस्क (100% सेल्फ-सर्विस सीधा संपर्क)"
+                    : "Verified Official College Admissions Desk"}
+                </span>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
+                  <a
+                    href={`tel:${activeCollege.nodal_officer_phone}`}
+                    className="hover:text-[#B47B2B] hover:underline"
+                  >
+                    Helpline: {activeCollege.nodal_officer_phone}
+                  </a>
+                  <a
+                    href={`mailto:${activeCollege.admission_email}`}
+                    className="hover:text-[#B47B2B] hover:underline"
+                  >
+                    Email: {activeCollege.admission_email}
+                  </a>
+                  {activeCollege.official_url && (
+                    <a
+                      href={activeCollege.official_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[#1E6B52] underline dark:text-emerald-300"
+                    >
+                      <span>Official Portal</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
               {/* Financial Flexibility + Sakhi Campus Safety Index Badges */}
               <div className="mt-3 flex flex-wrap gap-2">
                 {activeCollege.fits_budget_cap && (
@@ -784,6 +798,10 @@ export function CounsellingDesk({
                   </p>
                 </div>
               </div>
+
+              <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs leading-relaxed text-[#2C1810] dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
+                {copy.aiDisclaimer}
+              </div>
             </div>
 
             {/* 1-Click Freeze / Float / Slide Decision Helper */}
@@ -895,15 +913,6 @@ export function CounsellingDesk({
               >
                 <Share2 className="h-5 w-5" />
                 <span>{copy.whatsappBtn}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRequestExpertCallback}
-                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[#1E6B52]/50 bg-[#1E6B52]/10 px-5 py-3 text-base font-bold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:text-emerald-300"
-              >
-                <PhoneCall className="h-5 w-5" />
-                <span>{callbackRequested ? copy.callbackDone : copy.callbackBtn}</span>
               </button>
             </div>
           </div>
@@ -1106,6 +1115,26 @@ export function CounsellingDesk({
                       : ""}{" "}
                     • Median: ₹{col.nirf_median_package_lpa} LPA
                   </p>
+                  <div className="mt-2 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7]/80 px-3 py-2 text-[11px] dark:border-[#3A251B] dark:bg-[#140D0A]/80">
+                    <span className="block font-bold text-[#8A5A19] dark:text-[#D4A359]">
+                      Official Admissions Desk
+                    </span>
+                    <span className="block text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
+                      Tel: {col.nodal_officer_phone} • {col.admission_email}
+                    </span>
+                    {col.official_url && (
+                      <a
+                        href={col.official_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-0.5 inline-flex items-center gap-1 font-bold text-[#1E6B52] underline dark:text-emerald-300"
+                      >
+                        <span>{col.official_url}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
                     {col.fits_budget_cap && (
                       <span className="rounded-md bg-[#1E6B52] px-2 py-0.5 text-white">

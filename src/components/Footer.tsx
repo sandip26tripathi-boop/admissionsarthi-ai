@@ -88,6 +88,10 @@ export function Footer({ lang, onWipeData }: FooterProps) {
             </button>
           </div>
         </div>
+
+        <div className="mt-8 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-4 text-xs leading-relaxed text-[#2C1810]/85 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]/80">
+          {t(lang).counsellingDesk.aiDisclaimer}
+        </div>
       </div>
 
       {showModal && (

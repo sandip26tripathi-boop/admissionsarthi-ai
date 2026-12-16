@@ -112,12 +112,12 @@ export function GoogleAuthModal({
   );
 }
 
+import { getPublicPaymentConfig } from "@/lib/env";
+
 interface PaymentGatewayModalProps {
   lang: Language;
   studentName: string;
   sarthiApplicationId: string;
-  planName?: string;
-  amountInr?: number;
   onCancel: () => void;
   onPaymentComplete: () => void;
 }
@@ -126,34 +126,52 @@ export function PaymentGatewayModal({
   lang,
   studentName,
   sarthiApplicationId,
-  planName,
-  amountInr = 499,
   onCancel,
   onPaymentComplete,
 }: PaymentGatewayModalProps) {
   const copy = t(lang).paymentModal;
+  const { enablePayment, serviceFeeInr } = getPublicPaymentConfig();
   const [selectedMethod, setSelectedMethod] = useState<string>(copy.methods[0]);
   const [processing, setProcessing] = useState(false);
+
+  const includedHighlights =
+    lang === "hi"
+      ? [
+          "1-क्लिक फॉर्म ऑटो-फिल किट और दो-तरफ़ा कॉलेज स्कॉलरशिप आउटरीच",
+          "एडमिट कार्ड अलर्ट, रोल नंबर रिज़ल्ट सिंक व चॉइस-फिलिंग शीट",
+          "अभिभावक 1-पेज निर्णय कार्ड और फाइनल रिपोर्टिंग चेकलिस्ट PDF",
+        ]
+      : [
+          "1-Click Form Auto-Fill Kit & Two-Way College Scholarship Outreach",
+          "Admit Card Alerts, Result Rank Sync & Choice-Filling Sheet",
+          "Parent 1-Page Decision Card & Physical Reporting Checklist PDF",
+        ];
 
   const handleCompletePayment = () => {
     setProcessing(true);
     setTimeout(() => {
       setProcessing(false);
       onPaymentComplete();
-    }, 650);
+    }, 550);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
         <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-4 dark:border-[#3A251B]">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
               <Lock className="h-3.5 w-3.5" />
-              {copy.badge}
+              {enablePayment
+                ? copy.badge
+                : lang === "hi"
+                ? "टेस्टिंग प्रीव्यू मोड सक्रिय"
+                : "Testing Preview Mode Active"}
             </span>
             <h2 className="mt-1 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-              {copy.title}
+              {lang === "hi"
+                ? "ऑल-इनक्लूसिव पूर्ण एडमिशन सहायता"
+                : "All-Inclusive Complete Admission Assistance"}
             </h2>
           </div>
           <button
@@ -185,43 +203,78 @@ export function PaymentGatewayModal({
           <div className="flex items-center justify-between gap-2 border-t border-[#E5D9C5] pt-3 dark:border-[#3A251B]">
             <div>
               <span className="block font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
-                {planName || copy.planName}
+                {lang === "hi"
+                  ? `₹${serviceFeeInr} एकमुश्त — कोई छिपा शुल्क नहीं`
+                  : `₹${serviceFeeInr} One-Time — No Hidden Charges`}
               </span>
-              <span className="text-xs text-[#1E6B52] dark:text-emerald-300">
-                Razorpay / UPI • Auto-GST Invoice Included (18% GST)
+              <span className="text-xs font-semibold text-[#1E6B52] dark:text-emerald-300">
+                {enablePayment
+                  ? "Razorpay / UPI • Instant Digital Receipt"
+                  : lang === "hi"
+                  ? "प्रीव्यू टेस्टिंग: शुल्क माफ़ किया गया है"
+                  : "Testing Preview Mode: Fee Waived for Verification"}
               </span>
             </div>
-            <span className="text-2xl font-extrabold text-[#2C1810] dark:text-[#D4A359]">
-              ₹{amountInr.toLocaleString("en-IN")}
-            </span>
+            <div className="text-right">
+              {!enablePayment && (
+                <span className="block text-sm font-bold text-[#2C1810]/50 line-through dark:text-[#F6F1E7]/50">
+                  ₹{serviceFeeInr}
+                </span>
+              )}
+              <span className="text-2xl font-extrabold text-[#2C1810] dark:text-[#D4A359]">
+                {enablePayment ? `₹${serviceFeeInr}` : "₹0"}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="mt-5">
-          <p className="mb-2.5 text-[15px] font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
-            {copy.methodLabel}
-          </p>
-          <div className="space-y-2">
-            {copy.methods.map((method) => {
-              const active = selectedMethod === method;
-              return (
-                <button
-                  key={method}
-                  type="button"
-                  onClick={() => setSelectedMethod(method)}
-                  className={`flex min-h-[48px] w-full items-center justify-between rounded-xl px-4 py-2.5 text-[15px] font-semibold transition ${
-                    active
-                      ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
-                      : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
-                  }`}
-                >
-                  <span>{method}</span>
-                  {active && <CheckCircle2 className="h-5 w-5 text-[#D4A359] dark:text-[#140D0A]" />}
-                </button>
-              );
-            })}
+        <ul className="mt-4 space-y-2 rounded-2xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]">
+          {includedHighlights.map((line) => (
+            <li
+              key={line}
+              className="flex items-start gap-2 text-sm font-medium text-[#2C1810] dark:text-[#F6F1E7]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1E6B52] dark:text-emerald-400" />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+
+        {enablePayment ? (
+          <div className="mt-5">
+            <p className="mb-2.5 text-[15px] font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
+              {copy.methodLabel}
+            </p>
+            <div className="space-y-2">
+              {copy.methods.map((method) => {
+                const active = selectedMethod === method;
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    onClick={() => setSelectedMethod(method)}
+                    className={`flex min-h-[48px] w-full items-center justify-between rounded-xl px-4 py-2.5 text-[15px] font-semibold transition ${
+                      active
+                        ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                        : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                    }`}
+                  >
+                    <span>{method}</span>
+                    {active && (
+                      <CheckCircle2 className="h-5 w-5 text-[#D4A359] dark:text-[#140D0A]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-4 rounded-2xl border border-[#1E6B52]/30 bg-[#1E6B52]/10 p-3.5 text-sm font-bold text-[#1E6B52] dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200">
+            {lang === "hi"
+              ? `टेस्टिंग प्रीव्यू मोड: ₹${serviceFeeInr} शुल्क अभी माफ़ है — नीचे क्लिक करके तुरंत डैशबोर्ड सक्रिय करें।`
+              : `Testing Preview Mode: ₹${serviceFeeInr} Fee Waived — Activate Free Now to access your complete dashboard.`}
+          </div>
+        )}
 
         <button
           type="button"
@@ -233,7 +286,9 @@ export function PaymentGatewayModal({
           <span>
             {processing
               ? copy.processing
-              : `Pay Securely via Razorpay / UPI (₹${amountInr.toLocaleString("en-IN")})`}
+              : enablePayment
+              ? `Pay ₹${serviceFeeInr} via Razorpay / UPI`
+              : `Testing Preview Mode: ₹${serviceFeeInr} Fee Waived — Activate Free Now`}
           </span>
         </button>
       </div>
