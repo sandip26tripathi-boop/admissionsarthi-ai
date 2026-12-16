@@ -73,6 +73,9 @@ export function Footer({ lang, onWipeData }: FooterProps) {
               <Link href="/refund-policy" className="hover:text-[#B47B2B] hover:underline">
                 {copy.refund}
               </Link>
+              <Link href="/partner" className="hover:text-[#B47B2B] hover:underline">
+                {lang === "hi" ? "स्कूल / पार्टनर डेस्क" : "School / Partner Desk"}
+              </Link>
             </nav>
 
             <button

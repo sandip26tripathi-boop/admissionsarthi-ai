@@ -50,6 +50,7 @@ export interface StudentProfile {
   preferred_region: AdmissionRegion;
   budget_cap?: BudgetCap;
   max_annual_budget_inr: number | null;
+  partner_referral_code?: string;
   digilocker_fetched: boolean;
   dpdp_consent: boolean;
 }
@@ -243,6 +244,28 @@ export interface PersonalizedAlertItem {
   action_label_hi: string;
   target_code?: string;
   timestamp: string;
+}
+
+export type OutreachCommunicationStage =
+  | "inquiry_sent"
+  | "college_replied"
+  | "offer_ready";
+
+export interface CollegeCommunicationRecord {
+  id: string;
+  sarthi_application_id: string;
+  student_email?: string;
+  college_id: string;
+  college_name: string;
+  recipient_email: string;
+  direction: "outbound" | "inbound" | "auto_reply";
+  stage: OutreachCommunicationStage;
+  subject: string;
+  message_body: string;
+  offer_summary?: string;
+  net_payable_fee_inr?: number | null;
+  requires_parent_approval: boolean;
+  created_at: string;
 }
 
 export type ResultStatus = "Awaiting Result" | "Qualified" | "Passed" | "Not Qualified";

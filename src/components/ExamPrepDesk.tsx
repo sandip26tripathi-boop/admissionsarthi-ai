@@ -179,21 +179,23 @@ export function ExamPrepDesk({
 
     if (privateEmail) {
       calls.push(
-        fetch("/api/outreach/college", {
+        fetch("/api/outreach/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sarthiApplicationId: result.sarthiApplicationId,
             studentName: student.full_name,
             studentEmail: student.email,
+            studentPhone: student.phone,
             state: student.state,
             category: student.category,
             incomeSlab: student.income_slab,
             academicSummary,
             preferredBranches: student.preferred_branches,
-            targetCode: exam.code,
-            targetName: examTitle,
-            recipientEmails: [privateEmail],
+            budgetCapLabel: student.budget_cap || "Standard",
+            collegeId: exam.code,
+            collegeName: examTitle,
+            recipientEmail: privateEmail,
           }),
         })
       );
@@ -227,23 +229,27 @@ export function ExamPrepDesk({
             }%)`;
 
       await Promise.allSettled([
-        fetch("/api/outreach/college", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sarthiApplicationId: result.sarthiApplicationId,
-            studentName: student.full_name,
-            studentEmail: student.email,
-            state: student.state,
-            category: student.category,
-            incomeSlab: student.income_slab,
-            academicSummary,
-            preferredBranches: student.preferred_branches,
-            targetCode: homeOutreachEntry.code,
-            targetName: homeOutreachEntry.name_en,
-            recipientEmails,
-          }),
-        }),
+        ...recipientEmails.map((email) =>
+          fetch("/api/outreach/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sarthiApplicationId: result.sarthiApplicationId,
+              studentName: student.full_name,
+              studentEmail: student.email,
+              studentPhone: student.phone,
+              state: student.state,
+              category: student.category,
+              incomeSlab: student.income_slab,
+              academicSummary,
+              preferredBranches: student.preferred_branches,
+              budgetCapLabel: student.budget_cap || "Standard",
+              collegeId: homeOutreachEntry.code,
+              collegeName: homeOutreachEntry.name_en,
+              recipientEmail: email,
+            }),
+          })
+        ),
         fetch("/api/exams/decision", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

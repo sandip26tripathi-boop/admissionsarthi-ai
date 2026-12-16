@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AutoAdmissionResult,
   DocumentItem,
+  ExamCalendarEntry,
   Language,
   PersonalizedAlertItem,
   StudentProfile,
 } from "@/types/edupath";
 import { EMPTY_STUDENT_PROFILE } from "@/lib/mock-data";
-import { computeAutoAdmissionResult } from "@/lib/match-engine";
+import {
+  computeAutoAdmissionResult,
+  evaluateTrackedExams,
+} from "@/lib/match-engine";
 import { getPublicPaymentConfig, getPublicSupabaseEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
@@ -25,6 +29,7 @@ import { FaqAccordion } from "@/components/FaqAccordion";
 import { Footer } from "@/components/Footer";
 import { AiHelpChatbot } from "@/components/AiHelpChatbot";
 import { LiveAlertsDrawer } from "@/components/LiveAlertsDrawer";
+import { PricingSection } from "@/components/PricingSection";
 
 const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v2";
 const AUTOSAVE_KEY = "sarthi_autosave_v3";
@@ -43,6 +48,10 @@ export default function AdmissionSarthiPage() {
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<{
+    name: string;
+    amount: number;
+  }>({ name: "Sarthi Pro", amount: 499 });
 
   const copy = t(lang);
   const { enablePayment } = getPublicPaymentConfig();
@@ -55,6 +64,13 @@ export default function AdmissionSarthiPage() {
 
   useEffect(() => {
     try {
+      const refCode = new URLSearchParams(window.location.search).get("ref");
+      if (refCode) {
+        setStudent((prev) => ({
+          ...prev,
+          partner_referral_code: refCode.toUpperCase(),
+        }));
+      }
       const savedRaw = localStorage.getItem(AUTOSAVE_KEY);
       if (savedRaw) {
         const saved = JSON.parse(savedRaw) as {
@@ -391,6 +407,19 @@ export default function AdmissionSarthiPage() {
     }
   };
 
+  const handleSyncCalendar = useCallback(
+    (calendar: ExamCalendarEntry[]) => {
+      setAdmissionResult((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          trackedExams: evaluateTrackedExams(student, calendar),
+        };
+      });
+    },
+    [student]
+  );
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar
@@ -444,6 +473,13 @@ export default function AdmissionSarthiPage() {
           />
         )}
 
+        <PricingSection
+          lang={lang}
+          onSelectPlan={(name, amount) => {
+            setSelectedPlan({ name, amount });
+            setShowPaymentModal(true);
+          }}
+        />
         <FaqAccordion lang={lang} />
       </main>
 
@@ -455,6 +491,7 @@ export default function AdmissionSarthiPage() {
         admissionResult={admissionResult}
         agreedExamCodes={agreedExamCodes}
         onAlertAction={handleAlertAction}
+        onSyncCalendar={handleSyncCalendar}
       />
       <AiHelpChatbot lang={lang} />
 
@@ -472,6 +509,8 @@ export default function AdmissionSarthiPage() {
           lang={lang}
           studentName={student.full_name}
           sarthiApplicationId={admissionResult.sarthiApplicationId}
+          planName={selectedPlan.name}
+          amountInr={selectedPlan.amount}
           onCancel={() => setShowPaymentModal(false)}
           onPaymentComplete={handlePaymentComplete}
         />

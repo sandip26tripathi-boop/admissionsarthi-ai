@@ -14,7 +14,9 @@ import {
 } from "lucide-react";
 import {
   AutoAdmissionResult,
+  CollegeCommunicationRecord,
   DocumentItem,
+  ExamCalendarEntry,
   Language,
   PersonalizedAlertItem,
   StudentProfile,
@@ -27,6 +29,7 @@ interface LiveAlertsDrawerProps {
   admissionResult: AutoAdmissionResult | null;
   agreedExamCodes: string[];
   onAlertAction: (alert: PersonalizedAlertItem) => void;
+  onSyncCalendar?: (calendar: ExamCalendarEntry[]) => void;
 }
 
 export function LiveAlertsDrawer({
@@ -36,12 +39,14 @@ export function LiveAlertsDrawer({
   admissionResult,
   agreedExamCodes,
   onAlertAction,
+  onSyncCalendar,
 }: LiveAlertsDrawerProps) {
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [remoteLogs, setRemoteLogs] = useState<
     { id: string; summary: string; created_at: string }[]
   >([]);
+  const [collegeComms, setCollegeComms] = useState<CollegeCommunicationRecord[]>([]);
 
   useEffect(() => {
     if (!open || !admissionResult) return;
@@ -52,14 +57,24 @@ export function LiveAlertsDrawer({
     )
       .then((r) => r.json())
       .then(
-        (d: { recentLogs?: { id: string; summary: string; created_at: string }[] }) => {
+        (d: {
+          recentLogs?: { id: string; summary: string; created_at: string }[];
+          communications?: CollegeCommunicationRecord[];
+          liveCalendar?: ExamCalendarEntry[];
+        }) => {
           if (Array.isArray(d.recentLogs)) {
             setRemoteLogs(d.recentLogs);
+          }
+          if (Array.isArray(d.communications)) {
+            setCollegeComms(d.communications);
+          }
+          if (Array.isArray(d.liveCalendar) && onSyncCalendar) {
+            onSyncCalendar(d.liveCalendar);
           }
         }
       )
       .catch(() => null);
-  }, [open, admissionResult, student.email]);
+  }, [open, admissionResult, student.email, onSyncCalendar]);
 
   const alerts: PersonalizedAlertItem[] = useMemo(() => {
     if (!admissionResult) return [];
@@ -144,7 +159,33 @@ export function LiveAlertsDrawer({
       });
     }
 
-    // 4. Direct College Outreach & Supabase agent_logs updates
+    // 4. Direct Two-Way College Outreach & Offer Ready Alerts
+    collegeComms
+      .filter((c) => c.stage === "offer_ready" || c.stage === "college_replied")
+      .slice(0, 3)
+      .forEach((c) => {
+        list.push({
+          id: `alert-comm-${c.id}`,
+          category: "outreach_seat",
+          title_en:
+            c.stage === "offer_ready"
+              ? `Offer Ready to Review: ${c.college_name}`
+              : `College Replied: ${c.college_name}`,
+          title_hi:
+            c.stage === "offer_ready"
+              ? `ऑफर समीक्षा हेतु तैयार: ${c.college_name}`
+              : `कॉलेज का उत्तर प्राप्त: ${c.college_name}`,
+          body_en: c.offer_summary || c.message_body,
+          body_hi: c.offer_summary || c.message_body,
+          action_type: "review_offer",
+          action_label_en: "Review Offer",
+          action_label_hi: "ऑफर देखें",
+          target_code: c.college_id,
+          timestamp: c.stage === "offer_ready" ? "Offer Ready" : "Replied",
+        });
+      });
+
+    // 5. Supabase agent_logs updates
     if (remoteLogs.length > 0) {
       remoteLogs.slice(0, 2).forEach((rl) => {
         list.push({
@@ -185,7 +226,7 @@ export function LiveAlertsDrawer({
     }
 
     return list;
-  }, [admissionResult, agreedExamCodes, documents, remoteLogs, student]);
+  }, [admissionResult, agreedExamCodes, collegeComms, documents, remoteLogs, student]);
 
   const unreadCount = alerts.filter((a) => !readIds.includes(a.id)).length;
 

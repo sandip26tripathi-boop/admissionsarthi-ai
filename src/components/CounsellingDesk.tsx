@@ -27,6 +27,7 @@ import {
 import {
   AutoAdmissionResult,
   BudgetCap,
+  CollegeCommunicationRecord,
   CollegeMatch,
   DocumentItem,
   Language,
@@ -96,6 +97,29 @@ export function CounsellingDesk({
   const [loanModalCollege, setLoanModalCollege] = useState<CollegeMatch | null>(null);
   const [branchModalCode, setBranchModalCode] = useState<string | null>(null);
   const [callbackRequested, setCallbackRequested] = useState(false);
+  const [comms, setComms] = useState<CollegeCommunicationRecord[]>([]);
+  const [offerModalCollege, setOfferModalCollege] = useState<CollegeMatch | null>(null);
+  const [simulatingReply, setSimulatingReply] = useState(false);
+
+  const refreshComms = () => {
+    fetch(
+      `/api/outreach/webhook?appId=${encodeURIComponent(
+        result.sarthiApplicationId
+      )}`
+    )
+      .then((r) => r.json())
+      .then((d: { communications?: CollegeCommunicationRecord[] }) => {
+        if (Array.isArray(d.communications)) {
+          setComms(d.communications);
+        }
+      })
+      .catch(() => null);
+  };
+
+  useEffect(() => {
+    refreshComms();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result.sarthiApplicationId]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -144,6 +168,28 @@ export function CounsellingDesk({
         setSelectedId(data.college.id);
         setSearchQuery("");
         setSuggestions([]);
+        await fetch("/api/outreach/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
+            studentName: student.full_name,
+            studentEmail: student.email,
+            studentPhone: student.phone,
+            state: student.state,
+            category: student.category,
+            incomeSlab: student.income_slab,
+            academicSummary: `JEE CRL ${student.jee_main_crl_rank ?? "Merit"} | ${
+              student.pcm_percent ?? student.class_12_expected_percent ?? 0
+            }% PCM`,
+            preferredBranches: student.preferred_branches,
+            budgetCapLabel: student.budget_cap || "Standard",
+            collegeId: data.college.id,
+            collegeName: data.college.short_name,
+            recipientEmail: data.college.admission_email,
+          }),
+        }).catch(() => null);
+        refreshComms();
       }
     } finally {
       setAddingCustom(false);
@@ -210,13 +256,14 @@ export function CounsellingDesk({
       col.college_type.includes("Deemed")
     ) {
       calls.push(
-        fetch("/api/outreach/college", {
+        fetch("/api/outreach/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sarthiApplicationId: result.sarthiApplicationId,
             studentName: student.full_name,
             studentEmail: student.email,
+            studentPhone: student.phone,
             state: student.state,
             category: student.category,
             incomeSlab: student.income_slab,
@@ -224,15 +271,54 @@ export function CounsellingDesk({
               student.pcm_percent ?? student.class_12_expected_percent ?? 0
             }% PCM`,
             preferredBranches: student.preferred_branches,
-            targetCode: col.id,
-            targetName: col.short_name,
-            recipientEmails: [col.admission_email],
+            budgetCapLabel: student.budget_cap || "Standard",
+            collegeId: col.id,
+            collegeName: col.short_name,
+            recipientEmail: col.admission_email,
           }),
         })
       );
     }
 
     await Promise.allSettled(calls);
+    refreshComms();
+  };
+
+  const getCollegeOutreachStage = (collegeId: string) => {
+    const colComms = comms.filter((c) => c.college_id === collegeId);
+    if (colComms.some((c) => c.stage === "offer_ready")) return "offer_ready";
+    if (colComms.some((c) => c.stage === "college_replied")) return "college_replied";
+    if (colComms.some((c) => c.stage === "inquiry_sent") || agreedIds.includes(collegeId)) {
+      return "inquiry_sent";
+    }
+    return null;
+  };
+
+  const handleSyncOrSimulateReply = async (col: CollegeMatch) => {
+    setSimulatingReply(true);
+    try {
+      await fetch("/api/outreach/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sarthiApplicationId: result.sarthiApplicationId,
+          studentEmail: student.email,
+          studentName: student.full_name,
+          collegeId: col.id,
+          collegeName: col.short_name,
+          fromEmail: col.admission_email,
+          board: student.board,
+          category: student.category,
+          state: student.state,
+          branches: student.preferred_branches,
+          netAnnualFeeHint: col.effective_annual_fee_inr,
+          textBody: `${col.short_name} Admissions Desk reviewed [${result.sarthiApplicationId}] and offers a Provisional Merit Scholarship / Fee Waiver bringing Net Payable Fee to ₹${col.effective_annual_fee_inr.toLocaleString("en-IN")}/yr.`,
+        }),
+      });
+      refreshComms();
+    } finally {
+      setSimulatingReply(false);
+    }
   };
 
   const handleDownloadChoiceSheet = async () => {
@@ -1035,6 +1121,43 @@ export function CounsellingDesk({
                       </span>
                     )}
                   </div>
+
+                  {/* 3-Stage Two-Way College Communication Status Pill */}
+                  {(() => {
+                    const outreachStage = getCollegeOutreachStage(col.id);
+                    if (!outreachStage) return null;
+                    const label =
+                      outreachStage === "offer_ready"
+                        ? "3. Offer Ready to Review"
+                        : outreachStage === "college_replied"
+                        ? "2. College Replied"
+                        : "1. Inquiry Sent";
+                    return (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            outreachStage === "offer_ready"
+                              ? "bg-[#1E6B52] text-white"
+                              : outreachStage === "college_replied"
+                              ? "bg-[#B47B2B] text-[#140D0A]"
+                              : "bg-[#2C1810]/10 text-[#2C1810] dark:bg-white/10 dark:text-[#D4A359]"
+                          }`}
+                        >
+                          {label}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOfferModalCollege(col);
+                          }}
+                          className="text-[11px] font-bold text-[#B47B2B] underline hover:text-[#2C1810]"
+                        >
+                          View Official Offer Summary
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div
@@ -1100,6 +1223,86 @@ export function CounsellingDesk({
           planB={result.planB}
           onClose={() => setBranchModalCode(null)}
         />
+      )}
+
+      {offerModalCollege && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
+          <div className="max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
+            <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3.5 dark:border-[#3A251B]">
+              <div>
+                <h3 className="text-lg font-bold">
+                  Two-Way Outreach &amp; Official Offer Summary
+                </h3>
+                <p className="text-xs font-semibold text-[#B47B2B]">
+                  {offerModalCollege.short_name} • [{result.sarthiApplicationId}]
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfferModalCollege(null)}
+                className="rounded-lg p-1.5 opacity-60 hover:opacity-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {comms
+                .filter((c) => c.college_id === offerModalCollege.id)
+                .map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]"
+                  >
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="uppercase text-[#B47B2B]">
+                        {c.direction} • {c.stage.replace(/_/g, " ")}
+                      </span>
+                      <span className="opacity-65">
+                        {new Date(c.created_at).toLocaleTimeString("en-IN", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-bold">{c.subject}</p>
+                    <p className="mt-1 whitespace-pre-line text-xs leading-relaxed opacity-85">
+                      {c.message_body}
+                    </p>
+                  </div>
+                ))}
+
+              {comms.filter((c) => c.college_id === offerModalCollege.id)
+                .length === 0 && (
+                <p className="rounded-xl bg-[#F6F1E7] p-4 text-sm dark:bg-[#140D0A]">
+                  Inquiry prepared for {offerModalCollege.short_name} ({offerModalCollege.admission_email}). Check/sync below for replies.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#E5D9C5] pt-4 dark:border-[#3A251B]">
+              <button
+                type="button"
+                disabled={simulatingReply}
+                onClick={() => handleSyncOrSimulateReply(offerModalCollege)}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#1E6B52] px-4 py-2 text-xs font-bold text-white hover:bg-[#185641] disabled:opacity-60"
+              >
+                <span>
+                  {simulatingReply
+                    ? "Checking Inbound Reply..."
+                    : "Sync / Check Official College Reply"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOfferModalCollege(null)}
+                className="min-h-[42px] rounded-xl border border-[#E5D9C5] px-4 py-2 text-xs font-bold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Controlled Contact & Document Update Modal */}

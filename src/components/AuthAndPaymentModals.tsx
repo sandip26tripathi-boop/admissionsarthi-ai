@@ -116,6 +116,8 @@ interface PaymentGatewayModalProps {
   lang: Language;
   studentName: string;
   sarthiApplicationId: string;
+  planName?: string;
+  amountInr?: number;
   onCancel: () => void;
   onPaymentComplete: () => void;
 }
@@ -124,6 +126,8 @@ export function PaymentGatewayModal({
   lang,
   studentName,
   sarthiApplicationId,
+  planName,
+  amountInr = 499,
   onCancel,
   onPaymentComplete,
 }: PaymentGatewayModalProps) {
@@ -179,11 +183,16 @@ export function PaymentGatewayModal({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-[#E5D9C5] pt-3 dark:border-[#3A251B]">
-            <span className="font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
-              {copy.planName}
-            </span>
+            <div>
+              <span className="block font-semibold text-[#2C1810] dark:text-[#F6F1E7]">
+                {planName || copy.planName}
+              </span>
+              <span className="text-xs text-[#1E6B52] dark:text-emerald-300">
+                Razorpay / UPI • Auto-GST Invoice Included (18% GST)
+              </span>
+            </div>
             <span className="text-2xl font-extrabold text-[#2C1810] dark:text-[#D4A359]">
-              {copy.amount}
+              ₹{amountInr.toLocaleString("en-IN")}
             </span>
           </div>
         </div>
@@ -221,7 +230,11 @@ export function PaymentGatewayModal({
           className="mt-6 inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#1E6B52] px-6 py-3 text-base font-bold text-white shadow-md transition hover:bg-[#185641] disabled:opacity-60"
         >
           <CreditCard className="h-5 w-5" />
-          <span>{processing ? copy.processing : copy.payBtn}</span>
+          <span>
+            {processing
+              ? copy.processing
+              : `Pay Securely via Razorpay / UPI (₹${amountInr.toLocaleString("en-IN")})`}
+          </span>
         </button>
       </div>
     </div>

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getServerEnv } from "@/lib/env";
+import {
+  getCollegeCommunications,
+  getExamCalendarStore,
+  getExamCalendarUpdatedAt,
+} from "@/lib/lead-store";
 
 export async function GET(req: NextRequest) {
   try {
@@ -36,11 +41,7 @@ export async function GET(req: NextRequest) {
               (row.output_payload as Record<string, unknown>) ?? {};
             const rowAppId = String(payload.sarthi_application_id ?? "");
             const msg = String(row.summary_en ?? "");
-            if (
-              !appId ||
-              rowAppId === appId ||
-              msg.includes(appId)
-            ) {
+            if (!appId || rowAppId === appId || msg.includes(appId)) {
               recentLogs.push({
                 id: String(row.id),
                 summary: msg,
@@ -54,11 +55,24 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const communications = await getCollegeCommunications(appId || undefined);
+    const liveCalendar = getExamCalendarStore();
+    const calendarUpdatedAt = getExamCalendarUpdatedAt();
+
     return NextResponse.json({
       ok: true,
       recentLogs: recentLogs.slice(0, 6),
+      communications,
+      liveCalendar,
+      calendarUpdatedAt,
     });
   } catch {
-    return NextResponse.json({ ok: true, recentLogs: [] });
+    return NextResponse.json({
+      ok: true,
+      recentLogs: [],
+      communications: [],
+      liveCalendar: getExamCalendarStore(),
+      calendarUpdatedAt: getExamCalendarUpdatedAt(),
+    });
   }
 }

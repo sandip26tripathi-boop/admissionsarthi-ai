@@ -67,12 +67,13 @@ function heuristicCheck(
     };
   }
 
-  if (!expectsImage && !mimeType.includes("pdf") && !lower.endsWith(".pdf")) {
+  const isCameraScanImage = mimeType.startsWith("image/");
+  if (!expectsImage && !isCameraScanImage && !mimeType.includes("pdf") && !lower.endsWith(".pdf")) {
     return {
       authentic: false,
       detectedType: mimeType || "Non-PDF file",
-      reasonEn: `Invalid format for ${EXPECTED_DOC_LABELS[slot]}. Please upload an official PDF document.`,
-      reasonHi: `${EXPECTED_DOC_LABELS[slot]} के लिए केवल आधिकारिक PDF दस्तावेज़ अपलोड करें।`,
+      reasonEn: `Invalid format for ${EXPECTED_DOC_LABELS[slot]}. Upload a PDF or capture a clear photo via Camera Scan.`,
+      reasonHi: `${EXPECTED_DOC_LABELS[slot]} के लिए PDF अपलोड करें या मोबाइल कैमरा से स्कैन करें।`,
     };
   }
 

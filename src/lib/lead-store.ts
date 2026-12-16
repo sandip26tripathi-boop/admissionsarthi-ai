@@ -5,6 +5,7 @@ import {
   AdminAgentLogRecord,
   AdminLeadRecord,
   AutoAdmissionResult,
+  CollegeCommunicationRecord,
   ExamCalendarEntry,
   StudentProfile,
 } from "@/types/edupath";
@@ -13,6 +14,8 @@ const globalForStore = globalThis as unknown as {
   __sarthiLeads?: AdminLeadRecord[];
   __sarthiLogs?: AdminAgentLogRecord[];
   __sarthiCalendar?: ExamCalendarEntry[];
+  __sarthiCalendarUpdatedAt?: string;
+  __sarthiComms?: CollegeCommunicationRecord[];
 };
 
 function getMemoryLeads(): AdminLeadRecord[] {
@@ -32,6 +35,13 @@ export function getExamCalendarStore(): ExamCalendarEntry[] {
   return globalForStore.__sarthiCalendar;
 }
 
+export function getExamCalendarUpdatedAt(): string {
+  if (!globalForStore.__sarthiCalendarUpdatedAt) {
+    globalForStore.__sarthiCalendarUpdatedAt = new Date().toISOString();
+  }
+  return globalForStore.__sarthiCalendarUpdatedAt;
+}
+
 export function updateExamCalendarEntry(
   updated: ExamCalendarEntry
 ): ExamCalendarEntry[] {
@@ -41,7 +51,88 @@ export function updateExamCalendarEntry(
     ? current.map((e) => (e.id === updated.id ? updated : e))
     : [updated, ...current];
   globalForStore.__sarthiCalendar = next;
+  globalForStore.__sarthiCalendarUpdatedAt = new Date().toISOString();
   return next;
+}
+
+function getMemoryComms(): CollegeCommunicationRecord[] {
+  if (!globalForStore.__sarthiComms) globalForStore.__sarthiComms = [];
+  return globalForStore.__sarthiComms;
+}
+
+export async function recordCollegeCommunication(
+  record: CollegeCommunicationRecord
+): Promise<void> {
+  globalForStore.__sarthiComms = [record, ...getMemoryComms()].slice(0, 500);
+
+  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  if (
+    supabaseUrl &&
+    supabaseServiceRoleKey &&
+    !supabaseUrl.includes("your-project-id")
+  ) {
+    try {
+      const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
+        auth: { persistSession: false },
+      });
+      await admin.from("college_communications").insert({
+        sarthi_application_id: record.sarthi_application_id,
+        student_email: record.student_email ?? null,
+        college_id: record.college_id,
+        college_name: record.college_name,
+        recipient_email: record.recipient_email,
+        direction: record.direction,
+        stage: record.stage,
+        subject: record.subject,
+        message_body: record.message_body,
+        offer_summary: record.offer_summary ?? null,
+        net_payable_fee_inr: record.net_payable_fee_inr ?? null,
+        requires_parent_approval: record.requires_parent_approval,
+      });
+    } catch {
+      // Non-blocking fallback
+    }
+  }
+}
+
+export async function getCollegeCommunications(
+  appId?: string
+): Promise<CollegeCommunicationRecord[]> {
+  let records = getMemoryComms();
+
+  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  if (
+    supabaseUrl &&
+    supabaseServiceRoleKey &&
+    !supabaseUrl.includes("your-project-id") &&
+    appId
+  ) {
+    try {
+      const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
+        auth: { persistSession: false },
+      });
+      const { data } = await admin
+        .from("college_communications")
+        .select("*")
+        .eq("sarthi_application_id", appId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (data && data.length > 0) {
+        records = data as CollegeCommunicationRecord[];
+      }
+    } catch {
+      // Non-blocking fallback
+    }
+  }
+
+  return appId
+    ? records.filter((r) => r.sarthi_application_id === appId)
+    : records;
+}
+
+export function getLeadsSnapshot(): AdminLeadRecord[] {
+  return getMemoryLeads();
 }
 
 export async function appendAgentLog(

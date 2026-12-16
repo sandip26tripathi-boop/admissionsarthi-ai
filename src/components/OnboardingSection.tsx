@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  Camera,
   Check,
   CheckCircle2,
   Eye,
@@ -11,6 +12,7 @@ import {
   ImageDown,
   Link2,
   Loader2,
+  Mic,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -102,6 +104,90 @@ export function OnboardingSection({
     process.env.NEXT_PUBLIC_DIGILOCKER_ENABLED === "true"
   );
   const [digilockerMsg, setDigilockerMsg] = useState<string | null>(null);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+
+  const handleVoiceFill = () => {
+    interface WebSpeechEvent {
+      results: { [key: number]: { [key: number]: { transcript: string } } };
+    }
+    interface WebSpeechRecognition {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult: ((e: WebSpeechEvent) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => WebSpeechRecognition;
+      webkitSpeechRecognition?: new () => WebSpeechRecognition;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceTranscript(
+        lang === "hi"
+          ? "बोलकर भरें: इस ब्राउज़र में वॉइस उपलब्ध नहीं है — कृपया नीचे विकल्प चुनें।"
+          : "Voice input not supported in this browser — please select options below."
+      );
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setVoiceListening(true);
+
+    recognition.onresult = (event) => {
+      const spoken = event.results?.[0]?.[0]?.transcript ?? "";
+      setVoiceTranscript(spoken);
+      const lower = spoken.toLowerCase();
+
+      const detectedBranches = new Set(form.preferred_branches);
+      if (lower.includes("cse") || lower.includes("computer")) detectedBranches.add("CSE");
+      if (lower.includes("ai") || lower.includes("machine")) detectedBranches.add("AI_ML");
+      if (lower.includes("data")) detectedBranches.add("DS");
+      if (lower.includes("ece") || lower.includes("electronic")) detectedBranches.add("ECE");
+      if (lower.includes("it")) detectedBranches.add("IT");
+      if (lower.includes("mechanical")) detectedBranches.add("ME");
+
+      let nextState = form.state;
+      let nextDistrict = form.district;
+      if (lower.includes("indore") || lower.includes("bhopal") || lower.includes("madhya pradesh") || lower.includes("jabalpur")) {
+        nextState = "Madhya Pradesh";
+        if (lower.includes("indore")) nextDistrict = "Indore";
+        if (lower.includes("bhopal")) nextDistrict = "Bhopal";
+      } else if (lower.includes("pune") || lower.includes("maharashtra")) {
+        nextState = "Maharashtra";
+      } else if (lower.includes("delhi")) {
+        nextState = "Delhi";
+      }
+
+      let nextBudgetCap = form.budget_cap;
+      let nextBudgetInr = form.max_annual_budget_inr;
+      if (lower.includes("1.5") || lower.includes("one lakh") || lower.includes("डेढ़")) {
+        nextBudgetCap = "up_to_1_5L";
+        nextBudgetInr = 150000;
+      } else if (lower.includes("2.5") || lower.includes("two") || lower.includes("ढाई")) {
+        nextBudgetCap = "1_5L_2_5L";
+        nextBudgetInr = 250000;
+      }
+
+      setForm((prev) => ({
+        ...prev,
+        state: nextState,
+        district: nextDistrict,
+        preferred_branches: Array.from(detectedBranches),
+        budget_cap: nextBudgetCap,
+        max_annual_budget_inr: nextBudgetInr,
+      }));
+    };
+    recognition.onerror = () => setVoiceListening(false);
+    recognition.onend = () => setVoiceListening(false);
+    recognition.start();
+  };
 
   useEffect(() => {
     setForm(profile);
@@ -725,12 +811,40 @@ export function OnboardingSection({
               </div>
             </div>
 
-            {/* Multi-Select Preferred Engineering Branches */}
+            {/* Multi-Select Preferred Engineering Branches + Hindi/English Voice Input */}
             <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/70 p-5 dark:border-[#3A251B] dark:bg-[#140D0A]/70">
-              <label className={labelClass}>
-                {copy.fields.branches}
-                {requiredStar}
-              </label>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[15px] font-semibold text-[#2C1810] dark:text-[#F6F1E7] sm:text-base">
+                  {copy.fields.branches}
+                  {requiredStar}
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleVoiceFill}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    voiceListening
+                      ? "border-rose-500 bg-rose-600 text-white animate-pulse"
+                      : "border-[#B47B2B]/60 bg-[#FFFDF9] text-[#2C1810] hover:bg-[#E5D9C5]/50 dark:bg-[#221611] dark:text-[#D4A359]"
+                  }`}
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  <span>
+                    {voiceListening
+                      ? lang === "hi"
+                        ? "सुन रहा है..."
+                        : "Listening..."
+                      : lang === "hi"
+                      ? "बोलकर भरें (हिंदी/EN)"
+                      : "Speak Branch / City / Budget"}
+                  </span>
+                </button>
+              </div>
+              {voiceTranscript && (
+                <p className="mb-3 rounded-xl border border-[#1E6B52]/30 bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-[#1E6B52] dark:bg-[#221611] dark:text-emerald-300">
+                  🎤 &ldquo;{voiceTranscript}&rdquo;
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {BRANCHES.map((branch) => {
                   const selected = form.preferred_branches.includes(branch.code);
@@ -1068,11 +1182,11 @@ export function OnboardingSection({
 
                       if (!uploaded) {
                         return (
-                          <label
+                          <div
                             key={slot.slot}
-                            className="flex min-h-[76px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-4 py-3 text-[#2C1810] transition hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                            className="flex min-h-[76px] items-center justify-between gap-2.5 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-4 py-3 text-[#2C1810] transition hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
                           >
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div className="text-[15px] font-semibold">
                                 {slotLabel}
                                 {slot.required && (
@@ -1086,20 +1200,45 @@ export function OnboardingSection({
                               )}
                             </div>
 
-                            {isBusy ? (
-                              <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#B47B2B]" />
-                            ) : (
-                              <FileUp className="h-5 w-5 shrink-0 text-[#B47B2B]" />
-                            )}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {isBusy ? (
+                                <Loader2 className="h-5 w-5 animate-spin text-[#B47B2B]" />
+                              ) : (
+                                <>
+                                  <label
+                                    title="Mobile Camera Auto-Scan"
+                                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#B47B2B]/50 bg-[#F6F1E7] px-2.5 py-1 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+                                  >
+                                    <Camera className="h-3.5 w-3.5 text-[#B47B2B]" />
+                                    <span className="hidden sm:inline">Scan</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      capture="environment"
+                                      disabled={isBusy}
+                                      onChange={(e) => handleSlotUpload(slot.slot, e)}
+                                      className="hidden"
+                                    />
+                                  </label>
 
-                            <input
-                              type="file"
-                              accept={slot.accept}
-                              disabled={isBusy}
-                              onChange={(e) => handleSlotUpload(slot.slot, e)}
-                              className="hidden"
-                            />
-                          </label>
+                                  <label
+                                    title="Upload File"
+                                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg bg-[#2C1810] px-2.5 py-1 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                                  >
+                                    <FileUp className="h-3.5 w-3.5" />
+                                    <span>Upload</span>
+                                    <input
+                                      type="file"
+                                      accept={slot.accept}
+                                      disabled={isBusy}
+                                      onChange={(e) => handleSlotUpload(slot.slot, e)}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                </>
+                              )}
+                            </div>
+                          </div>
                         );
                       }
 

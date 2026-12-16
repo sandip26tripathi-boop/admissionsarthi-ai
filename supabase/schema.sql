@@ -407,3 +407,29 @@ ALTER TABLE public.submitted_applications ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "submitted_apps_public_read_own" ON public.submitted_applications
   FOR SELECT USING (auth.jwt() ->> 'email' = student_email);
+
+-- ============================================================================
+-- 10. TWO-WAY AUTONOMOUS COLLEGE COMMUNICATIONS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.college_communications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sarthi_application_id TEXT NOT NULL,
+  student_email TEXT,
+  college_id TEXT NOT NULL,
+  college_name TEXT NOT NULL,
+  recipient_email TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('outbound', 'inbound', 'auto_reply')),
+  stage TEXT NOT NULL DEFAULT 'inquiry_sent'
+    CHECK (stage IN ('inquiry_sent', 'college_replied', 'offer_ready')),
+  subject TEXT NOT NULL,
+  message_body TEXT NOT NULL,
+  offer_summary TEXT,
+  net_payable_fee_inr INTEGER,
+  requires_parent_approval BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.college_communications ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "college_comms_read_own" ON public.college_communications
+  FOR SELECT USING (auth.jwt() ->> 'email' = student_email);
