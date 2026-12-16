@@ -18,12 +18,13 @@ import {
   GoogleAuthModal,
   PaymentGatewayModal,
 } from "@/components/AuthAndPaymentModals";
-import { FinalAdmissionResult } from "@/components/FinalAdmissionResult";
+import { ExamPrepDesk } from "@/components/ExamPrepDesk";
+import { CounsellingDesk } from "@/components/CounsellingDesk";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { Footer } from "@/components/Footer";
 import { AiHelpChatbot } from "@/components/AiHelpChatbot";
 
-const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v1";
+const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v2";
 
 export default function AdmissionSarthiPage() {
   const [lang, setLang] = useState<Language>("en");
@@ -62,11 +63,8 @@ export default function AdmissionSarthiPage() {
           setAdmissionResult(parsed.admissionResult);
           setShowAuthModal(false);
           sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-          if (enablePayment) {
-            setShowPaymentModal(true);
-          } else {
-            setFunnelStage("result");
-          }
+          if (enablePayment) setShowPaymentModal(true);
+          else setFunnelStage("result");
         }
       } catch {
         // Ignore corrupt session draft
@@ -100,7 +98,38 @@ export default function AdmissionSarthiPage() {
     setUserEmail(null);
   };
 
-  // Funnel: Step 1 (Form) -> Step 2 (Google Sign-In) -> Step 3 (Direct Result when NEXT_PUBLIC_ENABLE_PAYMENT=false)
+  const handleUpsertDocument = (doc: DocumentItem) => {
+    setDocuments((prev) => {
+      const others = prev.filter((d) => d.doc_type !== doc.doc_type);
+      return [doc, ...others];
+    });
+  };
+
+  const triggerMilestoneAlert = async (
+    milestone:
+      | "Profile Activated"
+      | "Exam Form Ready for Agree/Skip"
+      | "Result Fetched",
+    profile: StudentProfile,
+    result: AutoAdmissionResult,
+    details: string
+  ) => {
+    await fetch("/api/notifications/trigger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sarthiApplicationId: result.sarthiApplicationId,
+        milestone,
+        studentName: profile.full_name,
+        studentEmail: profile.email,
+        studentPhone: profile.phone,
+        parentEmail: profile.parent_email,
+        parentPhone: profile.parent_phone,
+        details,
+      }),
+    }).catch(() => null);
+  };
+
   const handleSubmitForm = async (updatedProfile: StudentProfile) => {
     setStudent(updatedProfile);
     setIsSubmitting(true);
@@ -111,7 +140,10 @@ export default function AdmissionSarthiPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           profile: updatedProfile,
-          docsCount: Math.max(documents.length, updatedProfile.digilocker_fetched ? 1 : 0),
+          docsCount: Math.max(
+            documents.length,
+            updatedProfile.digilocker_fetched ? 1 : 0
+          ),
         }),
       });
 
@@ -121,16 +153,29 @@ export default function AdmissionSarthiPage() {
 
       setAdmissionResult(result);
 
-      const primary = result.top5[0];
-      if (primary) {
+      await triggerMilestoneAlert(
+        "Profile Activated",
+        updatedProfile,
+        result,
+        `Profile activated under ${result.sarthiApplicationId}.`
+      );
+
+      if (result.mode === "exam_prep") {
+        await triggerMilestoneAlert(
+          "Exam Form Ready for Agree/Skip",
+          updatedProfile,
+          result,
+          `${result.trackedExams.length} exam application drafts prepared for Agree/Skip review.`
+        );
+      } else if (result.top5[0]) {
         await fetch("/api/outreach/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            collegeId: primary.id,
-            recipientEmail: primary.admission_email,
+            collegeId: result.top5[0].id,
+            recipientEmail: result.top5[0].admission_email,
             subject: `Auto-Admission & Quota Verification (${result.sarthiApplicationId}) — ${updatedProfile.full_name}`,
-            body: `Verified profile submitted for ${primary.branch_name} (${primary.quota_applied}).`,
+            body: `Verified profile submitted for ${result.top5[0].branch_name} (${result.top5[0].quota_applied}).`,
           }),
         }).catch(() => null);
       }
@@ -142,7 +187,7 @@ export default function AdmissionSarthiPage() {
             JSON.stringify({ student: updatedProfile, admissionResult: result })
           );
         } catch {
-          // Ignore storage quota errors
+          // Ignore storage errors
         }
         setShowAuthModal(true);
       } else if (enablePayment) {
@@ -177,6 +222,52 @@ export default function AdmissionSarthiPage() {
     setShowPaymentModal(false);
     setFunnelStage("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Mode A -> Mode B transition once Roll-Number Result is auto-fetched
+  const handleRollResultFetched = async (percentile: number, crlRank: number) => {
+    const updatedProfile: StudentProfile = {
+      ...student,
+      jee_status: "declared",
+      jee_main_percentile: percentile,
+      jee_main_crl_rank: crlRank,
+    };
+    setStudent(updatedProfile);
+
+    const res = await fetch("/api/agents/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile: updatedProfile,
+        docsCount: documents.length,
+      }),
+    });
+
+    const newResult: AutoAdmissionResult = res.ok
+      ? ((await res.json()) as AutoAdmissionResult)
+      : computeAutoAdmissionResult(updatedProfile);
+
+    setAdmissionResult(newResult);
+    await triggerMilestoneAlert(
+      "Result Fetched",
+      updatedProfile,
+      newResult,
+      `Fetched score: ${percentile}%ile (CRL Rank ${crlRank.toLocaleString("en-IN")}). Active Counselling Desk unlocked.`
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleUpdateContactOrDocs = (
+    updatedPhone: string,
+    updatedParentPhone: string,
+    newDoc?: DocumentItem
+  ) => {
+    setStudent((prev) => ({
+      ...prev,
+      phone: updatedPhone,
+      parent_phone: updatedParentPhone,
+    }));
+    if (newDoc) handleUpsertDocument(newDoc);
   };
 
   const handleWipeData = async () => {
@@ -226,15 +317,23 @@ export default function AdmissionSarthiPage() {
             profile={student}
             documents={documents}
             isSubmitting={isSubmitting}
-            onAddDocument={(doc) => setDocuments((prev) => [doc, ...prev])}
+            onUpsertDocument={handleUpsertDocument}
             onSubmitForVerification={handleSubmitForm}
           />
-        ) : (
-          <FinalAdmissionResult
+        ) : admissionResult.mode === "exam_prep" ? (
+          <ExamPrepDesk
             lang={lang}
             student={student}
             result={admissionResult}
-            onEditApplication={() => setFunnelStage("form")}
+            onResultFetched={handleRollResultFetched}
+          />
+        ) : (
+          <CounsellingDesk
+            lang={lang}
+            student={student}
+            documents={documents}
+            result={admissionResult}
+            onUpdateContactOrDocs={handleUpdateContactOrDocs}
           />
         )}
 

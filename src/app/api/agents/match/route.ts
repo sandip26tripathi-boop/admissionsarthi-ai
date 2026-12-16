@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { computeAutoAdmissionResult } from "@/lib/match-engine";
-import { recordStudentLead } from "@/lib/lead-store";
+import { getExamCalendarStore, recordStudentLead } from "@/lib/lead-store";
 import { getServerEnv } from "@/lib/env";
 import { StudentProfile } from "@/types/edupath";
 
@@ -17,7 +17,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = computeAutoAdmissionResult(body.profile);
+    const calendar = getExamCalendarStore();
+    const result = computeAutoAdmissionResult(body.profile, calendar);
     await recordStudentLead(body.profile, result, body.docsCount ?? 1);
 
     const { groqApiKey } = getServerEnv();

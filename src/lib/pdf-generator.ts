@@ -1,11 +1,7 @@
 import { jsPDF } from "jspdf";
 import { CollegeMatch, StudentProfile } from "@/types/edupath";
 
-function drawHeader(
-  doc: jsPDF,
-  title: string,
-  subtitle: string
-) {
+function drawHeader(doc: jsPDF, title: string, subtitle: string) {
   doc.saveGraphicsState();
   doc.setTextColor(235, 232, 224);
   doc.setFontSize(26);
@@ -18,13 +14,17 @@ function drawHeader(
   doc.rect(0, 32, 210, 1.5, "F");
 
   doc.setTextColor(255, 253, 249);
-  doc.setFontSize(16);
+  doc.setFontSize(15);
   doc.text(title, 14, 15);
   doc.setFontSize(9);
   doc.setTextColor(212, 163, 89);
   doc.text(subtitle, 14, 24);
 }
 
+/**
+ * Generates Provisional Seat Confirmation & Physical Reporting Checklist PDF
+ * including campus address, reporting date, and mandatory original documents.
+ */
 export function downloadProvisionalAdmissionLetterPdf(
   student: StudentProfile,
   college: CollegeMatch,
@@ -33,13 +33,13 @@ export function downloadProvisionalAdmissionLetterPdf(
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   drawHeader(
     doc,
-    "PROVISIONAL ADMISSION & SEAT-LOCK LETTER",
+    "PROVISIONAL SEAT CONFIRMATION & REPORTING CHECKLIST",
     `Application ID: ${sarthiApplicationId} • Ref: ${college.provisional_offer_code} • AICTE / NIRF / DTE`
   );
 
-  doc.setTextColor(11, 25, 44);
+  doc.setTextColor(44, 24, 16);
   doc.setFontSize(12);
-  doc.text("Candidate & Seat Allotment Summary", 14, 46);
+  doc.text("1. Confirmed Seat & Physical Reporting Details", 14, 44);
 
   const academicText =
     student.class_12_status === "passed"
@@ -49,46 +49,67 @@ export function downloadProvisionalAdmissionLetterPdf(
   const jeeText =
     student.jee_status === "declared"
       ? `${student.jee_main_percentile ?? 0} %ile (CRL Rank: ${(student.jee_main_crl_rank ?? 0).toLocaleString("en-IN")})`
-      : "Appearing / Result Awaited (Exam Radar Active)";
+      : "Result Fetched / Counselling Active";
 
   const rows: [string, string][] = [
     ["Sarthi Application ID", sarthiApplicationId],
-    ["Candidate Name", student.full_name],
-    ["Date of Birth & Gender", `${student.dob} | ${student.gender}`],
-    ["Mobile & Email", `${student.phone} | ${student.email}`],
+    ["Candidate Name", `${student.full_name} (${student.gender}, DOB: ${student.dob})`],
+    ["Student Contact", `${student.phone} | ${student.email}`],
+    ["Parent Dual-Contact", `${student.parent_phone} | ${student.parent_email}`],
     ["Domicile & Category", `${student.state} (${student.category})`],
-    ["Academic Status", academicText],
-    ["JEE / Entrance Status", jeeText],
+    ["Academic & JEE Status", `${academicText} | ${jeeText}`],
     ["Allotted Institution", college.name_en],
-    ["Branch Allotted", `${college.branch_name} (${college.branch_code})`],
-    ["Counselling Authority", college.counselling_authority],
+    ["Campus Address", college.address],
+    ["Physical Reporting Date", college.reporting_date],
+    ["Branch & Authority", `${college.branch_name} (${college.counselling_authority})`],
     ["Quota / Fee Waiver", college.quota_applied],
     ["Net Annual Tuition Fee", `Rs. ${college.effective_annual_fee_inr.toLocaleString("en-IN")} / year`],
     ["Verified NIRF Median Pkg", `Rs. ${college.nirf_median_package_lpa} LPA (${college.three_year_placement_pct}% 3-yr placement)`],
   ];
 
-  let y = 55;
+  let y = 52;
   rows.forEach(([label, value]) => {
-    doc.setDrawColor(230, 223, 211);
+    doc.setDrawColor(229, 217, 197);
     doc.line(14, y + 2, 196, y + 2);
-    doc.setFontSize(9.5);
-    doc.setTextColor(90, 102, 118);
+    doc.setFontSize(9);
+    doc.setTextColor(100, 82, 70);
     doc.text(`${label}:`, 14, y);
-    doc.setTextColor(11, 25, 44);
-    doc.text(value, 72, y);
-    y += 9;
+    doc.setTextColor(44, 24, 16);
+    doc.text(value.slice(0, 72), 68, y);
+    y += 8.2;
+  });
+
+  doc.setFillColor(246, 241, 231);
+  doc.setDrawColor(180, 123, 43);
+  doc.roundedRect(14, y + 4, 182, 46, 2, 2, "FD");
+  doc.setFontSize(10.5);
+  doc.setTextColor(44, 24, 16);
+  doc.text("2. Mandatory Physical Reporting Checklist (Carry Originals + 3 Sets):", 18, y + 12);
+  doc.setFontSize(9);
+  doc.setTextColor(62, 35, 24);
+  const checklist = [
+    "[ ] Provisional Seat Allotment Letter & Fee Payment Receipt",
+    "[ ] Class 10th & 12th Original Marksheets + JEE Main Scorecard",
+    "[ ] Transfer Certificate (TC), Migration Certificate & Character Certificate",
+    "[ ] Medical Fitness Certificate (signed by Registered Medical Practitioner)",
+    "[ ] State Domicile, Category/EWS & Latest Income Certificate (TFW/MMVY/Pragati)",
+  ];
+  let cy = y + 19;
+  checklist.forEach((line) => {
+    doc.text(line, 18, cy);
+    cy += 5.5;
   });
 
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator)",
+    "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator) | +91 9039757766",
     14,
-    285
+    286
   );
 
   doc.save(
-    `Provisional_Admission_Letter_${sarthiApplicationId}_${student.full_name.replace(/\s+/g, "_")}.pdf`
+    `Provisional_Reporting_Kit_${sarthiApplicationId}_${student.full_name.replace(/\s+/g, "_")}.pdf`
   );
 }
 
@@ -131,47 +152,4 @@ export function downloadChoiceFillingCsv(
   a.download = `Choice_Filling_${sarthiApplicationId}_${student.full_name.replace(/\s+/g, "_")}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-export function downloadClcSpotApplicationPdf(
-  student: StudentProfile,
-  college: CollegeMatch,
-  sarthiApplicationId: string
-) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  drawHeader(
-    doc,
-    "CLC / SPOT ROUND VACANT SEAT APPLICATION",
-    `${college.short_name} (${college.counselling_authority}) • Application ID: ${sarthiApplicationId}`
-  );
-
-  doc.setTextColor(11, 25, 44);
-  doc.setFontSize(10.5);
-  doc.text(`To: ${college.nodal_officer_name} (${college.admission_email})`, 14, 46);
-  doc.text(`Contact Desk: ${college.nodal_officer_phone}`, 14, 52);
-
-  const fields: [string, string][] = [
-    ["Candidate Name", student.full_name],
-    ["Date of Birth & Gender", `${student.dob} | ${student.gender}`],
-    ["Mobile & Email", `${student.phone} | ${student.email}`],
-    ["Domicile & Category", `${student.state} | ${student.category}`],
-    ["Family Income", `Rs. ${(student.annual_family_income_inr ?? 0).toLocaleString("en-IN")}`],
-    ["Applied Branch & Quota", `${college.branch_name} | ${college.quota_applied}`],
-    ["Reported Vacant CLC Seats", `${college.vacant_seats_spot_clc} vacant seat(s) sniped`],
-  ];
-
-  let y = 66;
-  fields.forEach(([k, v]) => {
-    doc.setFontSize(9.5);
-    doc.setTextColor(90, 102, 118);
-    doc.text(`${k}:`, 14, y);
-    doc.setTextColor(11, 25, 44);
-    doc.text(v, 72, y);
-    y += 9;
-  });
-
-  doc.text("Applicant Signature: ________________________", 14, y + 20);
-  doc.save(
-    `CLC_Spot_Application_${college.short_name.replace(/\s+/g, "_")}_${sarthiApplicationId}.pdf`
-  );
 }

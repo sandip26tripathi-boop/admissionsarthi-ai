@@ -45,9 +45,12 @@ export async function POST(req: NextRequest) {
       expiryDate = isExpired ? "2024-03-31" : "2027-03-31";
       summaryEn = `Income: ₹4,80,000 | Valid till ${expiryDate}`;
       summaryHi = `आय: ₹4,80,000 | वैधता: ${expiryDate}`;
-    } else if (body.docType === "jee_scorecard") {
-      summaryEn = "JEE Main Scorecard Verified";
-      summaryHi = "JEE Main स्कोरकार्ड सत्यापित";
+    } else if (body.docType === "photo" || body.docType === "signature") {
+      summaryEn = `Exam-Ready ${body.docType === "photo" ? "Passport Photo" : "Signature"} Verified`;
+      summaryHi = `परीक्षा हेतु ${body.docType === "photo" ? "फोटो" : "हस्ताक्षर"} सत्यापित`;
+    } else if (body.docType === "category_cert" || body.docType === "domicile_cert") {
+      summaryEn = `${body.docType === "category_cert" ? "Category/EWS" : "Domicile"} Certificate Verified`;
+      summaryHi = `${body.docType === "category_cert" ? "जाति/EWS" : "निवास"} प्रमाणपत्र सत्यापित`;
     }
 
     const verificationStatus: DocumentItem["verification_status"] = isExpired

@@ -1,10 +1,58 @@
-import { CollegeCatalogItem, StudentProfile } from "@/types/edupath";
+import {
+  CollegeCatalogItem,
+  ExamCalendarEntry,
+  IncomeSlab,
+  StudentProfile,
+} from "@/types/edupath";
 
 export const HERO_CAMPUS_IMAGE =
-  "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1400&q=80";
+  "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80";
 
 export const HERO_STUDENT_IMAGE =
   "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80";
+
+export const INCOME_SLAB_OPTIONS: {
+  value: Exclude<IncomeSlab, "">;
+  label_en: string;
+  label_hi: string;
+  upperBoundInr: number;
+}[] = [
+  {
+    value: "0_1L",
+    label_en: "₹0 – ₹1,00,000 (Post-Matric + TFW + MMVY)",
+    label_hi: "₹0 – ₹1,00,000 (पोस्ट-मैट्रिक + TFW + MMVY)",
+    upperBoundInr: 100000,
+  },
+  {
+    value: "1L_2_5L",
+    label_en: "₹1,00,000 – ₹2,50,000 (Post-Matric + TFW + MMVY)",
+    label_hi: "₹1,00,000 – ₹2,50,000 (पोस्ट-मैट्रिक + TFW + MMVY)",
+    upperBoundInr: 250000,
+  },
+  {
+    value: "2_5L_5L",
+    label_en: "₹2,50,000 – ₹5,00,000 (TFW + MMVY Eligible)",
+    label_hi: "₹2,50,000 – ₹5,00,000 (TFW + MMVY पात्र)",
+    upperBoundInr: 500000,
+  },
+  {
+    value: "5L_8L",
+    label_en: "₹5,00,000 – ₹8,00,000 (TFW + EWS + Pragati Eligible)",
+    label_hi: "₹5,00,000 – ₹8,00,000 (TFW + EWS + Pragati पात्र)",
+    upperBoundInr: 800000,
+  },
+  {
+    value: "ABOVE_8L",
+    label_en: "Above ₹8,00,000 (Standard Fee Category)",
+    label_hi: "₹8,00,000 से अधिक (सामान्य फीस श्रेणी)",
+    upperBoundInr: 1200000,
+  },
+];
+
+export function incomeSlabToInr(slab: IncomeSlab): number | null {
+  const match = INCOME_SLAB_OPTIONS.find((s) => s.value === slab);
+  return match ? match.upperBoundInr : null;
+}
 
 export const EMPTY_STUDENT_PROFILE: StudentProfile = {
   full_name: "",
@@ -12,9 +60,12 @@ export const EMPTY_STUDENT_PROFILE: StudentProfile = {
   gender: "",
   phone: "",
   email: "",
+  parent_phone: "",
+  parent_email: "",
   state: "",
   district: "",
   category: "",
+  income_slab: "",
   annual_family_income_inr: null,
   board: "MPBSE",
   class_12_status: "appearing",
@@ -32,6 +83,105 @@ export const EMPTY_STUDENT_PROFILE: StudentProfile = {
   dpdp_consent: false,
 };
 
+export const DEFAULT_EXAM_CALENDAR: ExamCalendarEntry[] = [
+  {
+    id: "ex-jee-main",
+    code: "JEE_MAIN_2027",
+    name_en: "JEE Main 2027 (Session 1 & 2)",
+    name_hi: "JEE Main 2027 (सत्र 1 व 2)",
+    conducting_body: "NTA",
+    registration_deadline: "2027-01-12",
+    exam_date: "2027-01-24",
+    exam_fee_gen: 1000,
+    exam_fee_reserved: 800,
+    admit_card_status_en: "City Intimation & Admit Card Radar Active (Releases 3 days prior)",
+    admit_card_status_hi: "एग्जाम सिटी व एडमिट कार्ड रडार सक्रिय (परीक्षा से 3 दिन पूर्व)",
+    exam_city_hint: "Bhopal / Indore / Preferred Home City",
+    cutoff_window_note: "JoSAA / MP DTE Rank Basis",
+    official_url: "https://jeemain.nta.nic.in",
+  },
+  {
+    id: "ex-jee-adv",
+    code: "JEE_ADV_2027",
+    name_en: "JEE Advanced 2027 (IIT Track)",
+    name_hi: "JEE Advanced 2027 (IIT प्रवेश)",
+    conducting_body: "IIT Organizing Institute",
+    registration_deadline: "2027-05-02",
+    exam_date: "2027-05-18",
+    exam_fee_gen: 3200,
+    exam_fee_reserved: 1600,
+    admit_card_status_en: "Auto-triggered after JEE Main Top 2.5 Lakh qualification",
+    admit_card_status_hi: "JEE Main क्वालिफाई होते ही स्वतः सक्रिय होगा",
+    exam_city_hint: "Zonal IIT Centre",
+    cutoff_window_note: "IIT Seat Matrix",
+    official_url: "https://jeeadv.ac.in",
+  },
+  {
+    id: "ex-mp-dte",
+    code: "MP_DTE_2027",
+    name_en: "MP DTE B.Tech Counselling (TFW + MMVY)",
+    name_hi: "MP DTE B.Tech काउंसलिंग (TFW + MMVY)",
+    conducting_body: "DTE Madhya Pradesh",
+    registration_deadline: "2027-06-15",
+    exam_date: "2027-06-25",
+    exam_fee_gen: 1530,
+    exam_fee_reserved: 1530,
+    admit_card_status_en: "Round 1–2 + CLC Spot Allotment Alerts Active",
+    admit_card_status_hi: "राउंड 1–2 व CLC स्पॉट अलर्ट सक्रिय",
+    exam_city_hint: "Online MPOnline + CLC Reporting",
+    cutoff_window_note: "Round 1 / Round 2 / CLC",
+    official_url: "https://dte.mponline.gov.in",
+  },
+  {
+    id: "ex-bitsat",
+    code: "BITSAT_2027",
+    name_en: "BITSAT 2027 (Pilani / Goa / Hyderabad)",
+    name_hi: "BITSAT 2027 (पिलानी / गोवा / हैदराबाद)",
+    conducting_body: "BITS Pilani",
+    registration_deadline: "2027-04-08",
+    exam_date: "2027-05-21",
+    exam_fee_gen: 3400,
+    exam_fee_reserved: 3400,
+    admit_card_status_en: "Test Centre Slot Booking Radar Active",
+    admit_card_status_hi: "टेस्ट सेंटर स्लॉट बुकिंग रडार सक्रिय",
+    exam_city_hint: "Nearest CBT Test Hub",
+    cutoff_window_note: "75% PCM Criterion",
+    official_url: "https://www.bitsadmission.com",
+  },
+  {
+    id: "ex-viteee",
+    code: "VITEEE_2027",
+    name_en: "VITEEE 2027 (Vellore / Chennai / Bhopal)",
+    name_hi: "VITEEE 2027 (वेल्लोर / चेन्नई / भोपाल)",
+    conducting_body: "VIT",
+    registration_deadline: "2027-03-31",
+    exam_date: "2027-04-20",
+    exam_fee_gen: 1350,
+    exam_fee_reserved: 1350,
+    admit_card_status_en: "OTBS Slot Booking & E-Admit Alert Armed",
+    admit_card_status_hi: "OTBS स्लॉट व ई-एडमिट कार्ड अलर्ट सक्रिय",
+    exam_city_hint: "All India CBT Cities",
+    cutoff_window_note: "Category 1–5 Counselling",
+    official_url: "https://viteee.vit.ac.in",
+  },
+  {
+    id: "ex-cuet",
+    code: "CUET_ENGG_2027",
+    name_en: "CUET-UG Engineering (Plan-B Shield)",
+    name_hi: "CUET-UG इंजीनियरिंग (Plan-B सुरक्षा)",
+    conducting_body: "NTA",
+    registration_deadline: "2027-03-26",
+    exam_date: "2027-05-15",
+    exam_fee_gen: 1000,
+    exam_fee_reserved: 800,
+    admit_card_status_en: "Zero-Drop Backup Pathway Armed",
+    admit_card_status_hi: "ज़ीरो-ड्रॉप बैकअप सुरक्षा सक्रिय",
+    exam_city_hint: "Home District Centre",
+    cutoff_window_note: "Central Univ B.Tech",
+    official_url: "https://cuet.nta.nic.in",
+  },
+];
+
 export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
   {
     id: "col-manit-ece",
@@ -40,6 +190,8 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     short_name: "MANIT Bhopal",
     city: "Bhopal",
     state: "Madhya Pradesh",
+    address: "Link Road Number 3, Near Kali Mata Mandir, Bhopal, MP 462003",
+    reporting_date: "2027-07-24 (10:00 AM)",
     college_type: "NIT",
     nirf_rank: 72,
     aicte_approved: true,
@@ -75,6 +227,8 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     short_name: "SGSITS Indore",
     city: "Indore",
     state: "Madhya Pradesh",
+    address: "23 Sir M. Visvesvaraya Marg, Vallabh Nagar, Indore, MP 452003",
+    reporting_date: "2027-07-28 (10:30 AM)",
     college_type: "State_Autonomous",
     nirf_rank: 201,
     aicte_approved: true,
@@ -110,6 +264,8 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     short_name: "IET DAVV Indore",
     city: "Indore",
     state: "Madhya Pradesh",
+    address: "Khandwa Road, Devi Ahilya Vishwavidyalaya Campus, Indore, MP 452017",
+    reporting_date: "2027-07-30 (11:00 AM)",
     college_type: "State_Govt",
     nirf_rank: null,
     aicte_approved: true,
@@ -145,6 +301,8 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     short_name: "JEC Jabalpur",
     city: "Jabalpur",
     state: "Madhya Pradesh",
+    address: "Gokulpur, Ranjhi, Jabalpur, Madhya Pradesh 482011",
+    reporting_date: "2027-08-02 (10:30 AM)",
     college_type: "State_Govt",
     nirf_rank: null,
     aicte_approved: true,
@@ -180,6 +338,8 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     short_name: "LNCT Bhopal",
     city: "Bhopal",
     state: "Madhya Pradesh",
+    address: "Kalchuri Nagar, Raisen Road, Bhopal, MP 462022",
+    reporting_date: "2027-08-05 (10:00 AM)",
     college_type: "State_Private",
     nirf_rank: 251,
     aicte_approved: true,
@@ -215,6 +375,8 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     short_name: "RVCE Bengaluru",
     city: "Bengaluru",
     state: "Karnataka",
+    address: "Mysore Road, RV Vidyaniketan Post, Bengaluru, KA 560059",
+    reporting_date: "2027-08-01 (10:00 AM)",
     college_type: "State_Autonomous",
     nirf_rank: 99,
     aicte_approved: true,

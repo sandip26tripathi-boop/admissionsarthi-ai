@@ -1,29 +1,67 @@
 import { createClient } from "@supabase/supabase-js";
 import { getServerEnv } from "@/lib/env";
+import { DEFAULT_EXAM_CALENDAR } from "@/lib/mock-data";
 import {
   AdminAgentLogRecord,
   AdminLeadRecord,
   AutoAdmissionResult,
+  ExamCalendarEntry,
   StudentProfile,
 } from "@/types/edupath";
 
-const globalForLeads = globalThis as unknown as {
+const globalForStore = globalThis as unknown as {
   __sarthiLeads?: AdminLeadRecord[];
   __sarthiLogs?: AdminAgentLogRecord[];
+  __sarthiCalendar?: ExamCalendarEntry[];
 };
 
 function getMemoryLeads(): AdminLeadRecord[] {
-  if (!globalForLeads.__sarthiLeads) {
-    globalForLeads.__sarthiLeads = [];
-  }
-  return globalForLeads.__sarthiLeads;
+  if (!globalForStore.__sarthiLeads) globalForStore.__sarthiLeads = [];
+  return globalForStore.__sarthiLeads;
 }
 
 function getMemoryLogs(): AdminAgentLogRecord[] {
-  if (!globalForLeads.__sarthiLogs) {
-    globalForLeads.__sarthiLogs = [];
+  if (!globalForStore.__sarthiLogs) globalForStore.__sarthiLogs = [];
+  return globalForStore.__sarthiLogs;
+}
+
+export function getExamCalendarStore(): ExamCalendarEntry[] {
+  if (!globalForStore.__sarthiCalendar) {
+    globalForStore.__sarthiCalendar = [...DEFAULT_EXAM_CALENDAR];
   }
-  return globalForLeads.__sarthiLogs;
+  return globalForStore.__sarthiCalendar;
+}
+
+export function updateExamCalendarEntry(
+  updated: ExamCalendarEntry
+): ExamCalendarEntry[] {
+  const current = getExamCalendarStore();
+  const exists = current.some((e) => e.id === updated.id);
+  const next = exists
+    ? current.map((e) => (e.id === updated.id ? updated : e))
+    : [updated, ...current];
+  globalForStore.__sarthiCalendar = next;
+  return next;
+}
+
+export async function appendAgentLog(
+  sarthiApplicationId: string,
+  studentName: string,
+  agentName: string,
+  summary: string,
+  status = "completed"
+): Promise<void> {
+  const createdAt = new Date().toISOString();
+  const entry: AdminAgentLogRecord = {
+    id: `${sarthiApplicationId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    sarthi_application_id: sarthiApplicationId,
+    student_name: studentName,
+    agent_name: agentName,
+    status,
+    summary,
+    created_at: createdAt,
+  };
+  globalForStore.__sarthiLogs = [entry, ...getMemoryLogs()].slice(0, 1000);
 }
 
 export async function recordStudentLead(
@@ -39,6 +77,8 @@ export async function recordStudentLead(
     full_name: profile.full_name,
     email: profile.email,
     phone: profile.phone,
+    parent_phone: profile.parent_phone,
+    parent_email: profile.parent_email,
     dob: profile.dob,
     gender: profile.gender,
     state: profile.state,
@@ -53,7 +93,10 @@ export async function recordStudentLead(
     jee_crl_rank: profile.jee_main_crl_rank,
     preferred_branches: profile.preferred_branches.join(", "),
     preferred_region: profile.preferred_region,
-    top_matched_college: result.top5[0]?.short_name ?? "Pending",
+    top_matched_college:
+      result.mode === "exam_prep"
+        ? "Exam Prep Mode (Awaiting Result)"
+        : result.top5[0]?.short_name ?? "Pending",
     docs_count: docsCount,
     dpdp_consent: profile.dpdp_consent,
     created_at: createdAt,
@@ -62,7 +105,7 @@ export async function recordStudentLead(
   const memoryLeads = getMemoryLeads().filter(
     (l) => l.sarthi_application_id !== lead.sarthi_application_id
   );
-  globalForLeads.__sarthiLeads = [lead, ...memoryLeads].slice(0, 500);
+  globalForStore.__sarthiLeads = [lead, ...memoryLeads].slice(0, 500);
 
   const newLogs: AdminAgentLogRecord[] = result.proofLogs.map((log, i) => ({
     id: `${result.sarthiApplicationId}-log-${i + 1}`,
@@ -73,7 +116,7 @@ export async function recordStudentLead(
     summary: log.action_en,
     created_at: createdAt,
   }));
-  globalForLeads.__sarthiLogs = [...newLogs, ...getMemoryLogs()].slice(0, 1000);
+  globalForStore.__sarthiLogs = [...newLogs, ...getMemoryLogs()].slice(0, 1000);
 
   const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
   if (
@@ -92,7 +135,7 @@ export async function recordStudentLead(
           phone: profile.phone,
           email: profile.email,
           state: profile.state || "Madhya Pradesh",
-          category: profile.category || "GEN",
+          category: profile.category === "OBC-NCL" ? "OBC" : profile.category || "GEN",
           gender: profile.gender || "Other",
           annual_family_income_inr: profile.annual_family_income_inr ?? 0,
           class_10_percent: profile.class_10_percent,
@@ -105,7 +148,10 @@ export async function recordStudentLead(
           eligible_quotas: result.unlockedQuotas,
           advisor_summary: {
             sarthi_application_id: result.sarthiApplicationId,
-            top_college: result.top5[0]?.short_name ?? null,
+            mode: result.mode,
+            parent_phone: profile.parent_phone,
+            parent_email: profile.parent_email,
+            top_college: lead.top_matched_college,
             dpdp_consent: profile.dpdp_consent,
             docs_count: docsCount,
           },
@@ -113,22 +159,8 @@ export async function recordStudentLead(
         },
         { onConflict: "email" }
       );
-
-      for (const log of result.proofLogs) {
-        await admin.from("agent_logs").insert({
-          agent_name: "agent_5_advisor",
-          status: "completed",
-          llm_provider: "rule_engine",
-          summary_en: `${result.sarthiApplicationId}: ${log.action_en}`,
-          summary_hi: `${result.sarthiApplicationId}: ${log.action_hi}`,
-          output_payload: {
-            engine: log.engine,
-            sarthi_application_id: result.sarthiApplicationId,
-          },
-        });
-      }
     } catch {
-      // Safe fallback when optional Supabase tables aren't linked to auth.users yet
+      // Safe fallback
     }
   }
 }
@@ -136,10 +168,12 @@ export async function recordStudentLead(
 export async function fetchAdminControlData(): Promise<{
   leads: AdminLeadRecord[];
   logs: AdminAgentLogRecord[];
+  calendar: ExamCalendarEntry[];
 }> {
   const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
   let leads = getMemoryLeads();
   let logs = getMemoryLogs();
+  const calendar = getExamCalendarStore();
 
   if (
     supabaseUrl &&
@@ -174,6 +208,8 @@ export async function fetchAdminControlData(): Promise<{
             full_name: String(row.full_name ?? ""),
             email: String(row.email ?? ""),
             phone: String(row.phone ?? ""),
+            parent_phone: String(summary.parent_phone ?? ""),
+            parent_email: String(summary.parent_email ?? ""),
             dob: String(row.dob ?? ""),
             gender: String(row.gender ?? ""),
             state: String(row.state ?? ""),
@@ -216,9 +252,9 @@ export async function fetchAdminControlData(): Promise<{
         });
       }
     } catch {
-      // Fallback cleanly to memory logs
+      // Safe fallback
     }
   }
 
-  return { leads, logs };
+  return { leads, logs, calendar };
 }

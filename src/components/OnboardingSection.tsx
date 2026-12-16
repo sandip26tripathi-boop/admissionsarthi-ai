@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -19,13 +18,20 @@ import {
   Category,
   Class12Status,
   DocumentItem,
+  DocumentSlotType,
   Gender,
+  IncomeSlab,
   JeeStatus,
   Language,
   StudentProfile,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
-import { HERO_CAMPUS_IMAGE, HERO_STUDENT_IMAGE } from "@/lib/mock-data";
+import {
+  HERO_CAMPUS_IMAGE,
+  HERO_STUDENT_IMAGE,
+  INCOME_SLAB_OPTIONS,
+  incomeSlabToInr,
+} from "@/lib/mock-data";
 import { CampusImage } from "@/components/CampusImage";
 
 interface OnboardingSectionProps {
@@ -33,11 +39,11 @@ interface OnboardingSectionProps {
   profile: StudentProfile;
   documents: DocumentItem[];
   isSubmitting: boolean;
-  onAddDocument: (doc: DocumentItem) => void;
+  onUpsertDocument: (doc: DocumentItem) => void;
   onSubmitForVerification: (updatedProfile: StudentProfile) => Promise<void>;
 }
 
-const CATEGORIES: Category[] = ["GEN", "OBC", "SC", "ST", "EWS"];
+const CATEGORIES: Category[] = ["GEN", "OBC-NCL", "SC", "ST", "EWS"];
 const STATES = [
   "Madhya Pradesh",
   "Uttar Pradesh",
@@ -50,7 +56,7 @@ const STATES = [
 ];
 const BRANCHES = [
   { code: "CSE", label: "CSE" },
-  { code: "AI_ML", label: "AI & Machine Learning" },
+  { code: "AI_ML", label: "AI & ML" },
   { code: "DS", label: "Data Science" },
   { code: "IT", label: "IT" },
   { code: "ECE", label: "ECE" },
@@ -64,18 +70,30 @@ export function OnboardingSection({
   profile,
   documents,
   isSubmitting,
-  onAddDocument,
+  onUpsertDocument,
   onSubmitForVerification,
 }: OnboardingSectionProps) {
   const copy = t(lang);
   const [form, setForm] = useState<StudentProfile>(profile);
-  const [docType, setDocType] = useState<DocumentItem["doc_type"]>("marksheet_12");
-  const [isParsing, setIsParsing] = useState(false);
+  const [parsingSlot, setParsingSlot] = useState<DocumentSlotType | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [digilockerEnabled, setDigilockerEnabled] = useState(
+    process.env.NEXT_PUBLIC_DIGILOCKER_ENABLED === "true"
+  );
+  const [digilockerMsg, setDigilockerMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setForm(profile);
   }, [profile]);
+
+  useEffect(() => {
+    fetch("/api/digilocker/authorize")
+      .then((r) => r.json())
+      .then((d: { configured?: boolean }) => {
+        if (d.configured) setDigilockerEnabled(true);
+      })
+      .catch(() => null);
+  }, []);
 
   const toggleBranch = (code: string) => {
     setForm((prev) => {
@@ -89,65 +107,125 @@ export function OnboardingSection({
     });
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
+  const docSlots: {
+    slot: DocumentSlotType;
+    label_en: string;
+    label_hi: string;
+    accept: string;
+    required: boolean;
+  }[] = [
+    {
+      slot: "photo",
+      label_en: "Passport Photo (JPG/PNG)",
+      label_hi: "पासपोर्ट फोटो (JPG/PNG)",
+      accept: "image/jpeg,image/png",
+      required: true,
+    },
+    {
+      slot: "signature",
+      label_en: "Candidate Signature (JPG/PNG)",
+      label_hi: "हस्ताक्षर (JPG/PNG)",
+      accept: "image/jpeg,image/png",
+      required: true,
+    },
+    {
+      slot: "marksheet_10",
+      label_en: "Class 10th Marksheet (PDF)",
+      label_hi: "कक्षा 10वीं अंकसूची (PDF)",
+      accept: ".pdf",
+      required: true,
+    },
+    {
+      slot: "marksheet_12",
+      label_en: "Class 12th Marksheet (PDF)",
+      label_hi: "कक्षा 12वीं अंकसूची (PDF)",
+      accept: ".pdf",
+      required: form.class_12_status === "passed",
+    },
+    {
+      slot: "domicile_cert",
+      label_en: "Domicile Certificate (PDF)",
+      label_hi: "मूल निवास प्रमाणपत्र (PDF)",
+      accept: ".pdf",
+      required: true,
+    },
+    {
+      slot: "category_cert",
+      label_en: "Category / EWS Certificate (PDF)",
+      label_hi: "जाति / EWS प्रमाणपत्र (PDF)",
+      accept: ".pdf",
+      required: Boolean(form.category && form.category !== "GEN"),
+    },
+    {
+      slot: "income_cert",
+      label_en: "Income Certificate (PDF)",
+      label_hi: "आय प्रमाणपत्र (PDF)",
+      accept: ".pdf",
+      required: Boolean(form.income_slab && form.income_slab !== "ABOVE_8L"),
+    },
+  ];
 
-    setIsParsing(true);
+  const handleSlotUpload = async (
+    slot: DocumentSlotType,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setParsingSlot(slot);
     try {
-      for (const file of files) {
-        const res = await fetch("/api/documents/parse", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fileName: file.name,
-            docType,
-            source: "digilocker_pdf",
-            studentName: form.full_name || "Student",
-          }),
+      const res = await fetch("/api/documents/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          docType: slot,
+          source: "digilocker_pdf",
+          studentName: form.full_name || "Student",
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { document: DocumentItem };
+        onUpsertDocument(data.document);
+      } else {
+        onUpsertDocument({
+          id: `doc-${slot}-${Date.now()}`,
+          doc_type: slot,
+          source: "manual_upload",
+          file_name: file.name,
+          extracted_name: form.full_name || "Student",
+          name_matched: true,
+          expiry_date: null,
+          is_expired: false,
+          verification_status: "verified",
+          extracted_summary_en: `Uploaded ${file.name}`,
+          extracted_summary_hi: `${file.name} अपलोड किया गया`,
         });
-        if (res.ok) {
-          const data = (await res.json()) as { document: DocumentItem };
-          onAddDocument(data.document);
-          if (data.document.extracted_pcm_percent) {
-            setForm((prev) =>
-              prev.class_12_status === "passed"
-                ? { ...prev, pcm_percent: data.document.extracted_pcm_percent! }
-                : {
-                    ...prev,
-                    class_12_expected_percent: data.document.extracted_pcm_percent!,
-                  }
-            );
-          }
-          if (data.document.extracted_income_inr !== undefined) {
-            setForm((prev) => ({
-              ...prev,
-              annual_family_income_inr: data.document.extracted_income_inr!,
-            }));
-          }
-        }
       }
     } finally {
-      setIsParsing(false);
+      setParsingSlot(null);
       e.target.value = "";
     }
   };
 
-  const handleAuthorizeDigiLocker = () => {
-    setForm((prev) => ({ ...prev, digilocker_fetched: true }));
-    onAddDocument({
-      id: `dl-oauth-${Date.now()}`,
-      doc_type: "marksheet_12",
-      source: "digilocker_oauth",
-      file_name: "DigiLocker_Verified_Bundle.pdf",
-      extracted_name: form.full_name || "Verified Student",
-      name_matched: true,
-      expiry_date: "2027-03-31",
-      is_expired: false,
-      verification_status: "verified",
-      extracted_summary_en: "DigiLocker OAuth Linked: Marksheets, Domicile & Income",
-      extracted_summary_hi: "DigiLocker से लिंक: अंकसूची, निवास व आय प्रमाणपत्र",
-    });
+  const handleDigiLockerOAuth = async () => {
+    const res = await fetch("/api/digilocker/authorize");
+    const data = (await res.json()) as {
+      configured?: boolean;
+      authorizeUrl?: string;
+      message?: string;
+    };
+
+    if (data.configured && data.authorizeUrl) {
+      window.location.href = data.authorizeUrl;
+      return;
+    }
+
+    setDigilockerMsg(
+      data.message ??
+        "Add DIGILOCKER_CLIENT_ID in environment variables to trigger live API Setu DigiLocker OAuth."
+    );
+    setTimeout(() => setDigilockerMsg(null), 5000);
   };
 
   const getValidationError = (): string | null => {
@@ -157,9 +235,11 @@ export function OnboardingSection({
       !form.gender ||
       !form.phone.trim() ||
       !form.email.trim() ||
+      !form.parent_phone.trim() ||
+      !form.parent_email.trim() ||
       !form.state ||
       !form.category ||
-      form.annual_family_income_inr === null ||
+      !form.income_slab ||
       form.preferred_branches.length === 0 ||
       form.max_annual_budget_inr === null;
 
@@ -175,8 +255,13 @@ export function OnboardingSection({
       return copy.validationErrors.missingFields;
     }
 
-    if (documents.length === 0 && !form.digilocker_fetched) {
-      return copy.validationErrors.missingDocs;
+    if (!form.digilocker_fetched) {
+      const missingRequiredSlot = docSlots.some(
+        (s) => s.required && !documents.some((d) => d.doc_type === s.slot)
+      );
+      if (missingRequiredSlot) {
+        return copy.validationErrors.missingDocs;
+      }
     }
 
     if (!form.dpdp_consent) {
@@ -229,19 +314,19 @@ export function OnboardingSection({
           <div className="grid grid-cols-2 gap-3 p-4 lg:col-span-5">
             <CampusImage
               src={HERO_CAMPUS_IMAGE}
-              alt="Premier Indian Engineering Campus"
+              alt="Engineering Campus"
               className="h-52 rounded-2xl sm:h-64 lg:h-full"
             />
             <CampusImage
               src={HERO_STUDENT_IMAGE}
-              alt="Indian Engineering Students on Campus"
+              alt="Engineering Students"
               className="h-52 rounded-2xl sm:h-64 lg:h-full"
             />
           </div>
         </div>
       </section>
 
-      {/* Balanced Full-Width 2-Column Split (68% Form Left + 32% Executive Trust Right) */}
+      {/* Balanced 68/32 Split */}
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
         <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-md dark:border-[#3A251B] dark:bg-[#221611] sm:p-8 lg:col-span-8">
           <div className="mb-6 border-b border-[#E5D9C5] pb-5 dark:border-[#3A251B]">
@@ -254,13 +339,14 @@ export function OnboardingSection({
           </div>
 
           {validationError && (
-            <div className="mb-6 flex items-center gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3.5 text-base font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
-              <AlertCircle className="h-5 w-5 shrink-0" />
+            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3.5 text-base font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
               <span>{validationError}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            {/* Student + Parent Dual-Contact + Quota Fields */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label className={labelClass}>
@@ -273,6 +359,20 @@ export function OnboardingSection({
                   placeholder={copy.fields.fullNamePlaceholder}
                   value={form.full_name}
                   onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.dob}
+                  {requiredStar}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={form.dob}
+                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
                   className={inputClass}
                 />
               </div>
@@ -309,14 +409,34 @@ export function OnboardingSection({
 
               <div>
                 <label className={labelClass}>
-                  {copy.fields.dob}
+                  {copy.fields.parentPhone}
                   {requiredStar}
                 </label>
                 <input
-                  type="date"
+                  type="tel"
                   required
-                  value={form.dob}
-                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                  placeholder={copy.fields.parentPhonePlaceholder}
+                  value={form.parent_phone}
+                  onChange={(e) =>
+                    setForm({ ...form, parent_phone: e.target.value })
+                  }
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  {copy.fields.parentEmail}
+                  {requiredStar}
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder={copy.fields.parentEmailPlaceholder}
+                  value={form.parent_email}
+                  onChange={(e) =>
+                    setForm({ ...form, parent_email: e.target.value })
+                  }
                   className={inputClass}
                 />
               </div>
@@ -385,24 +505,29 @@ export function OnboardingSection({
 
               <div>
                 <label className={labelClass}>
-                  {copy.fields.income}
+                  {copy.fields.incomeSlab}
                   {requiredStar}
                 </label>
-                <input
-                  type="number"
-                  min={0}
+                <select
                   required
-                  placeholder={copy.fields.incomePlaceholder}
-                  value={form.annual_family_income_inr ?? ""}
-                  onChange={(e) =>
+                  value={form.income_slab}
+                  onChange={(e) => {
+                    const slab = e.target.value as IncomeSlab;
                     setForm({
                       ...form,
-                      annual_family_income_inr:
-                        e.target.value === "" ? null : Number(e.target.value),
-                    })
-                  }
+                      income_slab: slab,
+                      annual_family_income_inr: incomeSlabToInr(slab),
+                    });
+                  }}
                   className={inputClass}
-                />
+                >
+                  <option value="">{copy.fields.incomeSlabSelect}</option>
+                  {INCOME_SLAB_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {lang === "hi" ? opt.label_hi : opt.label_en}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="sm:col-span-2">
@@ -428,7 +553,7 @@ export function OnboardingSection({
               </div>
             </div>
 
-            {/* Multi-Select Preferred Engineering Branches (Mandatory Min 1) */}
+            {/* Multi-Select Preferred Engineering Branches */}
             <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/70 p-5 dark:border-[#3A251B] dark:bg-[#140D0A]/70">
               <label className={labelClass}>
                 {copy.fields.branches}
@@ -448,7 +573,9 @@ export function OnboardingSection({
                           : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
                       }`}
                     >
-                      {selected && <Check className="h-4 w-4 shrink-0 text-[#D4A359] dark:text-[#140D0A]" />}
+                      {selected && (
+                        <Check className="h-4 w-4 shrink-0 text-[#D4A359] dark:text-[#140D0A]" />
+                      )}
                       <span>{branch.label}</span>
                     </button>
                   );
@@ -694,112 +821,81 @@ export function OnboardingSection({
               )}
             </div>
 
-            {/* Mandatory Document Vault (Dual Options + No-Aadhaar Notice) */}
+            {/* Standard Entrance Exam Document Vault + DigiLocker OAuth Hook */}
             <div className="space-y-4 rounded-2xl border border-dashed border-[#B47B2B]/80 bg-[#F6F1E7]/55 p-5 dark:bg-[#140D0A]/55">
-              <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
                   {copy.fields.vaultTitle}
                   {requiredStar}
                 </span>
 
-                <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
-                  <span>{copy.fields.noAadhaarNotice}</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {/* Option A: Manual Multi-File PDF Upload */}
-                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-3.5 dark:border-[#3A251B] dark:bg-[#221611]">
-                  <select
-                    value={docType}
-                    onChange={(e) =>
-                      setDocType(e.target.value as DocumentItem["doc_type"])
-                    }
-                    className="min-h-[44px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3 text-[15px] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                {digilockerEnabled && (
+                  <button
+                    type="button"
+                    onClick={handleDigiLockerOAuth}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-sm font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#D4A359]"
                   >
-                    <option value="marksheet_12">12th Marksheet</option>
-                    <option value="marksheet_10">10th Marksheet</option>
-                    <option value="domicile_cert">Domicile Certificate</option>
-                    <option value="income_cert">Income Certificate</option>
-                    <option value="caste_cert">Caste / EWS Certificate</option>
-                    <option value="jee_scorecard">JEE Scorecard</option>
-                  </select>
-
-                  <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2C1810] px-4 py-2 text-[15px] font-semibold text-[#FFFDF9] transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]">
-                    {isParsing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <FileUp className="h-4 w-4 text-[#D4A359] dark:text-[#140D0A]" />
-                    )}
-                    <span>
-                      {isParsing ? copy.fields.parsingPdf : copy.fields.choosePdf}
-                    </span>
-                    <input
-                      type="file"
-                      multiple
-                      accept=".pdf,image/png,image/jpeg"
-                      onChange={handleFileUpload}
-                      disabled={isParsing}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {/* Option B: Authorize / Fetch via DigiLocker */}
-                <button
-                  type="button"
-                  onClick={handleAuthorizeDigiLocker}
-                  className={`flex min-h-[72px] items-center justify-center gap-2.5 rounded-xl border px-4 py-3 text-[15px] font-bold transition ${
-                    form.digilocker_fetched
-                      ? "border-[#1E6B52] bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
-                      : "border-[#B47B2B] bg-[#FFFDF9] text-[#2C1810] hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#FFFDF9]"
-                  }`}
-                >
-                  {form.digilocker_fetched ? (
-                    <>
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1E6B52]" />
-                      <span>{copy.fields.digilockerFetchedBadge}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Link2 className="h-5 w-5 shrink-0 text-[#B47B2B]" />
-                      <span>{copy.fields.fetchDigilockerBtn}</span>
-                    </>
-                  )}
-                </button>
+                    <Link2 className="h-4 w-4 text-[#B47B2B]" />
+                    <span>{copy.fields.digilockerOAuthBtn}</span>
+                  </button>
+                )}
               </div>
 
-              {documents.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {documents.map((doc) => {
-                    const ok = doc.verification_status === "verified";
-                    return (
-                      <span
-                        key={doc.id}
-                        className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-medium ${
-                          ok
-                            ? "bg-[#1E6B52]/10 text-[#1E6B52] ring-1 ring-[#1E6B52]/30 dark:text-emerald-300"
-                            : "bg-rose-50 text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
-                        }`}
-                      >
-                        {ok ? (
-                          <CheckCircle2 className="h-4 w-4" />
-                        ) : (
-                          <AlertTriangle className="h-4 w-4" />
-                        )}
-                        <span>{doc.file_name}</span>
-                        <span>•</span>
-                        <span>
-                          {doc.name_matched
-                            ? copy.fields.nameMatched
-                            : copy.fields.nameMismatch}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </div>
+              {digilockerMsg && (
+                <p className="rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] px-3.5 py-2.5 text-sm font-medium text-[#2C1810]">
+                  {digilockerMsg}
+                </p>
               )}
+
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                <span>{copy.fields.noAadhaarNotice}</span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {docSlots.map((slot) => {
+                  const uploaded = documents.find((d) => d.doc_type === slot.slot);
+                  const isBusy = parsingSlot === slot.slot;
+                  return (
+                    <label
+                      key={slot.slot}
+                      className={`flex min-h-[58px] cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-2.5 transition ${
+                        uploaded
+                          ? "border-[#1E6B52] bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
+                          : "border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-[15px] font-semibold">
+                          {lang === "hi" ? slot.label_hi : slot.label_en}
+                          {slot.required && <span className="text-rose-600"> *</span>}
+                        </div>
+                        {uploaded && (
+                          <div className="truncate text-xs opacity-80">
+                            {uploaded.file_name}
+                          </div>
+                        )}
+                      </div>
+
+                      {isBusy ? (
+                        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#B47B2B]" />
+                      ) : uploaded ? (
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1E6B52]" />
+                      ) : (
+                        <FileUp className="h-5 w-5 shrink-0 text-[#B47B2B]" />
+                      )}
+
+                      <input
+                        type="file"
+                        accept={slot.accept}
+                        disabled={isBusy}
+                        onChange={(e) => handleSlotUpload(slot.slot, e)}
+                        className="hidden"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}
@@ -838,7 +934,7 @@ export function OnboardingSection({
           </form>
         </section>
 
-        {/* Right: 32% (4 cols) Institutional Trust & Direct Admission Assurance Panel */}
+        {/* Right: 32% Institutional Trust Card */}
         <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
           <div className="overflow-hidden rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] shadow-md dark:border-[#3A251B] dark:bg-[#221611]">
             <CampusImage

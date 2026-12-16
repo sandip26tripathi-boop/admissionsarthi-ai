@@ -3,10 +3,11 @@ import {
   BackendProofLog,
   CollegeCatalogItem,
   CollegeMatch,
+  ExamCalendarEntry,
   PlanBPathway,
   StudentProfile,
 } from "@/types/edupath";
-import { COLLEGE_CATALOG } from "@/lib/mock-data";
+import { COLLEGE_CATALOG, DEFAULT_EXAM_CALENDAR } from "@/lib/mock-data";
 
 export function generateSarthiApplicationId(): string {
   const randomCode = Math.floor(1000 + Math.random() * 9000);
@@ -21,17 +22,6 @@ function getEffectivePcmPercent(profile: StudentProfile): number {
   return profile.class_12_expected_percent ?? profile.class_10_percent ?? 75;
 }
 
-function getEstimatedRank(profile: StudentProfile): number {
-  if (profile.jee_status === "declared" && profile.jee_main_crl_rank) {
-    return profile.jee_main_crl_rank;
-  }
-  const pcm = getEffectivePcmPercent(profile);
-  if (pcm >= 92) return 45000;
-  if (pcm >= 85) return 75000;
-  if (pcm >= 75) return 110000;
-  return 150000;
-}
-
 function getApplicableClosingRank(
   college: CollegeCatalogItem,
   profile: StudentProfile
@@ -44,7 +34,7 @@ function getApplicableClosingRank(
     baseRank = college.closing_rank_tfw;
   } else {
     switch (profile.category) {
-      case "OBC":
+      case "OBC-NCL":
         baseRank = college.closing_rank_obc;
         break;
       case "SC":
@@ -72,6 +62,7 @@ export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
   const income = profile.annual_family_income_inr ?? 9999999;
   const pcm = getEffectivePcmPercent(profile);
 
+  if (income <= 250000) quotas.push("Post-Matric Scholarship");
   if (income <= 800000) quotas.push("TFW Quota (Tuition Fee Waiver)");
   if (
     profile.state === "Madhya Pradesh" &&
@@ -85,28 +76,28 @@ export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
     if (income <= 800000) quotas.push("AICTE Pragati Scholarship (₹50,000/yr)");
   }
   if (profile.category && profile.category !== "GEN") {
-    quotas.push(`${profile.category} Category Reservation`);
+    quotas.push(`${profile.category} Reservation`);
   }
   if (profile.state) quotas.push(`${profile.state} Home State Quota`);
   return quotas;
 }
 
-export function evaluateTrackedExams(profile: StudentProfile): string[] {
-  const exams = ["JEE Main 2027 (Session 1 & 2)"];
+export function evaluateTrackedExams(
+  profile: StudentProfile,
+  calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR
+): ExamCalendarEntry[] {
+  const wantedCodes = new Set<string>(["JEE_MAIN_2027", "CUET_ENGG_2027"]);
   if (profile.targeting_jee_advanced || profile.jee_status === "awaited") {
-    exams.push("JEE Advanced 2027");
+    wantedCodes.add("JEE_ADV_2027");
   }
   if (profile.state === "Madhya Pradesh") {
-    exams.push("MP DTE B.Tech Counselling (TFW / MMVY)");
-  } else if (profile.state) {
-    exams.push(`${profile.state} State CET / Counselling`);
+    wantedCodes.add("MP_DTE_2027");
   }
   if (profile.preferred_region === "all_india") {
-    exams.push("BITSAT 2027", "VITEEE 2027", "CUET Engineering 2027");
-  } else {
-    exams.push("CUET Engineering (Plan-B)");
+    wantedCodes.add("BITSAT_2027");
+    wantedCodes.add("VITEEE_2027");
   }
-  return exams;
+  return calendar.filter((ex) => wantedCodes.has(ex.code));
 }
 
 function buildPlanBShield(profile: StudentProfile): PlanBPathway {
@@ -127,64 +118,75 @@ function buildPlanBShield(profile: StudentProfile): PlanBPathway {
     guarantee_note_en:
       "Maintained silently as a Zero-Drop backup if JEE ranks shift unexpectedly.",
     guarantee_note_hi:
-      "यदि JEE रैंक अपेक्षा से कम रहे, तो आपका वर्ष बर्बाद न हो इसके लिए यह सुरक्षित बैकअप सक्रिय है।",
+      "यदि JEE रैंक अपेक्षा से कम रहे, तो वर्ष बर्बाद न हो इसके लिए यह सुरक्षित बैकअप सक्रिय है।",
   };
 }
 
-function buildProofLogs(
+export function computeAutoAdmissionResult(
   profile: StudentProfile,
-  top5: CollegeMatch[],
-  appId: string
-): BackendProofLog[] {
+  calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR,
+  catalog: CollegeCatalogItem[] = COLLEGE_CATALOG
+): AutoAdmissionResult {
+  // Strict mode switch: NEVER show premature seat allotment when result is awaited or 12th appearing without declared JEE result
+  const isCounsellingMode = profile.jee_status === "declared";
+  const mode: AutoAdmissionResult["mode"] = isCounsellingMode
+    ? "counselling"
+    : "exam_prep";
+
+  const sarthiApplicationId = generateSarthiApplicationId();
+  const trackedExams = evaluateTrackedExams(profile, calendar);
+  const unlockedQuotas = evaluateUnlockedQuotas(profile);
+  const planB = buildPlanBShield(profile);
+
   const now = new Date();
-  const fmt = (offsetSec: number) =>
-    new Date(now.getTime() - offsetSec * 1000).toLocaleTimeString("en-IN", {
+  const fmt = (sec: number) =>
+    new Date(now.getTime() - sec * 1000).toLocaleTimeString("en-IN", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
     });
 
-  return [
-    {
-      id: "log-1",
-      timestamp: fmt(18),
-      engine: "Quota & Eligibility Engine",
-      action_en: `Verified ${profile.full_name || "Candidate"} (${profile.gender || "Student"}, ${profile.state || "India"}) under Application ${appId}.`,
-      action_hi: `आवेदन ${appId} के लिए पात्रता व कोटा (${profile.state || "भारत"}) सत्यापित।`,
-      status: "verified",
-    },
-    {
-      id: "log-2",
-      timestamp: fmt(12),
-      engine: "Automated Counselling Choice-Builder",
-      action_en: `Benchmarked 3-year JoSAA & MP DTE cut-offs; generated ${top5.length}-choice priority matrix.`,
-      action_hi: `3-वर्षीय JoSAA व MP DTE कट-ऑफ मिलाकर ${top5.length} कॉलेजों की प्राथमिकता सूची तैयार।`,
-      status: "verified",
-    },
-    {
-      id: "log-3",
-      timestamp: fmt(6),
-      engine: "Two-Way College Outreach",
-      action_en: `Dispatched verified profile & TFW/MMVY inquiry to ${top5.map((c) => c.short_name).join(", ")}.`,
-      action_hi: `${top5.map((c) => c.short_name).join(", ")} के एडमिशन सेल को सत्यापित ईमेल भेजा गया।`,
-      status: "dispatched",
-    },
-    {
-      id: "log-4",
-      timestamp: fmt(2),
-      engine: "CLC Vacancy Sniper & Plan-B Shield",
-      action_en: `Locked ${top5.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} tracked Spot/CLC vacant seats + Zero-Drop backup pathway.`,
-      action_hi: `${top5.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} स्पॉट/CLC खाली सीटें व ज़ीरो-ड्रॉप Plan-B सुरक्षा कवच लॉक।`,
-      status: "locked",
-    },
-  ];
-}
+  if (!isCounsellingMode) {
+    const proofLogs: BackendProofLog[] = [
+      {
+        id: "log-1",
+        timestamp: fmt(14),
+        engine: "Eligibility & Scholarship Engine",
+        action_en: `Verified ${profile.full_name || "Student"} & Parent Dual-Contact (${profile.parent_phone}). Unlocked ${unlockedQuotas.length} quota(s).`,
+        action_hi: `${profile.full_name || "छात्र"} व अभिभावक का संपर्क सत्यापित। ${unlockedQuotas.length} कोटा अनलॉक।`,
+        status: "verified",
+      },
+      {
+        id: "log-2",
+        timestamp: fmt(8),
+        engine: "Autonomous Exam Form Prep",
+        action_en: `Pre-filled ${trackedExams.length} exam application drafts (${trackedExams.map((e) => e.code).join(", ")}) awaiting student Agree/Skip.`,
+        action_hi: `${trackedExams.length} परीक्षाओं के आवेदन फॉर्म प्री-फिल कर आपकी Agree/Skip स्वीकृति के लिए तैयार किए गए।`,
+        status: "verified",
+      },
+      {
+        id: "log-3",
+        timestamp: fmt(3),
+        engine: "Admit Card & Roll-Number Radar",
+        action_en: "Armed Admit Card city alerts, Roll-Number auto-result fetch & Zero-Drop Plan-B shield.",
+        action_hi: "एडमिट कार्ड अलर्ट, रोल नंबर से ऑटो-रिजल्ट व Plan-B बैकअप कवच सक्रिय।",
+        status: "locked",
+      },
+    ];
 
-export function computeAutoAdmissionResult(
-  profile: StudentProfile,
-  catalog: CollegeCatalogItem[] = COLLEGE_CATALOG
-): AutoAdmissionResult {
-  const effectiveRank = getEstimatedRank(profile);
+    return {
+      sarthiApplicationId,
+      mode,
+      unlockedQuotas,
+      trackedExams,
+      top5: [],
+      clcAlerts: [],
+      planB,
+      proofLogs,
+    };
+  }
+
+  const effectiveRank = profile.jee_main_crl_rank ?? 100000;
   const income = profile.annual_family_income_inr ?? 9999999;
   const budget = profile.max_annual_budget_inr ?? 200000;
   const pcm = getEffectivePcmPercent(profile);
@@ -273,16 +275,42 @@ export function computeAutoAdmissionResult(
     .slice(0, 5)
     .map((item, idx) => ({ ...item.match, choice_priority: idx + 1 }));
 
-  const sarthiApplicationId = generateSarthiApplicationId();
   const clcAlerts = top5.filter((c) => c.vacant_seats_spot_clc > 0);
+  const proofLogs: BackendProofLog[] = [
+    {
+      id: "log-1",
+      timestamp: fmt(18),
+      engine: "Counselling Choice-Builder",
+      action_en: `Evaluated 3-yr JoSAA & MP DTE cut-offs for CRL ${effectiveRank.toLocaleString("en-IN")}; prioritized ${top5.length} choices.`,
+      action_hi: `CRL ${effectiveRank.toLocaleString("en-IN")} के लिए 3-वर्षीय कट-ऑफ से ${top5.length} कॉलेज चॉइस तैयार।`,
+      status: "verified",
+    },
+    {
+      id: "log-2",
+      timestamp: fmt(9),
+      engine: "Two-Way College Outreach",
+      action_en: `Dispatched verified profile & quota inquiry to ${top5.map((c) => c.short_name).join(", ")}.`,
+      action_hi: `${top5.map((c) => c.short_name).join(", ")} के एडमिशन सेल को सत्यापित ईमेल भेजा गया।`,
+      status: "dispatched",
+    },
+    {
+      id: "log-3",
+      timestamp: fmt(3),
+      engine: "CLC Vacancy Sniper & Plan-B Shield",
+      action_en: `Detected ${clcAlerts.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} Spot/CLC vacant seats & armed Zero-Drop Plan-B backup.`,
+      action_hi: `${clcAlerts.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} स्पॉट/CLC खाली सीटें व Plan-B बैकअप लॉक।`,
+      status: "locked",
+    },
+  ];
 
   return {
     sarthiApplicationId,
-    unlockedQuotas: evaluateUnlockedQuotas(profile),
-    trackedExams: evaluateTrackedExams(profile),
+    mode,
+    unlockedQuotas,
+    trackedExams,
     top5,
     clcAlerts,
-    planB: buildPlanBShield(profile),
-    proofLogs: buildProofLogs(profile, top5, sarthiApplicationId),
+    planB,
+    proofLogs,
   };
 }

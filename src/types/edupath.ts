@@ -1,10 +1,26 @@
 export type Language = "en" | "hi";
 
-export type Category = "GEN" | "OBC" | "SC" | "ST" | "EWS";
+export type Category = "GEN" | "OBC-NCL" | "SC" | "ST" | "EWS";
 export type Gender = "Female" | "Male" | "Other";
 export type Class12Status = "appearing" | "passed";
 export type JeeStatus = "declared" | "awaited";
 export type AdmissionRegion = "home_state" | "all_india";
+export type IncomeSlab =
+  | "0_1L"
+  | "1L_2_5L"
+  | "2_5L_5L"
+  | "5L_8L"
+  | "ABOVE_8L"
+  | "";
+
+export type DocumentSlotType =
+  | "photo"
+  | "signature"
+  | "marksheet_10"
+  | "marksheet_12"
+  | "category_cert"
+  | "domicile_cert"
+  | "income_cert";
 
 export interface StudentProfile {
   full_name: string;
@@ -12,9 +28,12 @@ export interface StudentProfile {
   gender: Gender | "";
   phone: string;
   email: string;
+  parent_phone: string;
+  parent_email: string;
   state: string;
   district: string;
   category: Category | "";
+  income_slab: IncomeSlab;
   annual_family_income_inr: number | null;
   board: "MPBSE" | "CBSE" | "ICSE" | "Other";
   class_12_status: Class12Status;
@@ -34,13 +53,7 @@ export interface StudentProfile {
 
 export interface DocumentItem {
   id: string;
-  doc_type:
-    | "marksheet_10"
-    | "marksheet_12"
-    | "jee_scorecard"
-    | "income_cert"
-    | "caste_cert"
-    | "domicile_cert";
+  doc_type: DocumentSlotType;
   source: "digilocker_pdf" | "digilocker_oauth" | "manual_upload";
   file_name: string;
   extracted_name: string;
@@ -54,6 +67,23 @@ export interface DocumentItem {
   extracted_summary_hi: string;
 }
 
+export interface ExamCalendarEntry {
+  id: string;
+  code: string;
+  name_en: string;
+  name_hi: string;
+  conducting_body: string;
+  registration_deadline: string;
+  exam_date: string;
+  exam_fee_gen: number;
+  exam_fee_reserved: number;
+  admit_card_status_en: string;
+  admit_card_status_hi: string;
+  exam_city_hint: string;
+  cutoff_window_note: string;
+  official_url: string;
+}
+
 export interface CollegeCatalogItem {
   id: string;
   name_en: string;
@@ -61,6 +91,8 @@ export interface CollegeCatalogItem {
   short_name: string;
   city: string;
   state: string;
+  address: string;
+  reporting_date: string;
   college_type: string;
   nirf_rank: number | null;
   aicte_approved: boolean;
@@ -122,8 +154,9 @@ export interface PlanBPathway {
 
 export interface AutoAdmissionResult {
   sarthiApplicationId: string;
+  mode: "exam_prep" | "counselling";
   unlockedQuotas: string[];
-  trackedExams: string[];
+  trackedExams: ExamCalendarEntry[];
   top5: CollegeMatch[];
   clcAlerts: CollegeMatch[];
   planB: PlanBPathway;
@@ -136,6 +169,8 @@ export interface AdminLeadRecord {
   full_name: string;
   email: string;
   phone: string;
+  parent_phone: string;
+  parent_email: string;
   dob: string;
   gender: string;
   state: string;
