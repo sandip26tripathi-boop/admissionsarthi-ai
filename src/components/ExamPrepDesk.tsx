@@ -27,6 +27,10 @@ import {
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
+import {
+  SakhiShieldBanner,
+  TargetScoreGoalCard,
+} from "@/components/TargetAndSakhiBanners";
 
 const PRIVATE_UNIVERSITY_EMAILS: Record<string, string> = {
   VITEEE_2027: "ugadmission@vit.ac.in",
@@ -558,6 +562,10 @@ export function ExamPrepDesk({
           })}
         </div>
       </section>
+
+      {/* Target Score Goal Card & Sakhi Women-in-Engineering Shield */}
+      <TargetScoreGoalCard lang={lang} student={student} />
+      <SakhiShieldBanner lang={lang} student={student} />
 
       {/* Priority-Ranked Open Applications Grid (Never Alphabetical + Skip Option) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

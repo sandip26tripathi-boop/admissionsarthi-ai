@@ -52,7 +52,7 @@ function getApplicableClosingRank(
   }
 
   if (profile.gender === "Female") {
-    baseRank = Math.round(baseRank * 1.18);
+    baseRank = Math.round(baseRank * 1.2);
   }
   return baseRank;
 }
@@ -72,8 +72,14 @@ export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
     quotas.push("MP MMVY Scholarship");
   }
   if (profile.gender === "Female") {
-    quotas.push("Female Supernumerary Quota");
-    if (income <= 800000) quotas.push("AICTE Pragati Scholarship (₹50,000/yr)");
+    quotas.push("Sakhi 20% Female Supernumerary Quota");
+    if (income <= 800000) {
+      quotas.push("AICTE Pragati Scholarship (₹50,000/yr)");
+      if (profile.state === "Madhya Pradesh") {
+        quotas.push("Gaon Ki Beti / Pratibha Kiran");
+      }
+      quotas.push("Lila Poonawalla / Rolls-Royce Unnati / Santoor");
+    }
   }
   if (profile.category && profile.category !== "GEN") {
     quotas.push(`${profile.category} Reservation`);
@@ -165,6 +171,180 @@ function buildPlanBShield(profile: StudentProfile): PlanBPathway {
   };
 }
 
+export function scoreCatalogItem(
+  college: CollegeCatalogItem,
+  profile: StudentProfile
+): { compositeScore: number; match: CollegeMatch } {
+  const effectiveRank = profile.jee_main_crl_rank ?? 100000;
+  const income = profile.annual_family_income_inr ?? 9999999;
+  const budget = profile.max_annual_budget_inr ?? 150000;
+  const pcm = getEffectivePcmPercent(profile);
+  const closingRank = getApplicableClosingRank(college, profile);
+  const grossAnnualFee = college.annual_tuition_fee_inr;
+
+  const schemes: string[] = [];
+  const girlScholarships: string[] = [];
+  let deduction = 0;
+
+  const isTfw = income <= 800000 && college.tfw_seats_available;
+  const isMmvy =
+    profile.state === "Madhya Pradesh" &&
+    income <= 600000 &&
+    ((profile.board === "MPBSE" && pcm >= 70) || pcm >= 85) &&
+    effectiveRank <= 150000 &&
+    college.mmvy_eligible;
+
+  if (isTfw) {
+    deduction = Math.max(deduction, grossAnnualFee);
+    schemes.push("AICTE TFW (100% Tuition Waiver)");
+  } else if (isMmvy) {
+    deduction = Math.max(deduction, Math.round(grossAnnualFee * 0.9));
+    schemes.push("MP MMVY Scholarship");
+  }
+
+  if (profile.gender === "Female") {
+    if (income <= 800000 && college.aicte_approved) {
+      deduction += 50000;
+      schemes.push("AICTE Pragati (₹50,000/yr)");
+      girlScholarships.push("AICTE Pragati (₹50,000/yr)");
+    }
+    if (profile.state === "Madhya Pradesh" && income <= 600000) {
+      girlScholarships.push("Gaon Ki Beti / Pratibha Kiran");
+    }
+    if (income <= 800000) {
+      deduction += 30000;
+      girlScholarships.push("Lila Poonawalla / Rolls-Royce Unnati / Santoor");
+    }
+  }
+
+  if (
+    (profile.category === "SC" ||
+      profile.category === "ST" ||
+      profile.category === "OBC-NCL") &&
+    income <= 250000
+  ) {
+    deduction += 35000;
+    schemes.push("NSP / State Post-Matric");
+  }
+
+  if (
+    college.college_type.includes("Private") ||
+    college.college_type.includes("Deemed")
+  ) {
+    if (pcm >= 92 || (profile.jee_main_percentile ?? 0) >= 95) {
+      const meritAmt = Math.round(grossAnnualFee * 0.75);
+      deduction += meritAmt;
+      schemes.push("75% Institutional Merit Waiver");
+    } else if (pcm >= 85 || (profile.jee_main_percentile ?? 0) >= 90) {
+      const meritAmt = Math.round(grossAnnualFee * 0.5);
+      deduction += meritAmt;
+      schemes.push("50% Institutional Merit Waiver");
+    }
+  }
+
+  const cappedDeduction = Math.min(deduction, grossAnnualFee);
+  const effectiveFee = Math.max(grossAnnualFee - cappedDeduction, 0);
+  const fitsBudgetCap = effectiveFee <= budget;
+
+  const quotaApplied =
+    schemes.length > 0
+      ? schemes.slice(0, 2).join(" + ")
+      : profile.gender === "Female"
+      ? `${profile.category || "GEN"} • Sakhi 20% Female Supernumerary`
+      : `${profile.category || "GEN"} (${profile.state || "All India"})`;
+
+  const firstDayDeposit =
+    college.first_day_reporting_deposit_inr ??
+    (effectiveFee === 0 ? 5000 : Math.min(25000, grossAnnualFee));
+  const postScholarshipRefund = Math.max(firstDayDeposit - effectiveFee, 0);
+
+  const total4YrFee = effectiveFee * 4;
+  const roiDenominator = Math.max(
+    total4YrFee + college.hostel_fee_annual_inr * 4,
+    80000
+  );
+  const roiScore = Number(
+    (((college.nirf_median_package_lpa * 100000) / roiDenominator) * 100).toFixed(1)
+  );
+
+  const ratio = closingRank / Math.max(effectiveRank, 1);
+  let probability = 28;
+  if (ratio >= 1.4) probability = 93;
+  else if (ratio >= 1.15) probability = 82;
+  else if (ratio >= 0.95) probability = 68;
+  else if (ratio >= 0.72) probability = 46;
+
+  const admission_probability_band: CollegeMatch["admission_probability_band"] =
+    probability >= 75 ? "High" : probability >= 45 ? "Moderate" : "Competitive";
+
+  const tier_bucket: CollegeMatch["tier_bucket"] =
+    probability >= 75 ? "backup" : probability >= 45 ? "target" : "dream";
+
+  const branchMatchBonus = profile.preferred_branches.includes(college.branch_code)
+    ? 24
+    : 0;
+  const budgetOkBonus = fitsBudgetCap ? 26 : -18;
+  const nirfBonus = college.nirf_rank ? Math.max(0, 26 - college.nirf_rank / 12) : 0;
+  const sakhiBonus =
+    profile.gender === "Female" && college.women_only ? 18 : 0;
+
+  const compositeScore =
+    probability * 0.45 +
+    college.three_year_placement_pct * 0.3 +
+    college.nirf_median_package_lpa * 2.2 +
+    Math.min(roiScore / 15, 22) +
+    nirfBonus +
+    branchMatchBonus +
+    budgetOkBonus +
+    sakhiBonus;
+
+  const defaultAccreditation =
+    college.college_type === "NIT" || college.college_type === "IIIT"
+      ? "AICTE / INI • NBA Accredited"
+      : college.college_type === "State_Autonomous" ||
+        college.college_type === "Deemed_University"
+      ? "AICTE / UGC Approved • NAAC A+ • NBA"
+      : "AICTE Approved • NAAC Accredited";
+
+  const defaultSafetyIndex =
+    "Girls Hostel • 24×7 Warden & CCTV • Bus Transport • Active ICC";
+
+  return {
+    compositeScore,
+    match: {
+      ...college,
+      nba_naac_accreditation:
+        college.nba_naac_accreditation ?? defaultAccreditation,
+      campus_safety_index: college.campus_safety_index ?? defaultSafetyIndex,
+      installment_support: college.installment_support ?? true,
+      low_upfront_scholarship_support:
+        college.low_upfront_scholarship_support ??
+        (college.tfw_seats_available || college.mmvy_eligible || cappedDeduction > 0),
+      pm_vidyalaxmi_eligible:
+        college.pm_vidyalaxmi_eligible ?? college.aicte_approved,
+      choice_priority: 1,
+      gross_annual_tuition_fee_inr: grossAnnualFee,
+      scholarship_deduction_annual_inr: cappedDeduction,
+      scholarship_scheme_names: schemes,
+      effective_annual_fee_inr: effectiveFee,
+      total_4yr_net_fee_inr: total4YrFee,
+      first_day_deposit_inr: firstDayDeposit,
+      post_scholarship_refund_inr: postScholarshipRefund,
+      closing_rank_applicable: closingRank,
+      roi_score: roiScore,
+      tier_bucket,
+      admission_probability_band,
+      fits_budget_cap: fitsBudgetCap,
+      girl_specific_scholarships: girlScholarships,
+      sakhi_supernumerary_applied: profile.gender === "Female",
+      match_probability_pct: probability,
+      quota_applied: quotaApplied,
+      outreach_status: "provisional_offer" as const,
+      provisional_offer_code: `AS-${college.branch_code}-2027`,
+    },
+  };
+}
+
 export function computeAutoAdmissionResult(
   profile: StudentProfile,
   calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR,
@@ -237,156 +417,20 @@ export function computeAutoAdmissionResult(
     };
   }
 
-  const effectiveRank = profile.jee_main_crl_rank ?? 100000;
-  const income = profile.annual_family_income_inr ?? 9999999;
-  const budget = profile.max_annual_budget_inr ?? 200000;
-  const pcm = getEffectivePcmPercent(profile);
-
-  const regionFiltered =
-    profile.preferred_region === "home_state" && profile.state
-      ? catalog.filter(
-          (c) => c.state.toLowerCase() === profile.state.toLowerCase()
-        )
-      : catalog;
-
-  const pool = regionFiltered.length > 0 ? regionFiltered : catalog;
-
-  const scored = pool.map((college) => {
-    const closingRank = getApplicableClosingRank(college, profile);
-    const grossAnnualFee = college.annual_tuition_fee_inr;
-    const schemes: string[] = [];
-    let deduction = 0;
-
-    const isTfw = income <= 800000 && college.tfw_seats_available;
-    const isMmvy =
-      profile.state === "Madhya Pradesh" &&
-      income <= 600000 &&
-      ((profile.board === "MPBSE" && pcm >= 70) || pcm >= 85) &&
-      effectiveRank <= 150000 &&
-      college.mmvy_eligible;
-
-    if (isTfw) {
-      deduction = Math.max(deduction, grossAnnualFee);
-      schemes.push("AICTE TFW (100% Tuition Waiver)");
-    } else if (isMmvy) {
-      deduction = Math.max(deduction, Math.round(grossAnnualFee * 0.9));
-      schemes.push("MP MMVY Scholarship");
+  const regionFiltered = catalog.filter((c) => {
+    if (c.women_only && profile.gender !== "Female") return false;
+    if (profile.preferred_region === "home_state" && profile.state) {
+      return c.state.toLowerCase() === profile.state.toLowerCase();
     }
-
-    if (profile.gender === "Female" && income <= 800000 && college.aicte_approved) {
-      deduction += 50000;
-      schemes.push("AICTE Pragati (₹50,000/yr)");
-    }
-
-    if (
-      (profile.category === "SC" ||
-        profile.category === "ST" ||
-        profile.category === "OBC-NCL") &&
-      income <= 250000
-    ) {
-      deduction += 35000;
-      schemes.push("NSP / State Post-Matric");
-    }
-
-    if (
-      (pcm >= 85 || (profile.jee_main_percentile ?? 0) >= 92) &&
-      (college.college_type.includes("Private") ||
-        college.college_type.includes("Deemed"))
-    ) {
-      const meritAmt = Math.round(grossAnnualFee * 0.25);
-      deduction += meritAmt;
-      schemes.push("Institutional Merit Waiver (25%)");
-    }
-
-    const cappedDeduction = Math.min(deduction, grossAnnualFee);
-    const effectiveFee = Math.max(grossAnnualFee - cappedDeduction, 0);
-
-    const quotaApplied =
-      schemes.length > 0
-        ? schemes.slice(0, 2).join(" + ")
-        : profile.gender === "Female"
-        ? `${profile.category || "GEN"} Female Supernumerary`
-        : `${profile.category || "GEN"} (${profile.state || "All India"})`;
-
-    const firstDayDeposit =
-      college.first_day_reporting_deposit_inr ??
-      (effectiveFee === 0 ? 5000 : Math.min(25000, grossAnnualFee));
-    const postScholarshipRefund = Math.max(firstDayDeposit - effectiveFee, 0);
-
-    const total4YrFee = effectiveFee * 4;
-    const roiDenominator = Math.max(total4YrFee + college.hostel_fee_annual_inr * 4, 80000);
-    const roiScore = Number(
-      (((college.nirf_median_package_lpa * 100000) / roiDenominator) * 100).toFixed(1)
-    );
-
-    const ratio = closingRank / Math.max(effectiveRank, 1);
-    let probability = 28;
-    if (ratio >= 1.4) probability = 93;
-    else if (ratio >= 1.15) probability = 82;
-    else if (ratio >= 0.95) probability = 68;
-    else if (ratio >= 0.72) probability = 46;
-
-    const admission_probability_band: CollegeMatch["admission_probability_band"] =
-      probability >= 75 ? "High" : probability >= 45 ? "Moderate" : "Competitive";
-
-    const tier_bucket: CollegeMatch["tier_bucket"] =
-      probability >= 75 ? "backup" : probability >= 45 ? "target" : "dream";
-
-    const branchMatchBonus = profile.preferred_branches.includes(college.branch_code)
-      ? 24
-      : 0;
-    const budgetOkBonus = effectiveFee <= budget ? 18 : -15;
-
-    const nirfBonus = college.nirf_rank ? Math.max(0, 26 - college.nirf_rank / 12) : 0;
-
-    const compositeScore =
-      probability * 0.45 +
-      college.three_year_placement_pct * 0.3 +
-      college.nirf_median_package_lpa * 2.2 +
-      Math.min(roiScore / 15, 22) +
-      nirfBonus +
-      branchMatchBonus +
-      budgetOkBonus;
-
-    const defaultAccreditation =
-      college.college_type === "NIT" || college.college_type === "IIIT"
-        ? "Institute of National Importance • NBA"
-        : college.college_type === "State_Autonomous" ||
-          college.college_type === "Deemed_University"
-        ? "NAAC A+ • NBA Accredited"
-        : "AICTE Approved • NAAC Accredited";
-
-    return {
-      compositeScore,
-      match: {
-        ...college,
-        nba_naac_accreditation:
-          college.nba_naac_accreditation ?? defaultAccreditation,
-        installment_support: college.installment_support ?? true,
-        low_upfront_scholarship_support:
-          college.low_upfront_scholarship_support ??
-          (college.tfw_seats_available || college.mmvy_eligible),
-        pm_vidyalaxmi_eligible:
-          college.pm_vidyalaxmi_eligible ?? college.aicte_approved,
-        choice_priority: 1,
-        gross_annual_tuition_fee_inr: grossAnnualFee,
-        scholarship_deduction_annual_inr: cappedDeduction,
-        scholarship_scheme_names: schemes,
-        effective_annual_fee_inr: effectiveFee,
-        total_4yr_net_fee_inr: total4YrFee,
-        first_day_deposit_inr: firstDayDeposit,
-        post_scholarship_refund_inr: postScholarshipRefund,
-        closing_rank_applicable: closingRank,
-        roi_score: roiScore,
-        tier_bucket,
-        admission_probability_band,
-        match_probability_pct: probability,
-        quota_applied: quotaApplied,
-        outreach_status: "provisional_offer" as const,
-        provisional_offer_code: `AS-${college.branch_code}-2027`,
-      },
-    };
+    return true;
   });
+
+  const baseEligiblePool = catalog.filter(
+    (c) => !(c.women_only && profile.gender !== "Female")
+  );
+  const pool = regionFiltered.length > 0 ? regionFiltered : baseEligiblePool;
+
+  const scored = pool.map((college) => scoreCatalogItem(college, profile));
 
   // Strict Priority & Ranking-based shortlist (Top 5 to 7 best matches — NEVER alphabetical)
   const top5 = scored
@@ -408,8 +452,8 @@ export function computeAutoAdmissionResult(
       id: "agent-2",
       timestamp: fmt(15),
       engine: "Agent 2 — Exam & Auto-Fill Agent",
-      action_en: `Synced rank CRL ${effectiveRank.toLocaleString("en-IN")} & dispatched early-bird fee-waiver requests.`,
-      action_hi: `CRL रैंक ${effectiveRank.toLocaleString("en-IN")} सिंक और कॉलेज शुल्क-छूट अनुरोध भेजे गए।`,
+      action_en: `Synced rank CRL ${(profile.jee_main_crl_rank ?? 100000).toLocaleString("en-IN")} & dispatched early-bird fee-waiver requests.`,
+      action_hi: `CRL रैंक ${(profile.jee_main_crl_rank ?? 100000).toLocaleString("en-IN")} सिंक और कॉलेज शुल्क-छूट अनुरोध भेजे गए।`,
       status: "dispatched",
     },
     {

@@ -118,7 +118,7 @@ export function downloadProvisionalAdmissionLetterPdf(
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator) | +91 9039757766",
+    "Conceptualized & Developed by Sandeep K. Tripathi (Senior Educator & Researcher) | +91 9039757766",
     14,
     286
   );

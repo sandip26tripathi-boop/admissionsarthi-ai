@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import {
   AdmissionRegion,
+  BudgetCap,
   Category,
   Class12Status,
   DocumentItem,
@@ -31,9 +32,11 @@ import {
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 import {
+  BUDGET_CAP_OPTIONS,
   HERO_CAMPUS_IMAGE,
   HERO_STUDENT_IMAGE,
   INCOME_SLAB_OPTIONS,
+  budgetCapToInr,
   incomeSlabToInr,
 } from "@/lib/mock-data";
 import { CampusImage } from "@/components/CampusImage";
@@ -611,6 +614,11 @@ export function OnboardingSection({
                   <option value="Male">{copy.fields.male}</option>
                   <option value="Other">{copy.fields.other}</option>
                 </select>
+                {form.gender === "Female" && (
+                  <p className="mt-1.5 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
+                    ✓ Sakhi Women-in-Engineering Shield Armed (20% Quota + Pragati + Campus Safety)
+                  </p>
+                )}
               </div>
 
               <div>
@@ -687,21 +695,33 @@ export function OnboardingSection({
                   {copy.fields.budget}
                   {requiredStar}
                 </label>
-                <input
-                  type="number"
-                  min={10000}
-                  required
-                  placeholder={copy.fields.budgetPlaceholder}
-                  value={form.max_annual_budget_inr ?? ""}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      max_annual_budget_inr:
-                        e.target.value === "" ? null : Number(e.target.value),
-                    })
-                  }
-                  className={inputClass}
-                />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {BUDGET_CAP_OPTIONS.map((opt) => {
+                    const selected =
+                      form.budget_cap === opt.value ||
+                      (!form.budget_cap && form.max_annual_budget_inr === opt.capInr);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            budget_cap: opt.value as BudgetCap,
+                            max_annual_budget_inr: budgetCapToInr(opt.value),
+                          })
+                        }
+                        className={`min-h-[50px] rounded-xl px-4 py-2 text-[15px] font-bold transition ${
+                          selected
+                            ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                            : "border border-[#E5D9C5] bg-[#F6F1E7]/70 text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                        }`}
+                      >
+                        {lang === "hi" ? opt.label_hi : opt.label_en}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

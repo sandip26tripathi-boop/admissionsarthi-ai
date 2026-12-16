@@ -114,8 +114,8 @@ export const translations = {
       region: "Preferred Admission Region",
       regionHome: "Home State Only",
       regionAllIndia: "All India",
-      budget: "Annual Fee Budget (₹)",
-      budgetPlaceholder: "e.g., 150000",
+      budget: "Maximum Annual Budget Cap",
+      budgetPlaceholder: "Select annual budget cap",
       vaultTitle: "Standard Entrance Exam Document Vault",
       noAadhaarNotice:
         "Do NOT upload Aadhaar card or Aadhaar numbers. Upload only academic marksheets and eligibility certificates.",
@@ -243,7 +243,7 @@ export const translations = {
       reportingDateLabel: "Physical Reporting Date",
       downloadBtn: "Download Seat Confirmation & Reporting Checklist PDF",
       choiceCsvBtn: "Download Choice-Filling Sheet (CSV & PDF)",
-      whatsappBtn: "Share on WhatsApp",
+      whatsappBtn: "Send Summary to Parent's WhatsApp",
       otherOptionsTitle: "Priority-Ranked Top Shortlist (Rank #1 to #7)",
       stages: [
         "1. Profile & Docs Verified",
@@ -291,7 +291,7 @@ export const translations = {
     },
     footer: {
       attribution:
-        "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator)",
+        "Conceptualized & Developed by Sandeep K. Tripathi (Senior Educator & Researcher)",
       location: "Bhopal / Narmadapuram, Madhya Pradesh, India",
       privacy: "Privacy Policy",
       terms: "Terms & Conditions",
@@ -419,8 +419,8 @@ export const translations = {
       region: "पसंदीदा एडमिशन क्षेत्र",
       regionHome: "केवल गृह राज्य",
       regionAllIndia: "संपूर्ण भारत",
-      budget: "वार्षिक फीस बजट (₹)",
-      budgetPlaceholder: "जैसे: 150000",
+      budget: "अधिकतम वार्षिक बजट सीमा (Budget Cap)",
+      budgetPlaceholder: "वार्षिक बजट सीमा चुनें",
       vaultTitle: "प्रवेश परीक्षा मानक दस्तावेज़ वॉल्ट",
       noAadhaarNotice:
         "कृपया आधार कार्ड या आधार नंबर अपलोड न करें। केवल शैक्षणिक अंकसूची और पात्रता प्रमाणपत्र ही अपलोड करें।",
@@ -547,7 +547,7 @@ export const translations = {
       reportingDateLabel: "फिजिकल रिपोर्टिंग तिथि",
       downloadBtn: "सीट कन्फर्मेशन व रिपोर्टिंग चेकलिस्ट PDF डाउनलोड",
       choiceCsvBtn: "चॉइस-फिलिंग शीट डाउनलोड (CSV & PDF)",
-      whatsappBtn: "WhatsApp पर भेजें",
+      whatsappBtn: "अभिभावक के WhatsApp पर सारांश भेजें",
       otherOptionsTitle: "प्राथमिकता-रैंकिंग शीर्ष शॉर्टलिस्ट (रैंक #1 से #7)",
       stages: [
         "1. प्रोफाइल व दस्तावेज़ सत्यापित",
@@ -595,7 +595,7 @@ export const translations = {
     },
     footer: {
       attribution:
-        "Conceptualized & Developed by Sandeep K. Tripathi (M.Sc. Mathematics, M.A., B.Ed. — Senior Educator)",
+        "Conceptualized & Developed by Sandeep K. Tripathi (Senior Educator & Researcher)",
       location: "भोपाल / नर्मदापुरम, मध्यप्रदेश, भारत",
       privacy: "Privacy Policy",
       terms: "Terms & Conditions",

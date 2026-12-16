@@ -5,6 +5,7 @@ export type Gender = "Female" | "Male" | "Other";
 export type Class12Status = "appearing" | "passed";
 export type JeeStatus = "declared" | "awaited";
 export type AdmissionRegion = "home_state" | "all_india";
+export type BudgetCap = "up_to_1_5L" | "1_5L_2_5L" | "above_2_5L" | "";
 export type IncomeSlab =
   | "0_1L"
   | "1L_2_5L"
@@ -47,6 +48,7 @@ export interface StudentProfile {
   targeting_jee_advanced: boolean;
   preferred_branches: string[];
   preferred_region: AdmissionRegion;
+  budget_cap?: BudgetCap;
   max_annual_budget_inr: number | null;
   digilocker_fetched: boolean;
   dpdp_consent: boolean;
@@ -139,6 +141,8 @@ export interface CollegeCatalogItem {
   low_upfront_scholarship_support?: boolean;
   pm_vidyalaxmi_eligible?: boolean;
   first_day_reporting_deposit_inr?: number;
+  women_only?: boolean;
+  campus_safety_index?: string;
 }
 
 export interface CollegeMatch extends CollegeCatalogItem {
@@ -154,6 +158,9 @@ export interface CollegeMatch extends CollegeCatalogItem {
   roi_score: number;
   tier_bucket: "dream" | "target" | "backup";
   admission_probability_band: "High" | "Moderate" | "Competitive";
+  fits_budget_cap: boolean;
+  girl_specific_scholarships: string[];
+  sakhi_supernumerary_applied: boolean;
   match_probability_pct: number;
   quota_applied: string;
   outreach_status: "sent" | "provisional_offer" | "confirmed";

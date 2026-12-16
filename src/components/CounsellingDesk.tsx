@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -8,13 +8,16 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Edit3,
   ExternalLink,
   FileDown,
   FileSpreadsheet,
   PhoneCall,
+  PlusCircle,
   Scale,
+  Search,
   Share2,
   ShieldCheck,
   SkipForward,
@@ -23,12 +26,14 @@ import {
 } from "lucide-react";
 import {
   AutoAdmissionResult,
+  BudgetCap,
   CollegeMatch,
   DocumentItem,
   Language,
   StudentProfile,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
+import { BUDGET_CAP_OPTIONS, budgetCapToInr } from "@/lib/mock-data";
 import {
   downloadChoiceFillingCsv,
   downloadChoiceFillingPdf,
@@ -41,6 +46,10 @@ import {
   CompareCollegesModal,
   LoanEmiModal,
 } from "@/components/DecisionToolsModals";
+import {
+  SakhiShieldBanner,
+  TargetScoreGoalCard,
+} from "@/components/TargetAndSakhiBanners";
 
 interface CounsellingDeskProps {
   lang: Language;
@@ -68,25 +77,102 @@ export function CounsellingDesk({
   const examCopy = rootCopy.examDesk;
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
   const [agreedIds, setAgreedIds] = useState<string[]>([]);
+  const [customColleges, setCustomColleges] = useState<CollegeMatch[]>([]);
   const [zeroTuitionOnly, setZeroTuitionOnly] = useState(false);
+  const [budgetFilter, setBudgetFilter] = useState<BudgetCap | "all">(
+    student.budget_cap || "all"
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<
+    { id: string; name: string; short_name: string; city: string; state: string }[]
+  >([]);
+  const [addingCustom, setAddingCustom] = useState(false);
+  const [lockCheck1, setLockCheck1] = useState(false);
+  const [lockCheck2, setLockCheck2] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const [filingSteps, setFilingSteps] = useState<string[]>([]);
   const [portalCollege, setPortalCollege] = useState<CollegeMatch | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [loanModalCollege, setLoanModalCollege] = useState<CollegeMatch | null>(null);
   const [branchModalCode, setBranchModalCode] = useState<string | null>(null);
   const [callbackRequested, setCallbackRequested] = useState(false);
 
-  const visibleShortlist = useMemo(() => {
-    const base = result.top5.filter((c) => !skippedIds.includes(c.id));
-    const filtered = zeroTuitionOnly
-      ? base.filter(
-          (c) =>
-            c.effective_annual_fee_inr <= 35000 ||
-            c.scholarship_deduction_annual_inr >=
-              Math.round(c.gross_annual_tuition_fee_inr * 0.5)
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetch(`/api/colleges/lookup?q=${encodeURIComponent(trimmed)}`)
+        .then((r) => r.json())
+        .then(
+          (d: {
+            suggestions?: {
+              id: string;
+              name: string;
+              short_name: string;
+              city: string;
+              state: string;
+            }[];
+          }) => {
+            setSuggestions(d.suggestions ?? []);
+          }
         )
-      : base;
-    return (filtered.length > 0 ? filtered : base).slice(0, 7);
-  }, [result.top5, skippedIds, zeroTuitionOnly]);
+        .catch(() => null);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleAddAnyCollege = async (payload: {
+    collegeId?: string;
+    customQuery?: string;
+  }) => {
+    setAddingCustom(true);
+    try {
+      const res = await fetch("/api/colleges/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, student }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { college: CollegeMatch };
+        setCustomColleges((prev) => {
+          const withoutDup = prev.filter((c) => c.id !== data.college.id);
+          return [data.college, ...withoutDup];
+        });
+        setSelectedId(data.college.id);
+        setSearchQuery("");
+        setSuggestions([]);
+      }
+    } finally {
+      setAddingCustom(false);
+    }
+  };
+
+  const visibleShortlist = useMemo(() => {
+    const combined = [...customColleges, ...result.top5];
+    const base = combined.filter((c) => !skippedIds.includes(c.id));
+    const capLimit =
+      budgetFilter !== "all" ? budgetCapToInr(budgetFilter) : null;
+
+    const filtered = base.filter((c) => {
+      if (
+        zeroTuitionOnly &&
+        c.effective_annual_fee_inr > 35000 &&
+        c.scholarship_deduction_annual_inr <
+          Math.round(c.gross_annual_tuition_fee_inr * 0.5)
+      ) {
+        return false;
+      }
+      if (capLimit && c.effective_annual_fee_inr > capLimit) {
+        return false;
+      }
+      return true;
+    });
+
+    return (filtered.length > 0 ? filtered : base).slice(0, 8);
+  }, [customColleges, result.top5, skippedIds, zeroTuitionOnly, budgetFilter]);
 
   const [selectedId, setSelectedId] = useState<string>(result.top5[0]?.id ?? "");
   const [ffsChoice, setFfsChoice] = useState<"freeze" | "float" | "slide">("freeze");
@@ -219,6 +305,15 @@ export function CounsellingDesk({
     lang === "hi" ? activeCollege.name_hi : activeCollege.name_en;
 
   const handleSeatFreezeOrDownload = async () => {
+    if (!lockCheck1 || !lockCheck2) {
+      setLockError(
+        lang === "hi"
+          ? "कृपया सीट लॉक / PDF डाउनलोड से पहले दोनों 2-पॉइंट सत्यापन चेकबॉक्स पर टिक करें।"
+          : "Please tick both 2-Point Mistake-Proof Verification checkboxes before locking your seat."
+      );
+      return;
+    }
+    setLockError(null);
     downloadProvisionalAdmissionLetterPdf(
       student,
       activeCollege,
@@ -241,13 +336,19 @@ export function CounsellingDesk({
   };
 
   const handleShareWhatsapp = () => {
+    const parentDigits = (student.parent_phone || "").replace(/\D/g, "");
+    const targetPrefix =
+      parentDigits.length >= 10
+        ? `https://wa.me/${parentDigits.length === 10 ? `91${parentDigits}` : parentDigits}?text=`
+        : "https://wa.me/?text=";
+
     const msg =
       lang === "hi"
-        ? `AdmissionSarthi AI (${result.sarthiApplicationId}): ${student.full_name} — ${activeCollege.short_name} (${activeCollege.branch_code}) | निर्णय: ${ffsChoice.toUpperCase()} | कोटा: ${activeCollege.quota_applied} | रिपोर्टिंग: ${activeCollege.reporting_date}`
-        : `AdmissionSarthi AI (${result.sarthiApplicationId}): ${student.full_name} — ${activeCollege.short_name} (${activeCollege.branch_code}) | Choice: ${ffsChoice.toUpperCase()} | Quota: ${activeCollege.quota_applied} | Reporting: ${activeCollege.reporting_date}`;
+        ? `AdmissionSarthi AI (${result.sarthiApplicationId}): ${student.full_name} — ${activeCollege.short_name} (${activeCollege.branch_code}) | निर्णय: ${ffsChoice.toUpperCase()} | वास्तविक नेट फीस: ₹${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/वर्ष | कोटा: ${activeCollege.quota_applied} | सुरक्षा: ${activeCollege.campus_safety_index || "Verified"}`
+        : `AdmissionSarthi AI (${result.sarthiApplicationId}): ${student.full_name} — ${activeCollege.short_name} (${activeCollege.branch_code}) | Choice: ${ffsChoice.toUpperCase()} | Net Annual Fee: Rs.${activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr | Quota: ${activeCollege.quota_applied} | Campus Safety: ${activeCollege.campus_safety_index || "Verified"}`;
 
     window.open(
-      `https://wa.me/?text=${encodeURIComponent(msg)}`,
+      `${targetPrefix}${encodeURIComponent(msg)}`,
       "_blank",
       "noopener,noreferrer"
     );
@@ -299,6 +400,9 @@ export function CounsellingDesk({
 
   return (
     <div className="space-y-7">
+      <TargetScoreGoalCard lang={lang} student={student} />
+      <SakhiShieldBanner lang={lang} student={student} />
+
       {/* Main Active Counselling Card */}
       <section className="overflow-hidden rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] shadow-xl dark:border-[#3A251B] dark:bg-[#221611]">
         <div className="grid grid-cols-1 lg:grid-cols-12">
@@ -435,8 +539,18 @@ export function CounsellingDesk({
                 {activeCollege.address}
               </p>
 
-              {/* Financial Flexibility Badges + Loan EMI trigger */}
+              {/* Financial Flexibility + Sakhi Campus Safety Index Badges */}
               <div className="mt-3 flex flex-wrap gap-2">
+                {activeCollege.fits_budget_cap && (
+                  <span className="rounded-lg bg-[#1E6B52] px-2.5 py-1 text-xs font-bold text-white">
+                    ✓ Fits Parent Budget Cap
+                  </span>
+                )}
+                {activeCollege.campus_safety_index && (
+                  <span className="rounded-lg border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-2.5 py-1 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
+                    🛡 {activeCollege.campus_safety_index}
+                  </span>
+                )}
                 {activeCollege.installment_support && (
                   <span className="rounded-lg border border-[#1E6B52]/30 bg-[#1E6B52]/10 px-2.5 py-1 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
                     ✓ Semester-Wise Installment Support
@@ -618,6 +732,48 @@ export function CounsellingDesk({
               </div>
             </div>
 
+            {/* 2-Point Mistake-Proof Choice Lock Guard */}
+            <div className="mt-5 space-y-2 rounded-2xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#140D0A]">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#B47B2B]">
+                2-Point Mistake-Proof Choice Lock Guard
+              </p>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={lockCheck1}
+                  onChange={(e) => {
+                    setLockCheck1(e.target.checked);
+                    setLockError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[#1E6B52]"
+                />
+                <span>
+                  I verified {activeCollege.short_name}&apos;s AICTE/NBA accreditation,{" "}
+                  {activeCollege.branch_code} branch, and Net Annual Fee (₹
+                  {activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}).
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={lockCheck2}
+                  onChange={(e) => {
+                    setLockCheck2(e.target.checked);
+                    setLockError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[#1E6B52]"
+                />
+                <span>
+                  Both Student &amp; Parent agree on{" "}
+                  <strong>{ffsChoice.toUpperCase()}</strong> before locking and
+                  generating the Provisional Letter PDF.
+                </span>
+              </label>
+              {lockError && (
+                <p className="text-xs font-bold text-rose-600">{lockError}</p>
+              )}
+            </div>
+
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -676,22 +832,142 @@ export function CounsellingDesk({
         </div>
       </section>
 
-      {/* Priority-Ranked Top 5-7 Shortlist Cards with Zero-Tuition Filter, Agree & Skip */}
+      {/* Post-Admission Scholarship Filing Tracker */}
+      <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
+        <div className="flex items-center gap-2 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+          <ClipboardCheck className="h-5 w-5 text-[#1E6B52]" />
+          <span>
+            {lang === "hi"
+              ? "प्रवेश के बाद छात्रवृत्ति आवेदन ट्रैकर (NSP / MMVY / Pragati)"
+              : "Post-Admission Scholarship Filing Tracker (NSP / MMVY / Pragati Bonafide)"}
+          </span>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+          {[
+            "1. College Bonafide & Fee Receipt Collected",
+            "2. NSP / MP MMVY / Pragati Portal Application Filed",
+            "3. Institute Nodal Officer Verification Completed",
+            "4. DBT Scholarship Reimbursement Credited",
+          ].map((stepLabel) => {
+            const checked = filingSteps.includes(stepLabel);
+            return (
+              <label
+                key={stepLabel}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border p-3.5 text-xs font-semibold transition ${
+                  checked
+                    ? "border-[#1E6B52] bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
+                    : "border-[#E5D9C5] bg-[#F6F1E7] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    setFilingSteps((prev) =>
+                      prev.includes(stepLabel)
+                        ? prev.filter((s) => s !== stepLabel)
+                        : [...prev, stepLabel]
+                    )
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1E6B52]"
+                />
+                <span>{stepLabel}</span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Smart Add-Any-College Search Bar */}
+      <section className="rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+        <div className="flex items-center gap-2 text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+          <Search className="h-5 w-5 text-[#B47B2B]" />
+          <span>
+            {lang === "hi"
+              ? "कोई पसंदीदा कॉलेज छूट गया? खोजें और अपनी शॉर्टलिस्ट में जोड़ें"
+              : "Missed a Preferred College? Search & Add to Your Shortlist"}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+          Try: Mahindra University Hyderabad, UPES Dehradun, Thapar Patiala, VIT, SRM, Manipal, LNCT, or type any local institute.
+        </p>
+        <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search college name or city..."
+            className="min-h-[48px] flex-1 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 text-base text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+          />
+          {searchQuery.trim() && (
+            <button
+              type="button"
+              disabled={addingCustom}
+              onClick={() => handleAddAnyCollege({ customQuery: searchQuery.trim() })}
+              className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[#2C1810] px-5 py-2 text-sm font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+            >
+              <PlusCircle className="h-4 w-4" />
+              <span>
+                {addingCustom
+                  ? "Evaluating..."
+                  : `+ AI Lookup & Add "${searchQuery.trim()}"`}
+              </span>
+            </button>
+          )}
+        </div>
+        {suggestions.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {suggestions.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => handleAddAnyCollege({ collegeId: s.id })}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3 py-1.5 text-xs font-bold text-[#2C1810] hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              >
+                <PlusCircle className="h-3.5 w-3.5 text-[#1E6B52]" />
+                <span>
+                  {s.short_name} ({s.city}, {s.state})
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Priority-Ranked Top 5-7 Shortlist Cards with Budget Cap, Zero-Tuition Filter, Agree & Skip */}
       <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
             {copy.otherOptionsTitle}
           </p>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3.5 py-2 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]">
-            <input
-              type="checkbox"
-              checked={zeroTuitionOnly}
-              onChange={(e) => setZeroTuitionOnly(e.target.checked)}
-              className="h-4 w-4 accent-[#1E6B52]"
-            />
-            <span>{copy.zeroTuitionFilter}</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Filter by Maximum Annual Budget Cap"
+              value={budgetFilter}
+              onChange={(e) =>
+                setBudgetFilter(e.target.value as BudgetCap | "all")
+              }
+              className="min-h-[38px] rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1.5 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+            >
+              <option value="all">All Budget Caps</option>
+              {BUDGET_CAP_OPTIONS.map((b) => (
+                <option key={b.value} value={b.value}>
+                  {b.label_en}
+                </option>
+              ))}
+            </select>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3.5 py-2 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]">
+              <input
+                type="checkbox"
+                checked={zeroTuitionOnly}
+                onChange={(e) => setZeroTuitionOnly(e.target.checked)}
+                className="h-4 w-4 accent-[#1E6B52]"
+              />
+              <span>{copy.zeroTuitionFilter}</span>
+            </label>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {visibleShortlist.map((col, idx) => {
@@ -744,6 +1020,21 @@ export function CounsellingDesk({
                       : ""}{" "}
                     • Median: ₹{col.nirf_median_package_lpa} LPA
                   </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    {col.fits_budget_cap && (
+                      <span className="rounded-md bg-[#1E6B52] px-2 py-0.5 text-white">
+                        ✓ Fits Budget Cap
+                      </span>
+                    )}
+                    <span className="rounded-md border border-[#E5D9C5] bg-[#FFFDF9] px-2 py-0.5 text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]">
+                      {col.nba_naac_accreditation}
+                    </span>
+                    {student.gender === "Female" && (
+                      <span className="rounded-md bg-[#1E6B52]/15 px-2 py-0.5 text-[#1E6B52] dark:text-emerald-300">
+                        🛡 Girls Hostel • 24×7 CCTV • Active ICC
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div

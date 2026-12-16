@@ -47,7 +47,7 @@ const jsonLdSchemas = [
     founder: {
       "@type": "Person",
       name: "Sandeep K. Tripathi",
-      jobTitle: "Senior Educator (M.Sc. Mathematics, M.A., B.Ed.)",
+      jobTitle: "Senior Educator & Researcher",
     },
     address: {
       "@type": "PostalAddress",
