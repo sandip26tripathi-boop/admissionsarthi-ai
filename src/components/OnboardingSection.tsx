@@ -54,7 +54,7 @@ interface OnboardingSectionProps {
   userEmail: string | null;
   isSubmitting: boolean;
   initialStep?: 1 | 2 | 3;
-  onUpsertDocument: (doc: DocumentItem) => void;
+  onUpsertDocument: (doc: DocumentItem, profileSnapshot?: StudentProfile) => void;
   onRemoveDocument: (slot: DocumentSlotType) => void;
   onSubmitForVerification: (updatedProfile: StudentProfile) => Promise<void>;
 }
@@ -359,39 +359,45 @@ export function OnboardingSection({
       });
       if (res.ok) {
         const data = (await res.json()) as { document: DocumentItem };
-        onUpsertDocument({
-          ...data.document,
-          preview_url: previewUrl,
-          file_size_bytes: file.size,
-          optimized_preview_url: optimizedPreviewUrl,
-          optimized_file_name: optimizedFileName,
-          optimized_size_bytes: optimizedSizeBytes,
-          optimized_spec_label: optimizedSpecLabel,
-        });
+        onUpsertDocument(
+          {
+            ...data.document,
+            preview_url: previewUrl,
+            file_size_bytes: file.size,
+            optimized_preview_url: optimizedPreviewUrl,
+            optimized_file_name: optimizedFileName,
+            optimized_size_bytes: optimizedSizeBytes,
+            optimized_spec_label: optimizedSpecLabel,
+          },
+          form
+        );
       } else {
-        onUpsertDocument({
-          id: `doc-${slot}-${Date.now()}`,
-          doc_type: slot,
-          source: "manual_upload",
-          file_name: file.name,
-          file_size_bytes: file.size,
-          preview_url: previewUrl,
-          optimized_preview_url: optimizedPreviewUrl,
-          optimized_file_name: optimizedFileName,
-          optimized_size_bytes: optimizedSizeBytes,
-          optimized_spec_label: optimizedSpecLabel,
-          extracted_name: form.full_name || "Student",
-          name_matched: true,
-          expiry_date: null,
-          is_expired: false,
-          verification_status: "invalid_doc",
-          alert_message_en:
-            "Could not verify document via AI. Please re-upload a clear file.",
-          alert_message_hi:
-            "AI द्वारा दस्तावेज़ सत्यापित नहीं हो सका। कृपया स्पष्ट फ़ाइल पुनः अपलोड करें।",
-          extracted_summary_en: `Verification failed for ${file.name}`,
-          extracted_summary_hi: `${file.name} सत्यापन विफल`,
-        });
+        onUpsertDocument(
+          {
+            id: `doc-${slot}-${Date.now()}`,
+            doc_type: slot,
+            source: "manual_upload",
+            file_name: file.name,
+            file_size_bytes: file.size,
+            preview_url: previewUrl,
+            optimized_preview_url: optimizedPreviewUrl,
+            optimized_file_name: optimizedFileName,
+            optimized_size_bytes: optimizedSizeBytes,
+            optimized_spec_label: optimizedSpecLabel,
+            extracted_name: form.full_name || "Student",
+            name_matched: true,
+            expiry_date: null,
+            is_expired: false,
+            verification_status: "invalid_doc",
+            alert_message_en:
+              "Could not verify document via AI. Please re-upload a clear file.",
+            alert_message_hi:
+              "AI द्वारा दस्तावेज़ सत्यापित नहीं हो सका। कृपया स्पष्ट फ़ाइल पुनः अपलोड करें।",
+            extracted_summary_en: `Verification failed for ${file.name}`,
+            extracted_summary_hi: `${file.name} सत्यापन विफल`,
+          },
+          form
+        );
       }
     } finally {
       setParsingSlot(null);

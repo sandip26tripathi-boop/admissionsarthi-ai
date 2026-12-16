@@ -70,7 +70,8 @@ CREATE TABLE IF NOT EXISTS public.background_jobs (
       'outbound_college_email',
       'inbound_reply_parse',
       'choice_list_export',
-      'bulk_alert_sync'
+      'bulk_alert_sync',
+      'student_email_alert'
     )
   ),
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,

@@ -54,6 +54,8 @@ Add the following variables in `.env.local` (local dev) and **Vercel Project Set
 - [ ] `CRON_SECRET` — *(Optional)* Bearer secret for `/api/workers/process-queue` Vercel Cron
 
 ### Outreach & Public Config
+- [ ] `GOOGLE_SCRIPT_EMAIL_WEBHOOK_URL` — Google Apps Script Web App `/exec` URL for instant free student milestone & Live Alert emails
+- [ ] `GOOGLE_SCRIPT_WEBHOOK_SECRET` — Shared secret validated by Google Apps Script webhook
 - [ ] `RESEND_API_KEY` — Resend API key for automated college scholarship emails
 - [ ] `NEXT_PUBLIC_APP_URL` — Public site URL (`https://admissionsarthi-ai.vercel.app`)
 

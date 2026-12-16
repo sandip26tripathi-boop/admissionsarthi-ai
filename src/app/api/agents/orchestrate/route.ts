@@ -85,6 +85,9 @@ export async function POST(req: NextRequest) {
       bodyHi: string;
       actionType?: string;
       actionTarget?: string;
+      emailSubject?: string;
+      emailBodyExtra?: string;
+      skipEmail?: boolean;
     }) => {
       await appendAgentLog(
         sarthiId,
@@ -111,6 +114,33 @@ export async function POST(req: NextRequest) {
         } catch {
           // Safe fallback prior to SQL migration
         }
+      }
+
+      if (!alert.skipEmail && student?.email) {
+        const subject =
+          alert.emailSubject ||
+          `[AdmissionSarthi AI • ${sarthiId}] ${alert.titleEn}`;
+        const formattedMessage = [
+          `Application ID: ${sarthiId}`,
+          `Alert Update (${alert.agentSource}): ${alert.titleEn}`,
+          ``,
+          alert.bodyEn,
+          ...(alert.emailBodyExtra ? [``, alert.emailBodyExtra] : []),
+          ``,
+          `Hindi Summary: ${alert.titleHi} — ${alert.bodyHi}`,
+        ].join("\n");
+
+        await enqueueBackgroundJob({
+          jobKey: `email:${body.milestone}:${sarthiId}:${alert.actionTarget ?? "core"}`,
+          jobType: "student_email_alert",
+          payload: {
+            sarthiApplicationId: sarthiId,
+            email: student.email,
+            name: student.full_name || "Student",
+            subject,
+            message: formattedMessage,
+          },
+        }).catch(() => null);
       }
     };
 
@@ -157,6 +187,9 @@ export async function POST(req: NextRequest) {
           : doc.extracted_summary_hi || `${doc.doc_type} स्वतः सत्यापित।`,
         actionType: "open_form",
         actionTarget: doc.doc_type,
+        skipEmail: doc.verification_status !== "verified",
+        emailSubject: `[AdmissionSarthi AI] Document Verified: ${doc.file_name}`,
+        emailBodyExtra: `Slot: ${doc.doc_type} | Status: ${doc.verification_status.toUpperCase()}`,
       });
     }
 
@@ -264,6 +297,14 @@ export async function POST(req: NextRequest) {
             ? `${computed.trackedExams.length} प्री-फिल्ड परीक्षा ड्राफ्ट और ${quotas.length} छात्रवृत्ति जांच तैयार हैं।`
             : `${computed.top5.length} प्राथमिकता कॉलेज व चॉइस-फिलिंग मैट्रिक्स तैयार है।`,
         actionType: computed.mode === "exam_prep" ? "open_form" : "review_offer",
+        emailSubject: `[AdmissionSarthi AI • ${sarthiId}] Free Registration Confirmed & ${quotas.length} Scholarship Matches Ready`,
+        emailBodyExtra: `Unlocked Scholarships & Quotas: ${
+          quotas.join(", ") || "General Merit & Open Seats"
+        }\nTop Matched Path: ${
+          computed.mode === "exam_prep"
+            ? `${computed.trackedExams.length} Open National/University Forms Ready`
+            : `${computed.top5[0]?.name_en ?? "Ranked Counselling Matrix"}`
+        }`,
       });
     }
 
@@ -322,6 +363,12 @@ export async function POST(req: NextRequest) {
         bodyHi: `आधिकारिक पोर्टल अनलॉक हो गया है। आवेदन के बाद रोल/आवेदन संख्या दर्ज करें।`,
         actionType: "upload_roll",
         actionTarget: body.targetCode,
+        emailSubject: `[AdmissionSarthi AI • ${sarthiId}] Admit Card & Exam Reminder Armed: ${
+          body.targetName || body.targetCode
+        }`,
+        emailBodyExtra: body.officialUrl
+          ? `Official Portal URL: ${body.officialUrl}`
+          : undefined,
       });
     }
 
@@ -378,6 +425,9 @@ export async function POST(req: NextRequest) {
         bodyHi: `रोल/आवेदन संख्या सुरक्षित हो गई है। परिणाम/रैंक अपडेट होते ही काउंसलिंग विकल्प स्वतः खुल जाएंगे।`,
         actionType: "review_offer",
         actionTarget: body.targetCode,
+        emailSubject: `[AdmissionSarthi AI • ${sarthiId}] Rank & Counselling Update (${
+          body.rollNumber || body.targetCode
+        })`,
       });
     }
 
@@ -454,6 +504,8 @@ export async function POST(req: NextRequest) {
         bodyHi: `${col.branch_name} सीट लॉक हुई। फिजिकल रिपोर्टिंग तिथि: ${col.reporting_date}।`,
         actionType: "review_offer",
         actionTarget: col.id,
+        emailSubject: `[AdmissionSarthi AI • ${sarthiId}] Seat Locked (${ffs.toUpperCase()}) & Reporting Kit Ready`,
+        emailBodyExtra: `College: ${col.name_en} (${col.branch_name})\nReporting Date: ${col.reporting_date}\nAddress: ${col.address}\nOfficial Helpline: ${col.nodal_officer_phone}`,
       });
     }
 

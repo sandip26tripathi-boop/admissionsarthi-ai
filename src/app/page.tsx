@@ -157,7 +157,11 @@ export default function AdmissionSarthiPage() {
     setUserEmail(null);
   };
 
-  const handleUpsertDocument = (doc: DocumentItem) => {
+  const handleUpsertDocument = (
+    doc: DocumentItem,
+    profileSnapshot?: StudentProfile
+  ) => {
+    const activeProfile = profileSnapshot ?? student;
     setDocuments((prev) => {
       const existing = prev.find((d) => d.doc_type === doc.doc_type);
       if (existing?.preview_url && existing.preview_url !== doc.preview_url) {
@@ -174,7 +178,7 @@ export default function AdmissionSarthiPage() {
         milestone: "document_uploaded",
         sarthiApplicationId:
           admissionResult?.sarthiApplicationId ?? "SARTHI-DRAFT",
-        student,
+        student: activeProfile,
         document: doc,
       }),
     }).catch(() => null);
@@ -349,6 +353,20 @@ export default function AdmissionSarthiPage() {
       newResult,
       `Fetched score: ${percentile}%ile (CRL Rank ${crlRank.toLocaleString("en-IN")}). Active Counselling Desk unlocked.`
     );
+    void fetch("/api/agents/orchestrate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        milestone: "roll_number_submitted",
+        sarthiApplicationId: newResult.sarthiApplicationId,
+        student: updatedProfile,
+        targetCode: "RESULT_SYNC",
+        targetName: "Entrance Rank & Counselling Matrix",
+        resultStatus: "Qualified",
+        percentile,
+        rank: crlRank,
+      }),
+    }).catch(() => null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 

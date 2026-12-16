@@ -78,6 +78,9 @@ export function getServerEnv() {
     resendFromEmail:
       process.env.RESEND_FROM_EMAIL ?? "admissions@admissionsarthi.in",
     whatsappWebhookUrl: process.env.WHATSAPP_WEBHOOK_URL ?? "",
+    googleScriptEmailWebhookUrl:
+      process.env.GOOGLE_SCRIPT_EMAIL_WEBHOOK_URL ?? "",
+    googleScriptWebhookSecret: process.env.GOOGLE_SCRIPT_WEBHOOK_SECRET ?? "",
     appUrl:
       process.env.NEXT_PUBLIC_APP_URL ?? "https://admissionsarthi-ai.vercel.app",
   };

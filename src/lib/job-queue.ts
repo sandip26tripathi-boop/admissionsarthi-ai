@@ -2,13 +2,15 @@ import { getServerEnv } from "@/lib/env";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/redis";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { generateTextWithFailover } from "@/lib/ai-router";
+import { sendGoogleScriptStudentEmail } from "@/lib/email-webhook";
 import { appendAgentLog, recordCollegeCommunication } from "@/lib/lead-store";
 
 export type BackgroundJobType =
   | "outbound_college_email"
   | "inbound_reply_parse"
   | "choice_list_export"
-  | "bulk_alert_sync";
+  | "bulk_alert_sync"
+  | "student_email_alert";
 
 export interface QueuedJob {
   id: string;
@@ -138,7 +140,12 @@ async function executeJob(job: QueuedJob): Promise<{ ok: boolean; detail: string
   }
 
   if (job.jobType === "bulk_alert_sync") {
-    const p = job.payload as { updatedExamCode?: string };
+    const p = job.payload as {
+      updatedExamCode?: string;
+      studentRecipients?: Array<{ email: string; name: string }>;
+      alertSubject?: string;
+      alertMessage?: string;
+    };
     await cacheDel("exam:calendar:v1");
     await cacheDel("colleges:catalog:v1");
     await appendAgentLog(
@@ -147,7 +154,53 @@ async function executeJob(job: QueuedJob): Promise<{ ok: boolean; detail: string
       "Queue Worker — Bulk Alert Sync",
       `Invalidated hot caches & synced alerts for ${p.updatedExamCode || "all exams"}.`
     );
+
+    if (Array.isArray(p.studentRecipients) && p.studentRecipients.length > 0) {
+      await Promise.allSettled(
+        p.studentRecipients.map((recipient) =>
+          sendGoogleScriptStudentEmail({
+            email: recipient.email,
+            name: recipient.name,
+            subject:
+              p.alertSubject ||
+              `[AdmissionSarthi AI] Exam & Counselling Schedule Update (${
+                p.updatedExamCode || "Live Alert"
+              })`,
+            message:
+              p.alertMessage ||
+              `Your exam/counselling deadline schedule (${
+                p.updatedExamCode || "Master Calendar"
+              }) was updated. Log in to review open deadlines and auto-filled drafts.`,
+          })
+        )
+      );
+    }
+
     return { ok: true, detail: "Hot caches invalidated & alerts synced" };
+  }
+
+  if (job.jobType === "student_email_alert") {
+    const p = job.payload as {
+      sarthiApplicationId?: string;
+      email?: string;
+      name?: string;
+      subject?: string;
+      message?: string;
+    };
+    const delivery = await sendGoogleScriptStudentEmail({
+      email: p.email ?? "",
+      name: p.name ?? "Student",
+      subject:
+        p.subject ||
+        `[AdmissionSarthi AI • ${p.sarthiApplicationId || "Alert"}] Live Admission Update`,
+      message:
+        p.message ||
+        "You have a new update in your AdmissionSarthi AI My Live Alerts drawer.",
+    });
+    return {
+      ok: true,
+      detail: `Student email webhook status: ${delivery.status} (${p.email || "no-email"})`,
+    };
   }
 
   return { ok: true, detail: "No-op" };
