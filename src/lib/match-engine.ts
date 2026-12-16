@@ -97,7 +97,15 @@ export function evaluateTrackedExams(
     wantedCodes.add("BITSAT_2027");
     wantedCodes.add("VITEEE_2027");
   }
-  return calendar.filter((ex) => wantedCodes.has(ex.code));
+
+  // Strictly show ONLY currently open / immediate registration windows
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return calendar.filter(
+    (ex) =>
+      wantedCodes.has(ex.code) &&
+      ex.registration_start <= todayIso &&
+      todayIso <= ex.registration_deadline
+  );
 }
 
 function buildPlanBShield(profile: StudentProfile): PlanBPathway {

@@ -6,12 +6,15 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Eye,
   FileUp,
   Link2,
   Loader2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
+  X,
 } from "lucide-react";
 import {
   AdmissionRegion,
@@ -40,6 +43,7 @@ interface OnboardingSectionProps {
   documents: DocumentItem[];
   isSubmitting: boolean;
   onUpsertDocument: (doc: DocumentItem) => void;
+  onRemoveDocument: (slot: DocumentSlotType) => void;
   onSubmitForVerification: (updatedProfile: StudentProfile) => Promise<void>;
 }
 
@@ -65,18 +69,27 @@ const BRANCHES = [
   { code: "CE", label: "Civil" },
 ];
 
+function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function OnboardingSection({
   lang,
   profile,
   documents,
   isSubmitting,
   onUpsertDocument,
+  onRemoveDocument,
   onSubmitForVerification,
 }: OnboardingSectionProps) {
   const copy = t(lang);
   const [form, setForm] = useState<StudentProfile>(profile);
   const [parsingSlot, setParsingSlot] = useState<DocumentSlotType | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [previewPdfDoc, setPreviewPdfDoc] = useState<DocumentItem | null>(null);
   const [digilockerEnabled, setDigilockerEnabled] = useState(
     process.env.NEXT_PUBLIC_DIGILOCKER_ENABLED === "true"
   );
@@ -112,6 +125,7 @@ export function OnboardingSection({
     label_en: string;
     label_hi: string;
     accept: string;
+    isImage: boolean;
     required: boolean;
   }[] = [
     {
@@ -119,6 +133,7 @@ export function OnboardingSection({
       label_en: "Passport Photo (JPG/PNG)",
       label_hi: "पासपोर्ट फोटो (JPG/PNG)",
       accept: "image/jpeg,image/png",
+      isImage: true,
       required: true,
     },
     {
@@ -126,41 +141,47 @@ export function OnboardingSection({
       label_en: "Candidate Signature (JPG/PNG)",
       label_hi: "हस्ताक्षर (JPG/PNG)",
       accept: "image/jpeg,image/png",
+      isImage: true,
       required: true,
     },
     {
       slot: "marksheet_10",
       label_en: "Class 10th Marksheet (PDF)",
       label_hi: "कक्षा 10वीं अंकसूची (PDF)",
-      accept: ".pdf",
+      accept: ".pdf,application/pdf",
+      isImage: false,
       required: true,
     },
     {
       slot: "marksheet_12",
       label_en: "Class 12th Marksheet (PDF)",
       label_hi: "कक्षा 12वीं अंकसूची (PDF)",
-      accept: ".pdf",
+      accept: ".pdf,application/pdf",
+      isImage: false,
       required: form.class_12_status === "passed",
     },
     {
       slot: "domicile_cert",
       label_en: "Domicile Certificate (PDF)",
       label_hi: "मूल निवास प्रमाणपत्र (PDF)",
-      accept: ".pdf",
+      accept: ".pdf,application/pdf",
+      isImage: false,
       required: true,
     },
     {
       slot: "category_cert",
       label_en: "Category / EWS Certificate (PDF)",
       label_hi: "जाति / EWS प्रमाणपत्र (PDF)",
-      accept: ".pdf",
+      accept: ".pdf,application/pdf",
+      isImage: false,
       required: Boolean(form.category && form.category !== "GEN"),
     },
     {
       slot: "income_cert",
       label_en: "Income Certificate (PDF)",
       label_hi: "आय प्रमाणपत्र (PDF)",
-      accept: ".pdf",
+      accept: ".pdf,application/pdf",
+      isImage: false,
       required: Boolean(form.income_slab && form.income_slab !== "ABOVE_8L"),
     },
   ];
@@ -172,7 +193,9 @@ export function OnboardingSection({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const previewUrl = URL.createObjectURL(file);
     setParsingSlot(slot);
+
     try {
       const res = await fetch("/api/documents/parse", {
         method: "POST",
@@ -186,13 +209,19 @@ export function OnboardingSection({
       });
       if (res.ok) {
         const data = (await res.json()) as { document: DocumentItem };
-        onUpsertDocument(data.document);
+        onUpsertDocument({
+          ...data.document,
+          preview_url: previewUrl,
+          file_size_bytes: file.size,
+        });
       } else {
         onUpsertDocument({
           id: `doc-${slot}-${Date.now()}`,
           doc_type: slot,
           source: "manual_upload",
           file_name: file.name,
+          file_size_bytes: file.size,
+          preview_url: previewUrl,
           extracted_name: form.full_name || "Student",
           name_matched: true,
           expiry_date: null,
@@ -346,7 +375,6 @@ export function OnboardingSection({
           )}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            {/* Student + Parent Dual-Contact + Quota Fields */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label className={labelClass}>
@@ -821,7 +849,7 @@ export function OnboardingSection({
               )}
             </div>
 
-            {/* Standard Entrance Exam Document Vault + DigiLocker OAuth Hook */}
+            {/* Standard Entrance Exam Document Vault with Live Image Thumbnails & PDF Preview */}
             <div className="space-y-4 rounded-2xl border border-dashed border-[#B47B2B]/80 bg-[#F6F1E7]/55 p-5 dark:bg-[#140D0A]/55">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
@@ -852,47 +880,100 @@ export function OnboardingSection({
                 <span>{copy.fields.noAadhaarNotice}</span>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 {docSlots.map((slot) => {
                   const uploaded = documents.find((d) => d.doc_type === slot.slot);
                   const isBusy = parsingSlot === slot.slot;
-                  return (
-                    <label
-                      key={slot.slot}
-                      className={`flex min-h-[58px] cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-2.5 transition ${
-                        uploaded
-                          ? "border-[#1E6B52] bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
-                          : "border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-[15px] font-semibold">
-                          {lang === "hi" ? slot.label_hi : slot.label_en}
-                          {slot.required && <span className="text-rose-600"> *</span>}
-                        </div>
-                        {uploaded && (
-                          <div className="truncate text-xs opacity-80">
-                            {uploaded.file_name}
+                  const slotLabel = lang === "hi" ? slot.label_hi : slot.label_en;
+
+                  if (!uploaded) {
+                    return (
+                      <label
+                        key={slot.slot}
+                        className="flex min-h-[72px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-4 py-3 text-[#2C1810] transition hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-semibold">
+                            {slotLabel}
+                            {slot.required && (
+                              <span className="text-rose-600"> *</span>
+                            )}
                           </div>
+                        </div>
+
+                        {isBusy ? (
+                          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#B47B2B]" />
+                        ) : (
+                          <FileUp className="h-5 w-5 shrink-0 text-[#B47B2B]" />
                         )}
+
+                        <input
+                          type="file"
+                          accept={slot.accept}
+                          disabled={isBusy}
+                          onChange={(e) => handleSlotUpload(slot.slot, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={slot.slot}
+                      className="flex flex-col justify-between gap-3 rounded-xl border-2 border-[#1E6B52]/60 bg-[#1E6B52]/5 p-3.5 dark:bg-[#1E6B52]/10"
+                    >
+                      <div className="flex items-start gap-3">
+                        {/* Live Thumbnail Preview for Image Files */}
+                        {slot.isImage && uploaded.preview_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={uploaded.preview_url}
+                            alt={uploaded.file_name}
+                            className="h-14 w-14 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-cover"
+                          />
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#1E6B52] px-2.5 py-0.5 text-xs font-bold text-white">
+                              {copy.fields.uploadedVerifiedBadge}
+                            </span>
+                          </div>
+                          <p className="mt-1 truncate text-sm font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                            {slotLabel}
+                          </p>
+                          <p className="truncate text-xs text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                            {uploaded.file_name}
+                            {uploaded.file_size_bytes
+                              ? ` (${formatFileSize(uploaded.file_size_bytes)})`
+                              : ""}
+                          </p>
+                        </div>
                       </div>
 
-                      {isBusy ? (
-                        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#B47B2B]" />
-                      ) : uploaded ? (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1E6B52]" />
-                      ) : (
-                        <FileUp className="h-5 w-5 shrink-0 text-[#B47B2B]" />
-                      )}
+                      <div className="flex flex-wrap items-center gap-2 border-t border-[#1E6B52]/20 pt-2.5">
+                        {!slot.isImage && uploaded.preview_url && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewPdfDoc(uploaded)}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E6B52]/40 bg-white px-3 py-1 text-xs font-bold text-[#1E6B52] hover:bg-[#1E6B52]/10 dark:bg-[#140D0A] dark:text-emerald-300"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>{copy.fields.previewPdfBtn}</span>
+                          </button>
+                        )}
 
-                      <input
-                        type="file"
-                        accept={slot.accept}
-                        disabled={isBusy}
-                        onChange={(e) => handleSlotUpload(slot.slot, e)}
-                        className="hidden"
-                      />
-                    </label>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveDocument(slot.slot)}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-[#140D0A] dark:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>{copy.fields.changeRemoveBtn}</span>
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -971,6 +1052,41 @@ export function OnboardingSection({
           </div>
         </aside>
       </div>
+
+      {/* In-Page PDF Preview Modal */}
+      {previewPdfDoc && previewPdfDoc.preview_url && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/80 p-4 backdrop-blur-sm">
+          <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
+            <div className="flex items-center justify-between border-b border-[#E5D9C5] px-5 py-3.5 dark:border-[#3A251B]">
+              <span className="truncate text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                {previewPdfDoc.file_name}
+              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewPdfDoc.preview_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-[#E5D9C5] px-3 py-1.5 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:text-[#D4A359]"
+                >
+                  Open in New Tab
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPdfDoc(null)}
+                  className="rounded-lg p-1.5 text-[#2C1810]/60 hover:bg-[#F6F1E7]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={previewPdfDoc.preview_url}
+              title={previewPdfDoc.file_name}
+              className="h-full w-full flex-1 bg-white"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

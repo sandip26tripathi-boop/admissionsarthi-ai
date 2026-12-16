@@ -100,8 +100,22 @@ export default function AdmissionSarthiPage() {
 
   const handleUpsertDocument = (doc: DocumentItem) => {
     setDocuments((prev) => {
+      const existing = prev.find((d) => d.doc_type === doc.doc_type);
+      if (existing?.preview_url && existing.preview_url !== doc.preview_url) {
+        URL.revokeObjectURL(existing.preview_url);
+      }
       const others = prev.filter((d) => d.doc_type !== doc.doc_type);
       return [doc, ...others];
+    });
+  };
+
+  const handleRemoveDocument = (slot: DocumentItem["doc_type"]) => {
+    setDocuments((prev) => {
+      const existing = prev.find((d) => d.doc_type === slot);
+      if (existing?.preview_url) {
+        URL.revokeObjectURL(existing.preview_url);
+      }
+      return prev.filter((d) => d.doc_type !== slot);
     });
   };
 
@@ -318,6 +332,7 @@ export default function AdmissionSarthiPage() {
             documents={documents}
             isSubmitting={isSubmitting}
             onUpsertDocument={handleUpsertDocument}
+            onRemoveDocument={handleRemoveDocument}
             onSubmitForVerification={handleSubmitForm}
           />
         ) : admissionResult.mode === "exam_prep" ? (

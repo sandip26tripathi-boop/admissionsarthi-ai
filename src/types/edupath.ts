@@ -56,6 +56,8 @@ export interface DocumentItem {
   doc_type: DocumentSlotType;
   source: "digilocker_pdf" | "digilocker_oauth" | "manual_upload";
   file_name: string;
+  file_size_bytes?: number;
+  preview_url?: string;
   extracted_name: string;
   name_matched: boolean;
   expiry_date: string | null;
@@ -73,6 +75,7 @@ export interface ExamCalendarEntry {
   name_en: string;
   name_hi: string;
   conducting_body: string;
+  registration_start: string;
   registration_deadline: string;
   exam_date: string;
   exam_fee_gen: number;
