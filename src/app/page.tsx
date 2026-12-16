@@ -30,7 +30,6 @@ import { FaqAccordion } from "@/components/FaqAccordion";
 import { Footer } from "@/components/Footer";
 import { AiHelpChatbot } from "@/components/AiHelpChatbot";
 import { LiveAlertsDrawer } from "@/components/LiveAlertsDrawer";
-import { PricingSection } from "@/components/PricingSection";
 
 const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v2";
 const AUTOSAVE_KEY = "sarthi_autosave_v3";
@@ -49,6 +48,12 @@ export default function AdmissionSarthiPage() {
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
+  const [wizardStepHint, setWizardStepHint] = useState<1 | 2 | 3 | undefined>(
+    undefined
+  );
+  const [draftApplicationId, setDraftApplicationId] = useState<string>(
+    `SARTHI-${new Date().getFullYear() + 1}-${Math.floor(1000 + Math.random() * 9000)}`
+  );
   const [paymentReceipt, setPaymentReceipt] = useState<PaymentReceiptRecord | null>(
     null
   );
@@ -121,14 +126,15 @@ export default function AdmissionSarthiPage() {
         if (!raw) return;
         const parsed = JSON.parse(raw) as {
           student: StudentProfile;
-          admissionResult: AutoAdmissionResult;
         };
-        if (parsed?.student && parsed?.admissionResult && verifiedEmail) {
-          setStudent(parsed.student);
-          setAdmissionResult(parsed.admissionResult);
+        if (parsed?.student && verifiedEmail) {
+          setStudent({
+            ...parsed.student,
+            email: parsed.student.email || verifiedEmail,
+          });
           setShowAuthModal(false);
+          setWizardStepHint(3);
           sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-          setShowPaymentModal(true);
         }
       } catch {
         // Ignore corrupt session draft
@@ -222,6 +228,42 @@ export default function AdmissionSarthiPage() {
 
   const handleSubmitForm = async (updatedProfile: StudentProfile) => {
     setStudent(updatedProfile);
+
+    // Phase 1: Require Gmail Sign-In first to save verified draft
+    if (!userEmail) {
+      try {
+        sessionStorage.setItem(
+          DRAFT_STORAGE_KEY,
+          JSON.stringify({ student: updatedProfile })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      setShowAuthModal(true);
+      return;
+    }
+
+    // Phase 2: Signed in with Gmail -> Open Pre-Submission ₹299 Activation/Payment Modal
+    setShowPaymentModal(true);
+  };
+
+  const handleAuthVerified = (email: string) => {
+    setUserEmail(email);
+    setStudent((prev) => (prev.email ? prev : { ...prev, email }));
+    setShowAuthModal(false);
+    setWizardStepHint(3);
+    try {
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      localStorage.removeItem(AUTOSAVE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
+  // Phase 3: Triggered ONLY after Preview Activation or Live Payment succeeds
+  const handlePaymentComplete = async (receipt?: PaymentReceiptRecord) => {
+    if (receipt) setPaymentReceipt(receipt);
+    setShowPaymentModal(false);
     setIsSubmitting(true);
 
     try {
@@ -229,23 +271,23 @@ export default function AdmissionSarthiPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profile: updatedProfile,
+          profile: student,
           docsCount: Math.max(
             documents.length,
-            updatedProfile.digilocker_fetched ? 1 : 0
+            student.digilocker_fetched ? 1 : 0
           ),
         }),
       });
 
       const result: AutoAdmissionResult = res.ok
         ? ((await res.json()) as AutoAdmissionResult)
-        : computeAutoAdmissionResult(updatedProfile);
+        : computeAutoAdmissionResult(student);
 
       setAdmissionResult(result);
 
       await triggerMilestoneAlert(
         "Profile Activated",
-        updatedProfile,
+        student,
         result,
         `Profile activated under ${result.sarthiApplicationId}.`
       );
@@ -253,7 +295,7 @@ export default function AdmissionSarthiPage() {
       if (result.mode === "exam_prep") {
         await triggerMilestoneAlert(
           "Exam Form Ready for Agree/Skip",
-          updatedProfile,
+          student,
           result,
           `${result.trackedExams.length} exam application drafts prepared for Agree/Skip review.`
         );
@@ -262,62 +304,31 @@ export default function AdmissionSarthiPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            sarthiApplicationId: result.sarthiApplicationId,
             collegeId: result.top5[0].id,
+            collegeName: result.top5[0].short_name,
             recipientEmail: result.top5[0].admission_email,
-            subject: `Auto-Admission & Quota Verification (${result.sarthiApplicationId}) — ${updatedProfile.full_name}`,
+            subject: `Auto-Admission & Quota Verification (${result.sarthiApplicationId}) — ${student.full_name}`,
             body: `Verified profile submitted for ${result.top5[0].branch_name} (${result.top5[0].quota_applied}).`,
           }),
         }).catch(() => null);
       }
 
-      if (!userEmail) {
-        try {
-          sessionStorage.setItem(
-            DRAFT_STORAGE_KEY,
-            JSON.stringify({ student: updatedProfile, admissionResult: result })
-          );
-        } catch {
-          // Ignore storage errors
-        }
-        setShowAuthModal(true);
-      } else {
-        setShowPaymentModal(true);
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleAuthVerified = (email: string) => {
-    setUserEmail(email);
-    setShowAuthModal(false);
-    try {
-      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-      localStorage.removeItem(AUTOSAVE_KEY);
-    } catch {
-      // Ignore
-    }
-
-    setShowPaymentModal(true);
-  };
-
-  const handlePaymentComplete = (receipt?: PaymentReceiptRecord) => {
-    if (receipt) setPaymentReceipt(receipt);
-    setShowPaymentModal(false);
-    setFunnelStage("result");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-
-    if (admissionResult) {
       void fetch("/api/agents/orchestrate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           milestone: "post_gmail_activated",
-          sarthiApplicationId: admissionResult.sarthiApplicationId,
+          sarthiApplicationId: result.sarthiApplicationId,
           student,
           documentsCount: documents.length,
         }),
       }).catch(() => null);
+
+      setFunnelStage("result");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -387,6 +398,10 @@ export default function AdmissionSarthiPage() {
     setAdmissionResult(null);
     setAgreedExamCodes([]);
     setPaymentReceipt(null);
+    setWizardStepHint(1);
+    setDraftApplicationId(
+      `SARTHI-${new Date().getFullYear() + 1}-${Math.floor(1000 + Math.random() * 9000)}`
+    );
     setFunnelStage("form");
     setShowAuthModal(false);
     setShowPaymentModal(false);
@@ -466,6 +481,7 @@ export default function AdmissionSarthiPage() {
             documents={documents}
             userEmail={userEmail}
             isSubmitting={isSubmitting}
+            initialStep={wizardStepHint}
             onUpsertDocument={handleUpsertDocument}
             onRemoveDocument={handleRemoveDocument}
             onSubmitForVerification={handleSubmitForm}
@@ -496,16 +512,6 @@ export default function AdmissionSarthiPage() {
           />
         )}
 
-        <PricingSection
-          lang={lang}
-          onActivateClick={() => {
-            if (admissionResult && userEmail) {
-              setShowPaymentModal(true);
-            } else {
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-          }}
-        />
         <FaqAccordion lang={lang} />
       </main>
 
@@ -534,13 +540,15 @@ export default function AdmissionSarthiPage() {
         />
       )}
 
-      {showPaymentModal && admissionResult && (
+      {showPaymentModal && (
         <PaymentGatewayModal
           lang={lang}
           studentName={student.full_name}
-          studentEmail={student.email}
+          studentEmail={student.email || userEmail || undefined}
           student={student}
-          sarthiApplicationId={admissionResult.sarthiApplicationId}
+          sarthiApplicationId={
+            admissionResult?.sarthiApplicationId ?? draftApplicationId
+          }
           onCancel={() => setShowPaymentModal(false)}
           onPaymentComplete={handlePaymentComplete}
         />

@@ -53,6 +53,7 @@ interface OnboardingSectionProps {
   documents: DocumentItem[];
   userEmail: string | null;
   isSubmitting: boolean;
+  initialStep?: 1 | 2 | 3;
   onUpsertDocument: (doc: DocumentItem) => void;
   onRemoveDocument: (slot: DocumentSlotType) => void;
   onSubmitForVerification: (updatedProfile: StudentProfile) => Promise<void>;
@@ -93,13 +94,20 @@ export function OnboardingSection({
   documents,
   userEmail,
   isSubmitting,
+  initialStep,
   onUpsertDocument,
   onRemoveDocument,
   onSubmitForVerification,
 }: OnboardingSectionProps) {
   const copy = t(lang);
   const [form, setForm] = useState<StudentProfile>(profile);
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(initialStep ?? 1);
+
+  useEffect(() => {
+    if (initialStep) {
+      setWizardStep(initialStep);
+    }
+  }, [initialStep]);
   const [parsingSlot, setParsingSlot] = useState<DocumentSlotType | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [previewPdfDoc, setPreviewPdfDoc] = useState<DocumentItem | null>(null);
@@ -915,6 +923,18 @@ export function OnboardingSection({
                         {label}
                       </button>
                     ))}
+                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
+                      {userEmail ? (
+                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
+                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
+                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
+                        </p>
+                      ) : (
+                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
+                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1046,6 +1066,18 @@ export function OnboardingSection({
                         {label}
                       </button>
                     ))}
+                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
+                      {userEmail ? (
+                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
+                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
+                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
+                        </p>
+                      ) : (
+                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
+                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1074,6 +1106,18 @@ export function OnboardingSection({
                         {label}
                       </button>
                     ))}
+                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
+                      {userEmail ? (
+                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
+                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
+                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
+                        </p>
+                      ) : (
+                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
+                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1504,6 +1548,18 @@ export function OnboardingSection({
                       <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
                         ✓ {documents.filter((d) => d.verification_status === "verified").length} Verified
                       </p>
+                    </div>
+                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
+                      {userEmail ? (
+                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
+                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
+                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
+                        </p>
+                      ) : (
+                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
+                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

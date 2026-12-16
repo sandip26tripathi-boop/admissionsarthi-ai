@@ -62,11 +62,11 @@ export const translations = {
     backToStep1Btn: "← Back to Profile Details",
     nextStepAuthBtn: "Next: Google Sign-In & Submit →",
     backToStep2Btn: "← Back to Document Vault",
-    step3Title: "Step 3: Secure Gmail Verification & Launch Admission Engine",
+    step3Title: "Step 3: Sign in with Google (Gmail) & Final Submit",
     step3Subtitle:
-      "Verify your identity with Google (Gmail) to securely store your AI-verified documents in Supabase and unlock your Priority-Ranked Shortlist.",
-    step3GoogleSubmitBtn: "Continue with Google (Gmail Secure Sign-In) & Submit",
-    step3SignedInSubmitBtn: "Submit Verified Application & Open Shortlist",
+      "First, sign in with Google (Gmail) to save your verified draft. Once signed in, click 'Proceed to Final Submit' to complete activation and launch your dashboard.",
+    step3GoogleSubmitBtn: "Sign in with Google (Gmail) to Save Draft",
+    step3SignedInSubmitBtn: "Proceed to Final Submit",
     verifyingDocLabel: "AI Verifying Content...",
     validationErrors: {
       missingFields:
@@ -388,11 +388,11 @@ export const translations = {
     backToStep1Btn: "← प्रोफाइल विवरण पर वापस जाएं",
     nextStepAuthBtn: "आगे बढ़ें: Google साइन-इन व सबमिट →",
     backToStep2Btn: "← दस्तावेज़ वॉल्ट पर वापस जाएं",
-    step3Title: "चरण 3: सुरक्षित Gmail सत्यापन और आवेदन सबमिट करें",
+    step3Title: "चरण 3: Google (Gmail) लॉगिन व फ़ाइनल सबमिट",
     step3Subtitle:
-      "अपने AI-सत्यापित दस्तावेज़ों को Supabase में सुरक्षित रखने और प्राथमिकता-रैंकिंग शॉर्टलिस्ट खोलने के लिए Google (Gmail) से सत्यापित करें।",
-    step3GoogleSubmitBtn: "Continue with Google (Gmail) व सबमिट करें",
-    step3SignedInSubmitBtn: "सत्यापित आवेदन सबमिट करें और शॉर्टलिस्ट खोलें",
+      "पहले अपना सत्यापित ड्राफ्ट सुरक्षित करने के लिए Google (Gmail) से साइन-इन करें। इसके बाद डैशबोर्ड सक्रिय करने हेतु 'फ़ाइनल सबमिट के लिए आगे बढ़ें' पर क्लिक करें।",
+    step3GoogleSubmitBtn: "ड्राफ्ट सेव करने के लिए Google (Gmail) लॉगिन करें",
+    step3SignedInSubmitBtn: "फ़ाइनल सबमिट के लिए आगे बढ़ें",
     verifyingDocLabel: "AI दस्तावेज़ जांच रहा है...",
     validationErrors: {
       missingFields:

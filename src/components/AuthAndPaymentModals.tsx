@@ -195,13 +195,13 @@ export function PaymentGatewayModal({
               {enablePayment
                 ? copy.badge
                 : lang === "hi"
-                ? "टेस्टिंग प्रीव्यू मोड सक्रिय"
-                : "Testing Preview Mode Active"}
+                ? "प्री-सबमिशन सक्रियण • टेस्टिंग प्रीव्यू मोड"
+                : "Pre-Submission Activation • Testing Preview Mode"}
             </span>
             <h2 className="mt-1 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
               {lang === "hi"
-                ? "ऑल-इनक्लूसिव पूर्ण एडमिशन सहायता"
-                : "All-Inclusive Complete Admission Assistance"}
+                ? `AdmissionSarthi पूर्ण एडमिशन पास (₹${serviceFeeInr} / एकमुश्त)`
+                : `AdmissionSarthi Complete Admission Pass (₹${serviceFeeInr} / One-Time Only)`}
             </h2>
           </div>
           <button
@@ -345,8 +345,12 @@ export function PaymentGatewayModal({
             {processing
               ? copy.processing
               : enablePayment
-              ? `Pay ₹${serviceFeeInr} via Razorpay / UPI`
-              : `Testing Preview Mode: ₹${serviceFeeInr} Fee Waived — Activate Free Now`}
+              ? lang === "hi"
+                ? `₹${serviceFeeInr} भुगतान करें (Razorpay / UPI) व फ़ाइनल सबमिट करें →`
+                : `Pay ₹${serviceFeeInr} via Razorpay / UPI & Final Submit →`
+              : lang === "hi"
+              ? "प्रीव्यू में निःशुल्क सक्रिय करें और फ़ाइनल सबमिट करें →"
+              : "Activate Free in Preview & Final Submit →"}
           </span>
         </button>
       </div>
