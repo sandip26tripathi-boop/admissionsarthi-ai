@@ -3,8 +3,11 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  html,
+  body {
     font-size: 16px;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {

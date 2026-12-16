@@ -6,7 +6,6 @@ import {
   DocumentItem,
   ExamCalendarEntry,
   Language,
-  PaymentReceiptRecord,
   PersonalizedAlertItem,
   StudentProfile,
 } from "@/types/edupath";
@@ -20,10 +19,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { OnboardingSection } from "@/components/OnboardingSection";
-import {
-  GoogleAuthModal,
-  PaymentGatewayModal,
-} from "@/components/AuthAndPaymentModals";
+import { GoogleAuthModal } from "@/components/AuthAndPaymentModals";
 import { ExamPrepDesk } from "@/components/ExamPrepDesk";
 import { CounsellingDesk } from "@/components/CounsellingDesk";
 import { FaqAccordion } from "@/components/FaqAccordion";
@@ -44,18 +40,11 @@ export default function AdmissionSarthiPage() {
     useState<AutoAdmissionResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
   const [wizardStepHint, setWizardStepHint] = useState<1 | 2 | 3 | undefined>(
     undefined
-  );
-  const [draftApplicationId, setDraftApplicationId] = useState<string>(
-    `SARTHI-${new Date().getFullYear() + 1}-${Math.floor(1000 + Math.random() * 9000)}`
-  );
-  const [paymentReceipt, setPaymentReceipt] = useState<PaymentReceiptRecord | null>(
-    null
   );
 
   const copy = t(lang);
@@ -243,8 +232,8 @@ export default function AdmissionSarthiPage() {
       return;
     }
 
-    // Phase 2: Signed in with Gmail -> Open Pre-Submission ₹299 Activation/Payment Modal
-    setShowPaymentModal(true);
+    // Phase 2: Direct Free Final Submission after Gmail Sign-In
+    await executeFreeFinalSubmission(updatedProfile);
   };
 
   const handleAuthVerified = (email: string) => {
@@ -260,10 +249,8 @@ export default function AdmissionSarthiPage() {
     }
   };
 
-  // Phase 3: Triggered ONLY after Preview Activation or Live Payment succeeds
-  const handlePaymentComplete = async (receipt?: PaymentReceiptRecord) => {
-    if (receipt) setPaymentReceipt(receipt);
-    setShowPaymentModal(false);
+  // Instant 100% Free Final Submission & 4-Agent Autonomous Launch
+  const executeFreeFinalSubmission = async (finalProfile: StudentProfile) => {
     setIsSubmitting(true);
 
     try {
@@ -271,23 +258,23 @@ export default function AdmissionSarthiPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profile: student,
+          profile: finalProfile,
           docsCount: Math.max(
             documents.length,
-            student.digilocker_fetched ? 1 : 0
+            finalProfile.digilocker_fetched ? 1 : 0
           ),
         }),
       });
 
       const result: AutoAdmissionResult = res.ok
         ? ((await res.json()) as AutoAdmissionResult)
-        : computeAutoAdmissionResult(student);
+        : computeAutoAdmissionResult(finalProfile);
 
       setAdmissionResult(result);
 
       await triggerMilestoneAlert(
         "Profile Activated",
-        student,
+        finalProfile,
         result,
         `Profile activated under ${result.sarthiApplicationId}.`
       );
@@ -295,7 +282,7 @@ export default function AdmissionSarthiPage() {
       if (result.mode === "exam_prep") {
         await triggerMilestoneAlert(
           "Exam Form Ready for Agree/Skip",
-          student,
+          finalProfile,
           result,
           `${result.trackedExams.length} exam application drafts prepared for Agree/Skip review.`
         );
@@ -308,7 +295,7 @@ export default function AdmissionSarthiPage() {
             collegeId: result.top5[0].id,
             collegeName: result.top5[0].short_name,
             recipientEmail: result.top5[0].admission_email,
-            subject: `Auto-Admission & Quota Verification (${result.sarthiApplicationId}) — ${student.full_name}`,
+            subject: `Auto-Admission & Quota Verification (${result.sarthiApplicationId}) — ${finalProfile.full_name}`,
             body: `Verified profile submitted for ${result.top5[0].branch_name} (${result.top5[0].quota_applied}).`,
           }),
         }).catch(() => null);
@@ -320,7 +307,7 @@ export default function AdmissionSarthiPage() {
         body: JSON.stringify({
           milestone: "post_gmail_activated",
           sarthiApplicationId: result.sarthiApplicationId,
-          student,
+          student: finalProfile,
           documentsCount: documents.length,
         }),
       }).catch(() => null);
@@ -397,14 +384,9 @@ export default function AdmissionSarthiPage() {
     setDocuments([]);
     setAdmissionResult(null);
     setAgreedExamCodes([]);
-    setPaymentReceipt(null);
     setWizardStepHint(1);
-    setDraftApplicationId(
-      `SARTHI-${new Date().getFullYear() + 1}-${Math.floor(1000 + Math.random() * 9000)}`
-    );
     setFunnelStage("form");
     setShowAuthModal(false);
-    setShowPaymentModal(false);
     setWipeToast(true);
     setTimeout(() => setWipeToast(false), 4500);
   };
@@ -412,7 +394,6 @@ export default function AdmissionSarthiPage() {
   const handleGoHome = () => {
     setFunnelStage("form");
     setShowAuthModal(false);
-    setShowPaymentModal(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -496,7 +477,6 @@ export default function AdmissionSarthiPage() {
             onUpdateAgreedCodes={setAgreedExamCodes}
             onResultFetched={handleRollResultFetched}
             onBackToHome={handleGoHome}
-            paymentReceipt={paymentReceipt}
             onWipeData={handleWipeData}
           />
         ) : (
@@ -507,7 +487,6 @@ export default function AdmissionSarthiPage() {
             result={admissionResult}
             onUpdateContactOrDocs={handleUpdateContactOrDocs}
             onBackToHome={handleGoHome}
-            paymentReceipt={paymentReceipt}
             onWipeData={handleWipeData}
           />
         )}
@@ -537,20 +516,6 @@ export default function AdmissionSarthiPage() {
           studentEmail={student.email}
           onClose={() => setShowAuthModal(false)}
           onVerifiedEmail={handleAuthVerified}
-        />
-      )}
-
-      {showPaymentModal && (
-        <PaymentGatewayModal
-          lang={lang}
-          studentName={student.full_name}
-          studentEmail={student.email || userEmail || undefined}
-          student={student}
-          sarthiApplicationId={
-            admissionResult?.sarthiApplicationId ?? draftApplicationId
-          }
-          onCancel={() => setShowPaymentModal(false)}
-          onPaymentComplete={handlePaymentComplete}
         />
       )}
     </div>

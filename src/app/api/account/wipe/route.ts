@@ -42,7 +42,6 @@ export async function POST(req: NextRequest) {
           admin.from("college_communications").delete().eq("sarthi_application_id", body.sarthiApplicationId),
         ]);
         await cacheDel(`alerts:logs:${body.sarthiApplicationId}`);
-        await cacheDel(`payment:receipt:${body.sarthiApplicationId}`);
         supabaseWiped = true;
       }
     }

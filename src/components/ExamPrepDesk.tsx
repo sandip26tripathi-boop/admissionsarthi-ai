@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   ClipboardList,
   ExternalLink,
-  FileDown,
   Info,
   Loader2,
   SearchCheck,
@@ -23,13 +22,11 @@ import {
   DocumentItem,
   ExamCalendarEntry,
   Language,
-  PaymentReceiptRecord,
   ResultStatus,
   StudentProfile,
   SubmittedApplicationRecord,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
-import { downloadPaymentReceiptPdf } from "@/lib/pdf-generator";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
 import {
   SakhiShieldBanner,
@@ -53,7 +50,6 @@ interface ExamPrepDeskProps {
   onUpdateAgreedCodes: (codes: string[]) => void;
   onResultFetched: (percentile: number, crlRank: number) => Promise<void>;
   onBackToHome: () => void;
-  paymentReceipt?: PaymentReceiptRecord | null;
   onWipeData?: () => Promise<void>;
 }
 
@@ -66,7 +62,6 @@ export function ExamPrepDesk({
   onUpdateAgreedCodes,
   onResultFetched,
   onBackToHome,
-  paymentReceipt,
   onWipeData,
 }: ExamPrepDeskProps) {
   const rootCopy = t(lang);
@@ -565,31 +560,6 @@ export function ExamPrepDesk({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const fallbackReceipt: PaymentReceiptRecord = paymentReceipt ?? {
-                  receipt_number: `PREV-${result.sarthiApplicationId}`,
-                  transaction_id: `PREV-${result.sarthiApplicationId}`,
-                  sarthi_application_id: result.sarthiApplicationId,
-                  student_name: student.full_name,
-                  student_email: student.email,
-                  plan_name: "AdmissionSarthi Complete Admission Assistance",
-                  amount_inr: 0,
-                  gst_included_inr: 0,
-                  payment_method: "Testing Preview Waiver (₹299 Waived)",
-                  mode: "testing_preview",
-                  status: "preview_waived",
-                  issued_at: new Date().toISOString(),
-                };
-                downloadPaymentReceiptPdf(student, fallbackReceipt);
-              }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-[#D4A359] hover:bg-white/20"
-            >
-              <FileDown className="h-4 w-4" />
-              <span>{lang === "hi" ? "रसीद PDF" : "Receipt PDF"}</span>
-            </button>
-
             <button
               type="button"
               onClick={() => setShowLogsModal(true)}

@@ -22,15 +22,6 @@ export function getPublicSupabaseEnv() {
   };
 }
 
-export function getPublicPaymentConfig() {
-  const rawFee = Number(process.env.NEXT_PUBLIC_SERVICE_FEE_INR ?? "299");
-  return {
-    enablePayment: process.env.NEXT_PUBLIC_ENABLE_PAYMENT === "true",
-    razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "",
-    serviceFeeInr: Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 299,
-  };
-}
-
 export function getDatabasePoolingConfig() {
   const databaseUrl = process.env.DATABASE_URL ?? "";
   const poolerUrl = process.env.SUPABASE_POOLER_URL ?? databaseUrl;
@@ -87,8 +78,6 @@ export function getServerEnv() {
     resendFromEmail:
       process.env.RESEND_FROM_EMAIL ?? "admissions@admissionsarthi.in",
     whatsappWebhookUrl: process.env.WHATSAPP_WEBHOOK_URL ?? "",
-    razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "",
-    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
     appUrl:
       process.env.NEXT_PUBLIC_APP_URL ?? "https://admissionsarthi-ai.vercel.app",
   };

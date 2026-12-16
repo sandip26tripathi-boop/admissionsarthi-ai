@@ -923,18 +923,6 @@ export function OnboardingSection({
                         {label}
                       </button>
                     ))}
-                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
-                      {userEmail ? (
-                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
-                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
-                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
-                        </p>
-                      ) : (
-                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
-                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
-                        </p>
-                      )}
-                    </div>
                   </div>
                 </div>
 
@@ -1066,18 +1054,6 @@ export function OnboardingSection({
                         {label}
                       </button>
                     ))}
-                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
-                      {userEmail ? (
-                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
-                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
-                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
-                        </p>
-                      ) : (
-                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
-                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
-                        </p>
-                      )}
-                    </div>
                   </div>
                 </div>
 
@@ -1106,18 +1082,6 @@ export function OnboardingSection({
                         {label}
                       </button>
                     ))}
-                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
-                      {userEmail ? (
-                        <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
-                          ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
-                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
-                        </p>
-                      ) : (
-                        <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
-                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
-                        </p>
-                      )}
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1549,15 +1513,15 @@ export function OnboardingSection({
                         ✓ {documents.filter((d) => d.verification_status === "verified").length} Verified
                       </p>
                     </div>
-                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
+                    <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm sm:col-span-2 dark:border-[#3A251B] dark:bg-[#140D0A]">
                       {userEmail ? (
                         <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
                           ✓ Signed in with Google ({userEmail}) — Verified draft saved. Click &quot;
-                          {copy.step3SignedInSubmitBtn}&quot; below to open Activation &amp; Final Submit.
+                          {copy.step3SignedInSubmitBtn}&quot; below to save to Supabase, launch 4 AI agents, and open your 100% Free dashboard.
                         </p>
                       ) : (
                         <p className="font-semibold text-[#2C1810] dark:text-[#D4A359]">
-                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Proceed to Final Submit &amp; Launch 4 AI Agents.
+                          1. Sign in with Google (Gmail) first to save your verified draft → 2. Click &quot;{copy.step3SignedInSubmitBtn}&quot; to unlock your 100% Free dashboard.
                         </p>
                       )}
                     </div>

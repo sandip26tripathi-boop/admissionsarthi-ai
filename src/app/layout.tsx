@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     template: "%s | AdmissionSarthi AI",
   },
   description:
-    "Submit your details once. AdmissionSarthi AI silently fills your forms, builds your counselling choices, secures your engineering seat, and alerts you only for final fee payment & confirmation.",
+    "100% Free for Students — Submit your details once. AdmissionSarthi AI silently prepares exam forms, unlocks TFW/MMVY/Sakhi scholarships, and builds counselling choices.",
   keywords: [
     "AdmissionSarthi AI",
     "Autonomous College Admission",
@@ -93,7 +93,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen antialiased selection:bg-[#C59B27]/25">
+      <body className="min-h-screen overflow-x-hidden antialiased selection:bg-[#C59B27]/25">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchemas) }}

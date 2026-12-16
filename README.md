@@ -2,7 +2,7 @@
 
 Autonomous Class 12th PCM / JEE Engineering Admission Engine built with **Next.js App Router**, **Tailwind CSS**, **Supabase (PostgreSQL + Auth + Storage)**, **Upstash Redis**, and a **Multi-Provider AI Failover Router** (`Groq -> Gemini -> OpenRouter`).
 
-- **Theme & UX:** Warm Sandalwood (`#F6F1E7`) & Deep Espresso Brown (`#2C1810`), 100% self-service AI support, single all-inclusive **₹299 one-time plan** (testing preview waiver toggle via `NEXT_PUBLIC_ENABLE_PAYMENT=false`).
+- **Theme & UX:** Warm Sandalwood (`#F6F1E7`) & Deep Espresso Brown (`#2C1810`), 100% Free for students, and 100% self-service AI support.
 - **Conceptualized & Developed by:** Sandeep K. Tripathi (Senior Educator & Researcher) — `ask.sandeepktripathi@gmail.com` | `+91 9039757766`.
 
 ---
@@ -53,10 +53,9 @@ Add the following variables in `.env.local` (local dev) and **Vercel Project Set
 - [ ] `QSTASH_TOKEN` — *(Optional)* Upstash QStash token for durable retries
 - [ ] `CRON_SECRET` — *(Optional)* Bearer secret for `/api/workers/process-queue` Vercel Cron
 
-### Payments, Outreach & Public Config
-- [ ] `NEXT_PUBLIC_ENABLE_PAYMENT` — Keep `false` during testing waiver; flip to `true` for live ₹299 Razorpay/UPI checkout
-- [ ] `NEXT_PUBLIC_SERVICE_FEE_INR` — Default `299`
+### Outreach & Public Config
 - [ ] `RESEND_API_KEY` — Resend API key for automated college scholarship emails
+- [ ] `NEXT_PUBLIC_APP_URL` — Public site URL (`https://admissionsarthi-ai.vercel.app`)
 
 ---
 

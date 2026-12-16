@@ -18,8 +18,8 @@ export const translations = {
         desc: "Upload PDFs or use the live 'Scan' camera button on marksheets, photos, and signatures. Our AI crops noisy edges, resizes photos/signatures to exact NTA/DTE KB limits, flags March 31 certificate expiry, and protects DPDP privacy (never upload Aadhaar).",
       },
       {
-        title: "3. Google Sign-In & ₹299 All-Inclusive Activation Receipt PDF",
-        desc: "Sign in securely with Google (Gmail) to view the single ₹299 all-inclusive pass (free in Testing Preview Mode). Download your Digital Payment Receipt / Tax Invoice PDF anytime from your dashboard.",
+        title: "3. Google Sign-In & Instant Free Final Submit",
+        desc: "Sign in securely with Google (Gmail) and click 'Confirm & Final Submit'. AdmissionSarthi AI is 100% Free for students—your profile saves to Supabase, launches 4 autonomous AI agents, and unlocks your dashboard immediately.",
       },
       {
         title: "4. Official Portal Agree/Skip, Auto-Fill & Roll No. Sync",
@@ -62,11 +62,11 @@ export const translations = {
     backToStep1Btn: "← Back to Profile Details",
     nextStepAuthBtn: "Next: Google Sign-In & Submit →",
     backToStep2Btn: "← Back to Document Vault",
-    step3Title: "Step 3: Sign in with Google (Gmail) & Final Submit",
+    step3Title: "Step 3: Google Sign-In & Instant Free Final Submit",
     step3Subtitle:
-      "First, sign in with Google (Gmail) to save your verified draft. Once signed in, click 'Proceed to Final Submit' to complete activation and launch your dashboard.",
+      "First, sign in with Google (Gmail) to save your verified draft. Once signed in, click 'Confirm & Final Submit' to launch our 4 autonomous AI agents and open your dashboard—100% Free.",
     step3GoogleSubmitBtn: "Sign in with Google (Gmail) to Save Draft",
-    step3SignedInSubmitBtn: "Proceed to Final Submit",
+    step3SignedInSubmitBtn: "Confirm & Final Submit",
     verifyingDocLabel: "AI Verifying Content...",
     validationErrors: {
       missingFields:
@@ -144,19 +144,6 @@ export const translations = {
       googleBtn: "Continue with Google (Gmail)",
       fallbackBtn: "Verify with Submitted Email & Continue",
       close: "Back to Form",
-    },
-    paymentModal: {
-      badge: "Official Razorpay-Ready Checkout",
-      title: "Autonomous Admission & Seat-Lock Processing",
-      appId: "Sarthi Application ID",
-      candidate: "Candidate",
-      planName: "Autonomous Admission & Seat-Lock Processing Fee",
-      amount: "₹299",
-      methodLabel: "Select Payment Method",
-      methods: ["UPI / QR (GPay, PhonePe)", "Debit / Credit Card", "NetBanking"],
-      payBtn: "Complete Secure Payment (₹299)",
-      processing: "Confirming Payment...",
-      cancel: "Cancel",
     },
     examDesk: {
       badge: "Mode A • Open National & University Applications",
@@ -344,8 +331,8 @@ export const translations = {
         desc: "दस्तावेज़ अपलोड करें या सीधे 'Scan' कैमरा बटन से फ़ोटो खींचें। AI स्वतः किनारे क्रॉप कर फोटो/हस्ताक्षर को NTA/DTE KB सीमा में बदलता है व 31 मार्च की समाप्ति चेतावनी देता है (आधार अपलोड न करें)।",
       },
       {
-        title: "3. Gmail लॉगिन व ₹299 ऑल-इनक्लूसिव पास + रसीद PDF",
-        desc: "Google से लॉगिन कर ₹299 एकमुश्त पैकेज सक्रिय करें (टेस्टिंग प्रीव्यू मोड में पूर्णतः निःशुल्क)। डैशबोर्ड से कभी भी अपनी डिजिटल भुगतान रसीद / टैक्स इनवॉइस PDF डाउनलोड करें।",
+        title: "3. Gmail लॉगिन व तुरंत निःशुल्क फ़ाइनल सबमिट (100% Free)",
+        desc: "Google (Gmail) से लॉगिन करें और 'पुष्टि करें व फ़ाइनल सबमिट करें' पर क्लिक करें। छात्रों के लिए पूरी तरह निःशुल्क—तुरंत 4 AI एजेंट्स सक्रिय होकर आपका डैशबोर्ड खुल जाएगा।",
       },
       {
         title: "4. सक्रिय फॉर्म Agree/Skip, ऑटो-फिल व रोल नंबर सिंक",
@@ -388,11 +375,11 @@ export const translations = {
     backToStep1Btn: "← प्रोफाइल विवरण पर वापस जाएं",
     nextStepAuthBtn: "आगे बढ़ें: Google साइन-इन व सबमिट →",
     backToStep2Btn: "← दस्तावेज़ वॉल्ट पर वापस जाएं",
-    step3Title: "चरण 3: Google (Gmail) लॉगिन व फ़ाइनल सबमिट",
+    step3Title: "चरण 3: Google (Gmail) लॉगिन व तुरंत निःशुल्क फ़ाइनल सबमिट",
     step3Subtitle:
-      "पहले अपना सत्यापित ड्राफ्ट सुरक्षित करने के लिए Google (Gmail) से साइन-इन करें। इसके बाद डैशबोर्ड सक्रिय करने हेतु 'फ़ाइनल सबमिट के लिए आगे बढ़ें' पर क्लिक करें।",
+      "पहले अपना सत्यापित ड्राफ्ट सुरक्षित करने के लिए Google (Gmail) से लॉगिन करें। फिर 'पुष्टि करें व फ़ाइनल सबमिट करें' दबाकर 100% निःशुल्क डैशबोर्ड खोलें।",
     step3GoogleSubmitBtn: "ड्राफ्ट सेव करने के लिए Google (Gmail) लॉगिन करें",
-    step3SignedInSubmitBtn: "फ़ाइनल सबमिट के लिए आगे बढ़ें",
+    step3SignedInSubmitBtn: "पुष्टि करें व फ़ाइनल सबमिट करें",
     verifyingDocLabel: "AI दस्तावेज़ जांच रहा है...",
     validationErrors: {
       missingFields:
@@ -470,19 +457,6 @@ export const translations = {
       googleBtn: "Continue with Google (Gmail)",
       fallbackBtn: "दर्ज ईमेल से सत्यापित कर आगे बढ़ें",
       close: "फॉर्म पर वापस जाएं",
-    },
-    paymentModal: {
-      badge: "आधिकारिक Razorpay-रेडी चेकआउट",
-      title: "स्वायत्त एडमिशन व सीट-लॉक प्रोसेसिंग",
-      appId: "सारथी आवेदन आईडी",
-      candidate: "अभ्यर्थी",
-      planName: "स्वायत्त एडमिशन और सीट-लॉक प्रोसेसिंग शुल्क",
-      amount: "₹299",
-      methodLabel: "भुगतान का माध्यम चुनें",
-      methods: ["UPI / QR (GPay, PhonePe)", "Debit / Credit Card", "NetBanking"],
-      payBtn: "सुरक्षित भुगतान पूरा करें (₹299)",
-      processing: "भुगतान सत्यापित हो रहा है...",
-      cancel: "रद्द करें",
     },
     examDesk: {
       badge: "मोड A • सक्रिय राष्ट्रीय व विश्वविद्यालय आवेदन डेस्क",
