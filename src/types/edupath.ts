@@ -62,7 +62,9 @@ export interface DocumentItem {
   name_matched: boolean;
   expiry_date: string | null;
   is_expired: boolean;
-  verification_status: "verified" | "pending" | "mismatch" | "expired";
+  verification_status: "verified" | "pending" | "mismatch" | "expired" | "invalid_doc";
+  alert_message_en?: string;
+  alert_message_hi?: string;
   extracted_pcm_percent?: number;
   extracted_income_inr?: number;
   extracted_summary_en: string;
@@ -85,6 +87,7 @@ export interface ExamCalendarEntry {
   exam_city_hint: string;
   cutoff_window_note: string;
   official_url: string;
+  priority_rank?: number;
 }
 
 export interface CollegeCatalogItem {
@@ -122,6 +125,7 @@ export interface CollegeCatalogItem {
   nodal_officer_name: string;
   nodal_officer_phone: string;
   campus_image_url: string;
+  official_url?: string;
 }
 
 export interface CollegeMatch extends CollegeCatalogItem {
@@ -199,4 +203,19 @@ export interface AdminAgentLogRecord {
   status: string;
   summary: string;
   created_at: string;
+}
+
+export type ResultStatus = "Awaiting Result" | "Qualified" | "Passed" | "Not Qualified";
+
+export interface SubmittedApplicationRecord {
+  sarthi_application_id: string;
+  exam_code: string;
+  exam_name: string;
+  application_number: string;
+  result_status: ResultStatus;
+  percentile: number | null;
+  rank: number | null;
+  next_step_alert_en?: string;
+  next_step_alert_hi?: string;
+  updated_at: string;
 }

@@ -1,33 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  ArrowLeft,
+  Award,
   BellRing,
   CalendarClock,
-  Check,
   CheckCircle2,
   ClipboardList,
-  Copy,
   ExternalLink,
   Info,
   Loader2,
   SearchCheck,
   SkipForward,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
   AutoAdmissionResult,
   ExamCalendarEntry,
   Language,
+  ResultStatus,
   StudentProfile,
+  SubmittedApplicationRecord,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
+import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
 
 interface ExamPrepDeskProps {
   lang: Language;
   student: StudentProfile;
   result: AutoAdmissionResult;
   onResultFetched: (percentile: number, crlRank: number) => Promise<void>;
+  onBackToHome: () => void;
 }
 
 export function ExamPrepDesk({
@@ -35,12 +40,27 @@ export function ExamPrepDesk({
   student,
   result,
   onResultFetched,
+  onBackToHome,
 }: ExamPrepDeskProps) {
-  const copy = t(lang).examDesk;
-  // Empty initial decisions: never pre-mark exams as "agreed"
-  const [decisions, setDecisions] = useState<Record<string, "agreed" | "skipped">>({});
+  const rootCopy = t(lang);
+  const copy = rootCopy.examDesk;
+  const [decisions, setDecisions] = useState<Record<string, "agreed">>({});
+  const [skippedCodes, setSkippedCodes] = useState<string[]>([]);
   const [summaryExam, setSummaryExam] = useState<ExamCalendarEntry | null>(null);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  // Per-card Submitted Form / Roll Number & Result Tracker states
+  const [appNumberInputs, setAppNumberInputs] = useState<Record<string, string>>({});
+  const [trackedApps, setTrackedApps] = useState<
+    Record<string, SubmittedApplicationRecord>
+  >({});
+  const [savingTrackCode, setSavingTrackCode] = useState<string | null>(null);
+  const [resultStatusInputs, setResultStatusInputs] = useState<
+    Record<string, ResultStatus>
+  >({});
+  const [percentileInputs, setPercentileInputs] = useState<Record<string, string>>({});
+  const [rankInputs, setRankInputs] = useState<Record<string, string>>({});
+
+  // Global quick roll-number unlock card
   const [rollNumber, setRollNumber] = useState("");
   const [selectedExamCode, setSelectedExamCode] = useState(
     result.trackedExams[0]?.code ?? "JEE_MAIN_2027"
@@ -79,12 +99,23 @@ export function ExamPrepDesk({
     official_url: "https://dte.mponline.gov.in/",
   };
 
+  // Priority-ranked visible shortlist (never alphabetical, max 7 items total after skips)
+  const activeExams = useMemo(() => {
+    const visible = result.trackedExams.filter(
+      (ex) => !skippedCodes.includes(ex.code)
+    );
+    return visible.slice(0, 7);
+  }, [result.trackedExams, skippedCodes]);
+
+  const showHomeOutreachCard =
+    student.preferred_region === "home_state" &&
+    !skippedCodes.includes(homeOutreachEntry.code);
+
   const handleAgreeAndProceed = async (exam: ExamCalendarEntry) => {
     const examTitle = lang === "hi" ? exam.name_hi : exam.name_en;
     setDecisions((prev) => ({ ...prev, [exam.code]: "agreed" }));
     setSummaryExam(exam);
 
-    // Simultaneously open the real official exam/university portal in a new tab
     window.open(exam.official_url, "_blank", "noopener,noreferrer");
 
     await Promise.allSettled([
@@ -125,9 +156,21 @@ export function ExamPrepDesk({
 
       const recipients = isMpHomeOutreach
         ? [
-            { id: "lnct-bhopal", email: "admissions@lnct.ac.in", name: "LNCT Group Bhopal" },
-            { id: "medicaps-indore", email: "admissions@medicaps.ac.in", name: "Medicaps University Indore" },
-            { id: "oriental-bhopal", email: "admissions@oriental.ac.in", name: "Oriental Group Bhopal" },
+            {
+              id: "lnct-bhopal",
+              email: "admissions@lnct.ac.in",
+              name: "LNCT Group Bhopal",
+            },
+            {
+              id: "medicaps-indore",
+              email: "admissions@medicaps.ac.in",
+              name: "Medicaps University Indore",
+            },
+            {
+              id: "oriental-bhopal",
+              email: "admissions@oriental.ac.in",
+              name: "Oriental Group Bhopal",
+            },
           ]
         : [
             {
@@ -162,29 +205,17 @@ export function ExamPrepDesk({
             decision: "agreed",
           }),
         }),
-        fetch("/api/notifications/trigger", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sarthiApplicationId: result.sarthiApplicationId,
-            milestone: "Exam Form Ready for Agree/Skip",
-            studentName: student.full_name,
-            studentEmail: student.email,
-            studentPhone: student.phone,
-            parentEmail: student.parent_email,
-            parentPhone: student.parent_phone,
-            details: `Direct AI Seat & Scholarship Outreach emails dispatched to ${recipients.map((r) => r.name).join(", ")}.`,
-          }),
-        }),
       ]);
     } finally {
       setOutreachSending(false);
     }
   };
 
-  const handleSkipExam = async (exam: ExamCalendarEntry) => {
+  const handleSkipOption = async (exam: ExamCalendarEntry) => {
     const examTitle = lang === "hi" ? exam.name_hi : exam.name_en;
-    setDecisions((prev) => ({ ...prev, [exam.code]: "skipped" }));
+    setSkippedCodes((prev) =>
+      prev.includes(exam.code) ? prev : [...prev, exam.code]
+    );
 
     await fetch("/api/exams/decision", {
       method: "POST",
@@ -200,13 +231,52 @@ export function ExamPrepDesk({
     }).catch(() => null);
   };
 
-  const handleCopyValue = async (label: string, value: string) => {
+  const handleSaveRollTracker = async (
+    exam: ExamCalendarEntry,
+    statusOverride?: ResultStatus
+  ) => {
+    const appNo = (appNumberInputs[exam.code] ?? "").trim();
+    if (!appNo) return;
+
+    setSavingTrackCode(exam.code);
     try {
-      await navigator.clipboard.writeText(value);
-      setCopiedField(label);
-      setTimeout(() => setCopiedField(null), 1800);
-    } catch {
-      // Fallback ignored if clipboard blocked
+      const status =
+        statusOverride ??
+        resultStatusInputs[exam.code] ??
+        "Awaiting Result";
+      const pctVal = percentileInputs[exam.code]
+        ? Number(percentileInputs[exam.code])
+        : null;
+      const rankVal = rankInputs[exam.code]
+        ? Number(rankInputs[exam.code])
+        : null;
+
+      const res = await fetch("/api/results/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sarthiApplicationId: result.sarthiApplicationId,
+          studentName: student.full_name,
+          studentEmail: student.email,
+          examCode: exam.code,
+          examName: lang === "hi" ? exam.name_hi : exam.name_en,
+          applicationNumber: appNo,
+          resultStatus: status,
+          percentile: pctVal,
+          rank: rankVal,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          record: SubmittedApplicationRecord;
+        };
+        setTrackedApps((prev) => ({
+          ...prev,
+          [exam.code]: data.record,
+        }));
+      }
+    } finally {
+      setSavingTrackCode(null);
     }
   };
 
@@ -238,31 +308,159 @@ export function ExamPrepDesk({
     }
   };
 
-  const preFilledSummaryRows: [string, string][] = [
-    ["Candidate Name", student.full_name],
-    ["Date of Birth", student.dob],
-    ["Gender", student.gender],
-    ["Student Mobile", student.phone],
-    ["Student Email", student.email],
-    ["Parent Mobile", student.parent_phone],
-    ["Parent Email", student.parent_email],
-    ["Domicile State", student.state],
-    ["Category", student.category],
-    [
-      "Class 12th Status",
-      student.class_12_status === "passed"
-        ? `Passed (${student.pcm_percent ?? 0}% PCM)`
-        : `Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${student.class_12_expected_percent ?? 0}%)`,
-    ],
-    ["Preferred Branches", student.preferred_branches.join(", ")],
-  ];
+  const renderTrackerSection = (exam: ExamCalendarEntry) => {
+    const tracked = trackedApps[exam.code];
+    const isSaving = savingTrackCode === exam.code;
+    const statusVal = resultStatusInputs[exam.code] ?? "Qualified";
+
+    return (
+      <div className="mt-4 space-y-3 rounded-2xl border border-[#1E6B52]/35 bg-[#1E6B52]/5 p-4 dark:bg-[#1E6B52]/10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#1E6B52] dark:text-emerald-300">
+            <BellRing className="h-4 w-4 shrink-0" />
+            <span>{copy.admitCardLabel}</span>
+          </div>
+          {tracked && (
+            <span className="rounded-full bg-[#1E6B52] px-2.5 py-0.5 text-xs font-bold text-white">
+              ✓ {copy.rollSavedBadge}: {tracked.application_number}
+            </span>
+          )}
+        </div>
+
+        {/* Save Submitted Form / Roll Number */}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            placeholder={copy.rollTrackerLabel}
+            value={appNumberInputs[exam.code] ?? ""}
+            onChange={(e) =>
+              setAppNumberInputs((prev) => ({
+                ...prev,
+                [exam.code]: e.target.value,
+              }))
+            }
+            className="min-h-[44px] flex-1 rounded-xl border border-[#E5D9C5] bg-white px-3.5 text-sm text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+          />
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => handleSaveRollTracker(exam, "Awaiting Result")}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#1E6B52] px-4 py-2 text-xs font-bold text-white hover:bg-[#185641] disabled:opacity-60"
+          >
+            {isSaving ? "..." : copy.rollSaveTrackBtn}
+          </button>
+        </div>
+
+        {/* Record Result Status, Percentile & Rank */}
+        {tracked && (
+          <div className="space-y-2.5 border-t border-[#1E6B52]/20 pt-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#2C1810] dark:text-[#D4A359]">
+              {copy.recordResultTitle}
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <select
+                aria-label={copy.resultStatusLabel}
+                value={statusVal}
+                onChange={(e) =>
+                  setResultStatusInputs((prev) => ({
+                    ...prev,
+                    [exam.code]: e.target.value as ResultStatus,
+                  }))
+                }
+                className="min-h-[42px] rounded-xl border border-[#E5D9C5] bg-white px-3 text-xs font-semibold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              >
+                <option value="Qualified">Qualified</option>
+                <option value="Passed">Passed</option>
+                <option value="Not Qualified">Not Qualified</option>
+              </select>
+
+              <input
+                type="number"
+                step="0.01"
+                placeholder={copy.resultPercentileLabel}
+                value={percentileInputs[exam.code] ?? ""}
+                onChange={(e) =>
+                  setPercentileInputs((prev) => ({
+                    ...prev,
+                    [exam.code]: e.target.value,
+                  }))
+                }
+                className="min-h-[42px] rounded-xl border border-[#E5D9C5] bg-white px-3 text-xs text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              />
+
+              <input
+                type="number"
+                placeholder={copy.resultRankLabel}
+                value={rankInputs[exam.code] ?? ""}
+                onChange={(e) =>
+                  setRankInputs((prev) => ({
+                    ...prev,
+                    [exam.code]: e.target.value,
+                  }))
+                }
+                className="min-h-[42px] rounded-xl border border-[#E5D9C5] bg-white px-3 text-xs text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => handleSaveRollTracker(exam, statusVal)}
+              className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#2C1810] px-4 py-1.5 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+            >
+              {copy.recordResultBtn}
+            </button>
+
+            {tracked.next_step_alert_en && (
+              <div className="rounded-xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-3 text-xs leading-relaxed text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]">
+                <div className="flex items-start gap-2 font-bold text-[#B47B2B]">
+                  <Award className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {lang === "hi"
+                      ? tracked.next_step_alert_hi
+                      : tracked.next_step_alert_en}
+                  </span>
+                </div>
+                {(tracked.result_status === "Qualified" ||
+                  tracked.result_status === "Passed") &&
+                  tracked.rank && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onResultFetched(
+                          tracked.percentile ?? 92.5,
+                          tracked.rank ?? 55000
+                        )
+                      }
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#1E6B52] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#185641]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Open Ranked College Shortlist (Mode B)</span>
+                    </button>
+                  )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-7">
-      {/* Header Banner — Zero Premature College Seat Shown */}
+      {/* Top Back to Home Navigation + Banner */}
       <section className="rounded-3xl border border-[#B47B2B]/40 bg-[#2C1810] p-6 text-[#FFFDF9] shadow-lg sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-bold text-[#FFFDF9] transition hover:bg-white/20"
+            >
+              <ArrowLeft className="h-4 w-4 text-[#D4A359]" />
+              <span>{rootCopy.backToHomeBtn.replace("← ", "")}</span>
+            </button>
+
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B47B2B]/25 px-3.5 py-1 text-sm font-bold text-[#D4A359] ring-1 ring-[#B47B2B]/50">
               <CalendarClock className="h-4 w-4" />
               {copy.badge}
@@ -278,7 +476,7 @@ export function ExamPrepDesk({
             className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
           >
             <ClipboardList className="h-4 w-4 text-[#D4A359]" />
-            <span>{t(lang).counsellingDesk.viewLogsBtn}</span>
+            <span>{rootCopy.counsellingDesk.viewLogsBtn}</span>
           </button>
         </div>
 
@@ -290,30 +488,42 @@ export function ExamPrepDesk({
         </p>
       </section>
 
-      {/* Currently Open / Active Exam Card(s) Only */}
+      {/* Priority-Ranked Open Applications Grid (Never Alphabetical + Skip Option) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {result.trackedExams.map((exam) => {
+        {activeExams.map((exam, idx) => {
           const decision = decisions[exam.code];
           const examTitle = lang === "hi" ? exam.name_hi : exam.name_en;
-          const admitText =
-            lang === "hi" ? exam.admit_card_status_hi : exam.admit_card_status_en;
           const fee =
             student.category === "GEN" && student.gender !== "Female"
               ? exam.exam_fee_gen
               : exam.exam_fee_reserved;
+          const rankNumber = idx + 1;
 
           return (
             <div
               key={exam.id}
-              className="flex flex-col justify-between rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]"
+              className="flex flex-col justify-between rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm transition hover:border-[#B47B2B]/60 dark:border-[#3A251B] dark:bg-[#221611]"
             >
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <span className="text-sm font-bold uppercase tracking-wider text-[#B47B2B]">
-                      {exam.conducting_body}
-                    </span>
-                    <h2 className="mt-1 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-3 py-0.5 text-xs font-extrabold ${
+                          rankNumber === 1
+                            ? "bg-[#B47B2B] text-[#140D0A]"
+                            : "bg-[#2C1810] text-[#FFFDF9] dark:bg-[#3A251B]"
+                        }`}
+                      >
+                        {rankNumber === 1
+                          ? copy.rankBestMatchBadge
+                          : `${copy.rankBadgePrefix}${rankNumber}`}
+                      </span>
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
+                        {exam.conducting_body}
+                      </span>
+                    </div>
+                    <h2 className="mt-2 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
                       {examTitle}
                     </h2>
                   </div>
@@ -322,10 +532,6 @@ export function ExamPrepDesk({
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#1E6B52] px-3 py-1 text-xs font-bold text-white">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {copy.agreedTag}
-                    </span>
-                  ) : decision === "skipped" ? (
-                    <span className="rounded-full bg-[#F6F1E7] px-3 py-1 text-xs font-bold text-[#2C1810]/70">
-                      {copy.skippedTag}
                     </span>
                   ) : (
                     <span className="rounded-full border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1 text-xs font-bold text-[#2C1810] dark:bg-[#140D0A] dark:text-[#D4A359]">
@@ -353,15 +559,7 @@ export function ExamPrepDesk({
                   </div>
                 </div>
 
-                {decision === "agreed" && (
-                  <div className="mt-4 rounded-xl border border-[#1E6B52]/30 bg-[#1E6B52]/10 p-3.5 text-[15px] text-[#1E6B52] dark:text-emerald-300">
-                    <div className="flex items-center gap-2 font-bold">
-                      <BellRing className="h-4 w-4 shrink-0" />
-                      <span>{copy.admitCardLabel}</span>
-                    </div>
-                    <p className="mt-1 text-sm">{admitText}</p>
-                  </div>
-                )}
+                {decision === "agreed" && renderTrackerSection(exam)}
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#E5D9C5] pt-4 dark:border-[#3A251B]">
@@ -376,8 +574,8 @@ export function ExamPrepDesk({
 
                 <button
                   type="button"
-                  onClick={() => handleSkipExam(exam)}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-2 text-sm font-semibold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                  onClick={() => handleSkipOption(exam)}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-2 text-sm font-semibold text-[#2C1810] hover:bg-rose-50 hover:text-rose-700 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
                 >
                   <SkipForward className="h-4 w-4" />
                   <span>{copy.skipBtn}</span>
@@ -387,16 +585,21 @@ export function ExamPrepDesk({
           );
         })}
 
-        {/* Dedicated Home State Direct AI Outreach Card (e.g., MP Top Autonomous & Private Institutes) */}
-        {student.preferred_region === "home_state" && (
+        {/* Dedicated Home State Direct AI Outreach Card */}
+        {showHomeOutreachCard && (
           <div className="flex flex-col justify-between rounded-3xl border-2 border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-md dark:border-[#B47B2B]/40 dark:bg-[#221611] lg:col-span-2">
             <div>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-sm font-bold uppercase tracking-wider text-[#B47B2B]">
-                    {homeOutreachEntry.conducting_body}
-                  </span>
-                  <h2 className="mt-1 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-full bg-[#2C1810] px-3 py-0.5 text-xs font-extrabold text-[#D4A359]">
+                      Home State Priority Outreach
+                    </span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
+                      {homeOutreachEntry.conducting_body}
+                    </span>
+                  </div>
+                  <h2 className="mt-2 text-xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
                     {homeOutreachEntry.name_en}
                   </h2>
                 </div>
@@ -405,10 +608,6 @@ export function ExamPrepDesk({
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#1E6B52] px-3 py-1 text-xs font-bold text-white">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {copy.agreedOutreachTag}
-                  </span>
-                ) : decisions[homeOutreachEntry.code] === "skipped" ? (
-                  <span className="rounded-full bg-[#F6F1E7] px-3 py-1 text-xs font-bold text-[#2C1810]/70">
-                    {copy.skippedTag}
                   </span>
                 ) : (
                   <span className="rounded-full border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1 text-xs font-bold text-[#2C1810] dark:bg-[#140D0A] dark:text-[#D4A359]">
@@ -421,18 +620,8 @@ export function ExamPrepDesk({
                 {copy.mpOutreachSubtitle}
               </p>
 
-              {decisions[homeOutreachEntry.code] === "agreed" && (
-                <div className="mt-4 rounded-xl border border-[#1E6B52]/30 bg-[#1E6B52]/10 p-3.5 text-[15px] text-[#1E6B52] dark:text-emerald-300">
-                  <div className="flex items-center gap-2 font-bold">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>
-                      {lang === "hi"
-                        ? homeOutreachEntry.admit_card_status_hi
-                        : homeOutreachEntry.admit_card_status_en}
-                    </span>
-                  </div>
-                </div>
-              )}
+              {decisions[homeOutreachEntry.code] === "agreed" &&
+                renderTrackerSection(homeOutreachEntry)}
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#E5D9C5] pt-4 dark:border-[#3A251B]">
@@ -454,8 +643,8 @@ export function ExamPrepDesk({
 
               <button
                 type="button"
-                onClick={() => handleSkipExam(homeOutreachEntry)}
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-2 text-sm font-semibold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                onClick={() => handleSkipOption(homeOutreachEntry)}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-2 text-sm font-semibold text-[#2C1810] hover:bg-rose-50 hover:text-rose-700 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
               >
                 <SkipForward className="h-4 w-4" />
                 <span>{copy.skipBtn}</span>
@@ -471,7 +660,7 @@ export function ExamPrepDesk({
         <span>{copy.futureNotice}</span>
       </div>
 
-      {/* Roll Number Auto-Fetch Result Card */}
+      {/* Global Roll Number Auto-Fetch Result Card */}
       <section className="rounded-3xl border-2 border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-md dark:border-[#B47B2B]/40 dark:bg-[#221611] sm:p-8">
         <div className="flex items-center gap-2.5">
           <SearchCheck className="h-6 w-6 text-[#B47B2B]" />
@@ -525,80 +714,14 @@ export function ExamPrepDesk({
         </form>
       </section>
 
-      {/* Pre-Filled Application Summary Modal with 1-Click Copy Buttons */}
       {summaryExam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
-          <div className="max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
-            <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3.5 dark:border-[#3A251B]">
-              <div>
-                <h3 className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                  {copy.summaryModalTitle}
-                </h3>
-                <p className="text-xs font-semibold text-[#B47B2B]">
-                  {lang === "hi" ? summaryExam.name_hi : summaryExam.name_en}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSummaryExam(null)}
-                className="rounded-lg p-1.5 text-[#2C1810]/60 hover:bg-[#F6F1E7]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-2.5">
-              {preFilledSummaryRows.map(([label, value]) => {
-                const isCopied = copiedField === label;
-                return (
-                  <div
-                    key={label}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-2.5 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]"
-                  >
-                    <div className="min-w-0">
-                      <span className="block text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
-                        {label}
-                      </span>
-                      <span className="font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                        {value}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyValue(label, value)}
-                      className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-[#E5D9C5] bg-white px-3 py-1 text-xs font-bold text-[#2C1810] hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]"
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#1E6B52]" />
-                          <span>{copy.copiedFieldBtn}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5 text-[#B47B2B]" />
-                          <span>{copy.copyFieldBtn}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2.5 border-t border-[#E5D9C5] pt-4 dark:border-[#3A251B]">
-              <a
-                href={summaryExam.official_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#2C1810] px-4 py-2 text-sm font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
-              >
-                <span>{copy.openPortalAgainBtn}</span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            </div>
-          </div>
-        </div>
+        <PortalAutoFillModal
+          lang={lang}
+          portalTitle={lang === "hi" ? summaryExam.name_hi : summaryExam.name_en}
+          officialUrl={summaryExam.official_url}
+          student={student}
+          onClose={() => setSummaryExam(null)}
+        />
       )}
 
       {showLogsModal && (
@@ -606,7 +729,7 @@ export function ExamPrepDesk({
           <div className="w-full max-w-xl rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
             <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3.5 dark:border-[#3A251B]">
               <h3 className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                {t(lang).counsellingDesk.logsModalTitle}
+                {rootCopy.counsellingDesk.logsModalTitle}
               </h3>
               <button
                 type="button"

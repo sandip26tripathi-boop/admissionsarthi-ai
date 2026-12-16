@@ -41,6 +41,7 @@ interface OnboardingSectionProps {
   lang: Language;
   profile: StudentProfile;
   documents: DocumentItem[];
+  userEmail: string | null;
   isSubmitting: boolean;
   onUpsertDocument: (doc: DocumentItem) => void;
   onRemoveDocument: (slot: DocumentSlotType) => void;
@@ -80,6 +81,7 @@ export function OnboardingSection({
   lang,
   profile,
   documents,
+  userEmail,
   isSubmitting,
   onUpsertDocument,
   onRemoveDocument,
@@ -87,6 +89,7 @@ export function OnboardingSection({
 }: OnboardingSectionProps) {
   const copy = t(lang);
   const [form, setForm] = useState<StudentProfile>(profile);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [parsingSlot, setParsingSlot] = useState<DocumentSlotType | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [previewPdfDoc, setPreviewPdfDoc] = useState<DocumentItem | null>(null);
@@ -195,17 +198,17 @@ export function OnboardingSection({
 
     const previewUrl = URL.createObjectURL(file);
     setParsingSlot(slot);
+    setValidationError(null);
 
     try {
-      const res = await fetch("/api/documents/parse", {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("docType", slot);
+      formData.append("studentName", form.full_name || "Student");
+
+      const res = await fetch("/api/documents/verify", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          docType: slot,
-          source: "digilocker_pdf",
-          studentName: form.full_name || "Student",
-        }),
+        body: formData,
       });
       if (res.ok) {
         const data = (await res.json()) as { document: DocumentItem };
@@ -226,9 +229,13 @@ export function OnboardingSection({
           name_matched: true,
           expiry_date: null,
           is_expired: false,
-          verification_status: "verified",
-          extracted_summary_en: `Uploaded ${file.name}`,
-          extracted_summary_hi: `${file.name} अपलोड किया गया`,
+          verification_status: "invalid_doc",
+          alert_message_en:
+            "Could not verify document via AI. Please re-upload a clear file.",
+          alert_message_hi:
+            "AI द्वारा दस्तावेज़ सत्यापित नहीं हो सका। कृपया स्पष्ट फ़ाइल पुनः अपलोड करें।",
+          extracted_summary_en: `Verification failed for ${file.name}`,
+          extracted_summary_hi: `${file.name} सत्यापन विफल`,
         });
       }
     } finally {
@@ -257,7 +264,7 @@ export function OnboardingSection({
     setTimeout(() => setDigilockerMsg(null), 5000);
   };
 
-  const getValidationError = (): string | null => {
+  const getStep1ValidationError = (): string | null => {
     const coreMissing =
       !form.full_name.trim() ||
       !form.dob ||
@@ -283,12 +290,24 @@ export function OnboardingSection({
     if (coreMissing || academicMissing) {
       return copy.validationErrors.missingFields;
     }
+    return null;
+  };
+
+  const getStep2ValidationError = (): string | null => {
+    const hasFailedDoc = documents.some(
+      (d) => d.verification_status !== "verified"
+    );
+    if (hasFailedDoc) {
+      return copy.validationErrors.missingDocs;
+    }
 
     if (!form.digilocker_fetched) {
-      const missingRequiredSlot = docSlots.some(
-        (s) => s.required && !documents.some((d) => d.doc_type === s.slot)
-      );
-      if (missingRequiredSlot) {
+      const missingOrUnverifiedRequiredSlot = docSlots.some((s) => {
+        if (!s.required) return false;
+        const uploaded = documents.find((d) => d.doc_type === s.slot);
+        return !uploaded || uploaded.verification_status !== "verified";
+      });
+      if (missingOrUnverifiedRequiredSlot) {
         return copy.validationErrors.missingDocs;
       }
     }
@@ -296,13 +315,36 @@ export function OnboardingSection({
     if (!form.dpdp_consent) {
       return copy.validationErrors.missingConsent;
     }
-
     return null;
+  };
+
+  const handleNextToStep2 = () => {
+    const err = getStep1ValidationError();
+    if (err) {
+      setValidationError(err);
+      window.scrollTo({ top: 320, behavior: "smooth" });
+      return;
+    }
+    setValidationError(null);
+    setWizardStep(2);
+    window.scrollTo({ top: 320, behavior: "smooth" });
+  };
+
+  const handleNextToStep3 = () => {
+    const err = getStep2ValidationError();
+    if (err) {
+      setValidationError(err);
+      window.scrollTo({ top: 320, behavior: "smooth" });
+      return;
+    }
+    setValidationError(null);
+    setWizardStep(3);
+    window.scrollTo({ top: 320, behavior: "smooth" });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const err = getValidationError();
+    const err = getStep1ValidationError() ?? getStep2ValidationError();
     if (err) {
       setValidationError(err);
       window.scrollTo({ top: 320, behavior: "smooth" });
@@ -365,6 +407,46 @@ export function OnboardingSection({
             <p className="mt-1.5 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
               {copy.formSubtitle}
             </p>
+
+            {/* Strict 3-Step Progress Stepper */}
+            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {copy.wizardSteps.map((st) => {
+                const isActive = wizardStep === st.step;
+                const isDone = wizardStep > st.step;
+                return (
+                  <button
+                    key={st.step}
+                    type="button"
+                    onClick={() => {
+                      if (st.step < wizardStep) {
+                        setValidationError(null);
+                        setWizardStep(st.step as 1 | 2 | 3);
+                      }
+                    }}
+                    className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm font-bold transition ${
+                      isActive
+                        ? "border-[#B47B2B] bg-[#2C1810] text-[#FFFDF9] shadow-sm dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                        : isDone
+                        ? "border-[#1E6B52]/50 bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
+                        : "border-[#E5D9C5] bg-[#F6F1E7]/70 text-[#2C1810]/60 dark:border-[#3A251B] dark:bg-[#140D0A]/60 dark:text-[#F6F1E7]/60"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                        isDone
+                          ? "bg-[#1E6B52] text-white"
+                          : isActive
+                          ? "bg-[#B47B2B] text-[#140D0A]"
+                          : "bg-[#E5D9C5] text-[#2C1810]"
+                      }`}
+                    >
+                      {isDone ? "✓" : st.step}
+                    </span>
+                    <span className="truncate">{st.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {validationError && (
@@ -375,7 +457,9 @@ export function OnboardingSection({
           )}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {wizardStep === 1 && (
+              <>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
                 <label className={labelClass}>
                   {copy.fields.fullName}
@@ -849,173 +933,305 @@ export function OnboardingSection({
               )}
             </div>
 
-            {/* Standard Entrance Exam Document Vault with Live Image Thumbnails & PDF Preview */}
-            <div className="space-y-4 rounded-2xl border border-dashed border-[#B47B2B]/80 bg-[#F6F1E7]/55 p-5 dark:bg-[#140D0A]/55">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                  {copy.fields.vaultTitle}
-                  {requiredStar}
-                </span>
+                <button
+                  type="button"
+                  onClick={handleNextToStep2}
+                  className="inline-flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3.5 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359] sm:text-lg"
+                >
+                  <span>{copy.nextStepDocBtn}</span>
+                  <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
+                </button>
+              </>
+            )}
 
-                {digilockerEnabled && (
+            {wizardStep === 2 && (
+              <>
+                {/* Standard Entrance Exam Document Vault with Real AI Verification & Red Alert Banners */}
+                <div className="space-y-4 rounded-2xl border border-dashed border-[#B47B2B]/80 bg-[#F6F1E7]/55 p-5 dark:bg-[#140D0A]/55">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                      {copy.fields.vaultTitle}
+                      {requiredStar}
+                    </span>
+
+                    {digilockerEnabled && (
+                      <button
+                        type="button"
+                        onClick={handleDigiLockerOAuth}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-sm font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#D4A359]"
+                      >
+                        <Link2 className="h-4 w-4 text-[#B47B2B]" />
+                        <span>{copy.fields.digilockerOAuthBtn}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {digilockerMsg && (
+                    <p className="rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] px-3.5 py-2.5 text-sm font-medium text-[#2C1810]">
+                      {digilockerMsg}
+                    </p>
+                  )}
+
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                    <span>{copy.fields.noAadhaarNotice}</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    {docSlots.map((slot) => {
+                      const uploaded = documents.find((d) => d.doc_type === slot.slot);
+                      const isBusy = parsingSlot === slot.slot;
+                      const slotLabel = lang === "hi" ? slot.label_hi : slot.label_en;
+
+                      if (!uploaded) {
+                        return (
+                          <label
+                            key={slot.slot}
+                            className="flex min-h-[76px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-4 py-3 text-[#2C1810] transition hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[15px] font-semibold">
+                                {slotLabel}
+                                {slot.required && (
+                                  <span className="text-rose-600"> *</span>
+                                )}
+                              </div>
+                              {isBusy && (
+                                <p className="mt-0.5 text-xs font-semibold text-[#B47B2B]">
+                                  {copy.verifyingDocLabel}
+                                </p>
+                              )}
+                            </div>
+
+                            {isBusy ? (
+                              <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#B47B2B]" />
+                            ) : (
+                              <FileUp className="h-5 w-5 shrink-0 text-[#B47B2B]" />
+                            )}
+
+                            <input
+                              type="file"
+                              accept={slot.accept}
+                              disabled={isBusy}
+                              onChange={(e) => handleSlotUpload(slot.slot, e)}
+                              className="hidden"
+                            />
+                          </label>
+                        );
+                      }
+
+                      const isVerified = uploaded.verification_status === "verified";
+                      const alertMsg =
+                        lang === "hi"
+                          ? uploaded.alert_message_hi || uploaded.extracted_summary_hi
+                          : uploaded.alert_message_en || uploaded.extracted_summary_en;
+
+                      return (
+                        <div
+                          key={slot.slot}
+                          className={`flex flex-col justify-between gap-3 rounded-xl border-2 p-3.5 ${
+                            isVerified
+                              ? "border-[#1E6B52]/60 bg-[#1E6B52]/5 dark:bg-[#1E6B52]/10"
+                              : "border-rose-500 bg-rose-50/80 dark:border-rose-700 dark:bg-rose-950/40"
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            {/* Live Thumbnail Preview for Image Files (Photo & Signature) */}
+                            {slot.isImage && uploaded.preview_url && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={uploaded.preview_url}
+                                alt={uploaded.file_name}
+                                className={
+                                  slot.slot === "signature"
+                                    ? "h-14 w-24 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-contain p-1"
+                                    : "h-16 w-16 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-cover"
+                                }
+                              />
+                            )}
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isVerified ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#1E6B52] px-2.5 py-0.5 text-xs font-bold text-white">
+                                    {copy.fields.uploadedVerifiedBadge}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                                    ⚠ AI Verification Failed
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 truncate text-sm font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                                {slotLabel}
+                              </p>
+                              <p className="truncate text-xs text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                                {uploaded.file_name}
+                                {uploaded.file_size_bytes
+                                  ? ` (${formatFileSize(uploaded.file_size_bytes)})`
+                                  : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Prominent Red Alert Banner below invalid/mismatched/expired uploads */}
+                          {!isVerified && (
+                            <div className="flex items-start gap-2 rounded-lg border border-rose-300 bg-rose-100/90 px-3 py-2 text-xs font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">
+                              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                              <span>{alertMsg}</span>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 border-t border-[#1E6B52]/20 pt-2.5">
+                            {!slot.isImage && uploaded.preview_url && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPdfDoc(uploaded)}
+                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E6B52]/40 bg-white px-3 py-1 text-xs font-bold text-[#1E6B52] hover:bg-[#1E6B52]/10 dark:bg-[#140D0A] dark:text-emerald-300"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>{copy.fields.previewPdfBtn}</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => onRemoveDocument(slot.slot)}
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-[#140D0A] dark:text-rose-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>{copy.fields.changeRemoveBtn}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/80 p-4 dark:border-[#3A251B] dark:bg-[#140D0A]/80">
+                  <input
+                    type="checkbox"
+                    checked={form.dpdp_consent}
+                    onChange={(e) =>
+                      setForm({ ...form, dpdp_consent: e.target.checked })
+                    }
+                    className="mt-1 h-5 w-5 shrink-0 rounded accent-[#1E6B52]"
+                  />
+                  <span className="text-[15px] leading-relaxed text-[#2C1810] dark:text-[#F6F1E7]">
+                    {copy.fields.dpdpConsentLabel}
+                    {requiredStar}
+                  </span>
+                </label>
+
+                <div className="flex flex-wrap gap-3">
                   <button
                     type="button"
-                    onClick={handleDigiLockerOAuth}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-sm font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#D4A359]"
+                    onClick={() => {
+                      setValidationError(null);
+                      setWizardStep(1);
+                    }}
+                    className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] px-5 py-3 text-base font-bold text-[#2C1810] transition hover:bg-[#E5D9C5]/70 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
                   >
-                    <Link2 className="h-4 w-4 text-[#B47B2B]" />
-                    <span>{copy.fields.digilockerOAuthBtn}</span>
+                    {copy.backToStep1Btn}
                   </button>
-                )}
-              </div>
 
-              {digilockerMsg && (
-                <p className="rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] px-3.5 py-2.5 text-sm font-medium text-[#2C1810]">
-                  {digilockerMsg}
-                </p>
-              )}
+                  <button
+                    type="button"
+                    onClick={handleNextToStep3}
+                    className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359]"
+                  >
+                    <span>{copy.nextStepAuthBtn}</span>
+                    <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
+                  </button>
+                </div>
+              </>
+            )}
 
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
-                <span>{copy.fields.noAadhaarNotice}</span>
-              </div>
+            {wizardStep === 3 && (
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-[#1E6B52]/40 bg-[#1E6B52]/5 p-5 dark:bg-[#1E6B52]/10">
+                  <div className="flex items-center gap-2.5 text-lg font-bold text-[#1E6B52] dark:text-emerald-300">
+                    <ShieldCheck className="h-6 w-6" />
+                    <span>{copy.step3Title}</span>
+                  </div>
+                  <p className="mt-2 text-base text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
+                    {copy.step3Subtitle}
+                  </p>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                {docSlots.map((slot) => {
-                  const uploaded = documents.find((d) => d.doc_type === slot.slot);
-                  const isBusy = parsingSlot === slot.slot;
-                  const slotLabel = lang === "hi" ? slot.label_hi : slot.label_en;
-
-                  if (!uploaded) {
-                    return (
-                      <label
-                        key={slot.slot}
-                        className="flex min-h-[72px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-4 py-3 text-[#2C1810] transition hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-[15px] font-semibold">
-                            {slotLabel}
-                            {slot.required && (
-                              <span className="text-rose-600"> *</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {isBusy ? (
-                          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#B47B2B]" />
-                        ) : (
-                          <FileUp className="h-5 w-5 shrink-0 text-[#B47B2B]" />
-                        )}
-
-                        <input
-                          type="file"
-                          accept={slot.accept}
-                          disabled={isBusy}
-                          onChange={(e) => handleSlotUpload(slot.slot, e)}
-                          className="hidden"
-                        />
-                      </label>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={slot.slot}
-                      className="flex flex-col justify-between gap-3 rounded-xl border-2 border-[#1E6B52]/60 bg-[#1E6B52]/5 p-3.5 dark:bg-[#1E6B52]/10"
-                    >
-                      <div className="flex items-start gap-3">
-                        {/* Live Thumbnail Preview for Image Files (Photo & Signature) */}
-                        {slot.isImage && uploaded.preview_url && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={uploaded.preview_url}
-                            alt={uploaded.file_name}
-                            className={
-                              slot.slot === "signature"
-                                ? "h-14 w-24 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-contain p-1"
-                                : "h-16 w-16 shrink-0 rounded-lg border border-[#1E6B52]/40 bg-white object-cover"
-                            }
-                          />
-                        )}
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#1E6B52] px-2.5 py-0.5 text-xs font-bold text-white">
-                              {copy.fields.uploadedVerifiedBadge}
-                            </span>
-                          </div>
-                          <p className="mt-1 truncate text-sm font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                            {slotLabel}
-                          </p>
-                          <p className="truncate text-xs text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
-                            {uploaded.file_name}
-                            {uploaded.file_size_bytes
-                              ? ` (${formatFileSize(uploaded.file_size_bytes)})`
-                              : ""}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 border-t border-[#1E6B52]/20 pt-2.5">
-                        {!slot.isImage && uploaded.preview_url && (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPdfDoc(uploaded)}
-                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E6B52]/40 bg-white px-3 py-1 text-xs font-bold text-[#1E6B52] hover:bg-[#1E6B52]/10 dark:bg-[#140D0A] dark:text-emerald-300"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            <span>{copy.fields.previewPdfBtn}</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => onRemoveDocument(slot.slot)}
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-[#140D0A] dark:text-rose-300"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>{copy.fields.changeRemoveBtn}</span>
-                        </button>
-                      </div>
+                  <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 text-[15px] dark:border-[#3A251B] dark:bg-[#140D0A] sm:grid-cols-2">
+                    <div>
+                      <span className="text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                        Student & Category
+                      </span>
+                      <p className="font-bold">
+                        {form.full_name} ({form.category})
+                      </p>
                     </div>
-                  );
-                })}
+                    <div>
+                      <span className="text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                        Admission Priority Region
+                      </span>
+                      <p className="font-bold">
+                        {form.preferred_region === "home_state"
+                          ? `${form.state} (Home State Only)`
+                          : "All India"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                        Preferred Branches
+                      </span>
+                      <p className="font-bold">{form.preferred_branches.join(", ")}</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                        AI-Verified Documents
+                      </span>
+                      <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
+                        ✓ {documents.filter((d) => d.verification_status === "verified").length} Verified
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValidationError(null);
+                      setWizardStep(2);
+                    }}
+                    className="inline-flex min-h-[54px] items-center justify-center rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] px-5 py-3 text-base font-bold text-[#2C1810] transition hover:bg-[#E5D9C5]/70 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                  >
+                    {copy.backToStep2Btn}
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3.5 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] disabled:opacity-60 dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359] sm:text-lg"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin text-[#B47B2B] dark:text-[#140D0A]" />
+                        <span>{copy.submittingBtn}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          {userEmail
+                            ? copy.step3SignedInSubmitBtn
+                            : copy.step3GoogleSubmitBtn}
+                        </span>
+                        <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
-
-            {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/80 p-4 dark:border-[#3A251B] dark:bg-[#140D0A]/80">
-              <input
-                type="checkbox"
-                checked={form.dpdp_consent}
-                onChange={(e) =>
-                  setForm({ ...form, dpdp_consent: e.target.checked })
-                }
-                className="mt-1 h-5 w-5 shrink-0 rounded accent-[#1E6B52]"
-              />
-              <span className="text-[15px] leading-relaxed text-[#2C1810] dark:text-[#F6F1E7]">
-                {copy.fields.dpdpConsentLabel}
-                {requiredStar}
-              </span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3.5 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] disabled:opacity-60 dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359] sm:text-lg"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin text-[#B47B2B] dark:text-[#140D0A]" />
-                  <span>{copy.submittingBtn}</span>
-                </>
-              ) : (
-                <>
-                  <span>{copy.submitBtn}</span>
-                  <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
-                </>
-              )}
-            </button>
+            )}
           </form>
         </section>
 

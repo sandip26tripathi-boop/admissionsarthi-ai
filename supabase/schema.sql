@@ -382,3 +382,28 @@ CREATE POLICY "student_docs_delete_own" ON storage.objects
     bucket_id = 'student-documents'
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- ============================================================================
+-- 9. SUBMITTED APPLICATIONS & RESULT TRACKER
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.submitted_applications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sarthi_application_id TEXT NOT NULL,
+  student_email TEXT,
+  exam_code TEXT NOT NULL,
+  exam_name TEXT NOT NULL,
+  application_number TEXT NOT NULL,
+  result_status TEXT NOT NULL DEFAULT 'Awaiting Result'
+    CHECK (result_status IN ('Awaiting Result', 'Qualified', 'Passed', 'Not Qualified')),
+  percentile NUMERIC(7,4),
+  rank INTEGER,
+  next_step_alert TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (sarthi_application_id, exam_code)
+);
+
+ALTER TABLE public.submitted_applications ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "submitted_apps_public_read_own" ON public.submitted_applications
+  FOR SELECT USING (auth.jwt() ->> 'email' = student_email);

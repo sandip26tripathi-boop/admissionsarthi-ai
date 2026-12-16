@@ -6,6 +6,7 @@ export const translations = {
     signInGoogle: "Google Sign-In",
     signOut: "Sign Out",
     userManualBtn: "How to Use",
+    backToHomeBtn: "← Back to Home",
     manualTitle: "How AdmissionSarthi AI Works (4 Simple Steps)",
     manualSteps: [
       {
@@ -28,7 +29,7 @@ export const translations = {
     heroBadge: "End-to-End Autonomous Admission Engine",
     heroTitle: "From Application to Campus Reporting, Secured Calmly.",
     heroTagline:
-      "Submit your details once. Our autonomous system handles exam forms, admit alerts, roll-number result fetching, round-by-round counselling, and final reporting.",
+      "One Profile. Zero Hassle. End-to-End Autonomous Engineering Admissions — From Smart Form Filling to Your Final Seat.",
     trustCard: {
       badge: "Dual-Safety Admission Shield",
       title: "Built for Appearing & Passed Students",
@@ -41,14 +42,29 @@ export const translations = {
       sourceNote:
         "Powered by official AICTE, NIRF, JoSAA, CSAB & State DTE records.",
     },
-    formTitle: "Student Onboarding Form",
+    formTitle: "3-Step Autonomous Onboarding Wizard",
     formSubtitle:
       "All fields marked with * are strictly mandatory. Parent dual-contact ensures no deadline or seat alert is ever missed.",
+    wizardSteps: [
+      { step: 1, label: "Student & Academic Profile" },
+      { step: 2, label: "AI-Verified Document Vault" },
+      { step: 3, label: "Google Sign-In & Submit" },
+    ],
+    nextStepDocBtn: "Next: AI Document Verification →",
+    backToStep1Btn: "← Back to Profile Details",
+    nextStepAuthBtn: "Next: Google Sign-In & Submit →",
+    backToStep2Btn: "← Back to Document Vault",
+    step3Title: "Step 3: Secure Gmail Verification & Launch Admission Engine",
+    step3Subtitle:
+      "Verify your identity with Google (Gmail) to securely store your AI-verified documents in Supabase and unlock your Priority-Ranked Shortlist.",
+    step3GoogleSubmitBtn: "Continue with Google (Gmail Secure Sign-In) & Submit",
+    step3SignedInSubmitBtn: "Submit Verified Application & Open Shortlist",
+    verifyingDocLabel: "AI Verifying Content...",
     validationErrors: {
       missingFields:
         "Please complete all mandatory (*) student, parent dual-contact, income slab, and branch fields.",
       missingDocs:
-        "Mandatory Entrance Documents Required: Upload Photo, Signature, Class 10th Marksheet, Domicile Certificate (plus 12th Marksheet if Passed, Category Cert if non-GEN, Income Cert if ≤ ₹8L) or authorize via DigiLocker.",
+        "Mandatory AI-Verified Documents Required: Every required slot must upload a genuine file with a Green '✓ Verified' badge (no Red AI alerts) before proceeding to Step 3.",
       missingConsent:
         "Mandatory Legal Consent Required: Please tick the DPDP Act 2023 consent checkbox.",
     },
@@ -140,13 +156,30 @@ export const translations = {
       subtitle:
         "Because your exam result is awaited, no premature college seat is shown. All major December-window B.Tech applications are pre-filled below—click Agree to open the official portal with 1-click Copy Helper, or enter your Roll Number once exams conclude.",
       actionRequiredBadge: "Application Live • Form Pre-Filled",
+      rankBestMatchBadge: "Rank #1 Best Match",
+      rankBadgePrefix: "Rank #",
       agreeBtn: "Agree & Proceed to Official Portal",
       agreedTag: "Agreed • Portal Opened",
       agreedOutreachTag: "Agreed • AI Outreach Dispatched",
-      skipBtn: "Skip Exam",
-      skippedTag: "Skipped",
+      skipBtn: "Skip / Remove Option",
+      skippedTag: "Removed from Shortlist",
       admitCardLabel: "Admit Card & Exam City Alert",
       freeFeeLabel: "₹0 (Free Application)",
+      rollTrackerLabel: "Enter Submitted Form / Roll Number",
+      rollSaveTrackBtn: "Save & Track Result",
+      rollSavedBadge: "Form No. Saved to Tracker",
+      recordResultTitle: "Update Exam Result & Get Rank-Based Alert",
+      resultStatusLabel: "Result Status",
+      resultPercentileLabel: "Percentile",
+      resultRankLabel: "All India / State Rank",
+      recordResultBtn: "Record Result & Get Next-Step Alert",
+      autofillTitle: "1-Click Auto-Fill Helper (Bookmarklet)",
+      autofillDesc:
+        "Drag this button to your Browser Bookmarks Bar (or copy the script) to auto-fill your verified details on external admission portals after login.",
+      autofillDragLabel: "Drag to Bookmarks: Sarthi Auto-Fill",
+      autofillCopyScriptBtn: "Copy Auto-Fill Script",
+      autofillCopiedScriptBtn: "Script Copied!",
+      autofillDownloadJsonBtn: "Download Autofill Profile (.json)",
       mpOutreachTitle:
         "MP Top Autonomous & Private Institutes (LNCT, Medicaps, Oriental) — Direct AI Seat & Scholarship Outreach",
       mpOutreachSubtitle:
@@ -170,9 +203,9 @@ export const translations = {
     counsellingDesk: {
       verifiedBadge: "Mode B • Active Counselling & Seat Lock",
       appIdLabel: "Sarthi Application ID",
-      title: "Counselling Round Decision & Seat Confirmation",
+      title: "Priority-Ranked Counselling Shortlist & Seat Lock",
       subtitle:
-        "Matched against 3-year JoSAA/MP DTE cut-offs. Manage Freeze/Float/Slide, resolve any document alerts, and download your Physical Reporting Checklist PDF.",
+        "Sorted strictly by your Region, Preferred Branch, Budget & NIRF/ROI Rank (Top 5–7 matches — never alphabetical). Agree & Proceed or Skip options cleanly.",
       viewLogsBtn: "View Backend Activity Log",
       logsModalTitle: "Backend Activity Log (Autonomous Milestones)",
       updateContactBtn: "Update Contact / Upload New Document",
@@ -210,7 +243,7 @@ export const translations = {
       downloadBtn: "Download Seat Confirmation & Reporting Checklist PDF",
       choiceCsvBtn: "Download Choice-Filling CSV",
       whatsappBtn: "Share on WhatsApp",
-      otherOptionsTitle: "Prioritized Counselling Choices (Switch Round Option)",
+      otherOptionsTitle: "Priority-Ranked Top Shortlist (Rank #1 to #7)",
     },
     faqTitle: "Frequently Asked Questions",
     faqs: [
@@ -259,6 +292,7 @@ export const translations = {
     signInGoogle: "Google लॉगिन",
     signOut: "साइन आउट",
     userManualBtn: "उपयोग विधि",
+    backToHomeBtn: "← होम पर वापस जाएं",
     manualTitle: "AdmissionSarthi AI कैसे काम करता है (4 सरल चरण)",
     manualSteps: [
       {
@@ -281,7 +315,7 @@ export const translations = {
     heroBadge: "संपूर्ण स्वायत्त एडमिशन लाइफसाइकल इंजन",
     heroTitle: "फॉर्म भरने से कॉलेज रिपोर्टिंग तक, शांत और सटीक मार्गदर्शन।",
     heroTagline:
-      "एक बार विवरण भरें। हमारा सिस्टम परीक्षा फॉर्म, एडमिट कार्ड अलर्ट, रोल नंबर से रिजल्ट फेच, राउंड-दर-राउंड काउंसलिंग और कॉलेज रिपोर्टिंग तक पूरा सफर संभालता है।",
+      "आपका सपना, हमारी ज़िम्मेदारी — एक बार विवरण दें, और हमारा स्मार्ट AI सिस्टम आपके फॉर्म भरने से लेकर अंतिम इंजीनियरिंग एडमिशन तक का पूरा सफ़र संभालेगा।",
     trustCard: {
       badge: "ड्युअल-सेफ्टी एडमिशन कवच",
       title: "Appearing और Passed दोनों छात्रों के लिए",
@@ -294,14 +328,29 @@ export const translations = {
       sourceNote:
         "आधिकारिक AICTE, NIRF, JoSAA, CSAB व State DTE कट-ऑफ डेटा पर आधारित।",
     },
-    formTitle: "छात्र पंजीकरण फॉर्म",
+    formTitle: "3-चरणीय स्वायत्त ऑनबोर्डिंग विज़ार्ड",
     formSubtitle:
       "* चिह्नित सभी फ़ील्ड अनिवार्य हैं। माता-पिता/अभिभावक का संपर्क जोड़ने से कोई भी समय-सीमा नहीं छूटती।",
+    wizardSteps: [
+      { step: 1, label: "छात्र व शैक्षणिक प्रोफाइल" },
+      { step: 2, label: "AI-सत्यापित दस्तावेज़ वॉल्ट" },
+      { step: 3, label: "Google साइन-इन व सबमिट" },
+    ],
+    nextStepDocBtn: "आगे बढ़ें: AI दस्तावेज़ सत्यापन →",
+    backToStep1Btn: "← प्रोफाइल विवरण पर वापस जाएं",
+    nextStepAuthBtn: "आगे बढ़ें: Google साइन-इन व सबमिट →",
+    backToStep2Btn: "← दस्तावेज़ वॉल्ट पर वापस जाएं",
+    step3Title: "चरण 3: सुरक्षित Gmail सत्यापन और आवेदन सबमिट करें",
+    step3Subtitle:
+      "अपने AI-सत्यापित दस्तावेज़ों को Supabase में सुरक्षित रखने और प्राथमिकता-रैंकिंग शॉर्टलिस्ट खोलने के लिए Google (Gmail) से सत्यापित करें।",
+    step3GoogleSubmitBtn: "Continue with Google (Gmail) व सबमिट करें",
+    step3SignedInSubmitBtn: "सत्यापित आवेदन सबमिट करें और शॉर्टलिस्ट खोलें",
+    verifyingDocLabel: "AI दस्तावेज़ जांच रहा है...",
     validationErrors: {
       missingFields:
         "कृपया सभी अनिवार्य (*) छात्र, अभिभावक संपर्क, आय स्लैब और ब्रांच फ़ील्ड पूरा करें।",
       missingDocs:
-        "अनिवार्य दस्तावेज़ आवश्यक: कृपया फोटो, हस्ताक्षर, 10वीं अंकसूची, निवास प्रमाणपत्र (तथा Passed होने पर 12वीं अंकसूची, आरक्षित श्रेणी पर जाति, व आय ≤ ₹8L पर आय प्रमाणपत्र) अपलोड करें या DigiLocker से लिंक करें।",
+        "अनिवार्य AI-सत्यापित दस्तावेज़ आवश्यक: चरण 3 पर जाने के लिए हर अनिवार्य दस्तावेज़ पर हरा '✓ सत्यापित' बैज होना आवश्यक है (कोई लाल चेतावनी नहीं होनी चाहिए)।",
       missingConsent:
         "अनिवार्य सहमति: कृपया DPDP Act 2023 सहमति बॉक्स पर टिक करें।",
     },
@@ -393,13 +442,30 @@ export const translations = {
       subtitle:
         "चूँकि आपका परिणाम प्रतीक्षित है, इसलिए कोई नकली कॉलेज सीट नहीं दिखाई गई है। नीचे दिसंबर विंडो में खुले सभी B.Tech आवेदन प्री-फिल्ड हैं—आधिकारिक पोर्टल व कॉपी हेल्पर खोलने के लिए Agree दबाएं।",
       actionRequiredBadge: "आवेदन सक्रिय • फॉर्म प्री-फिल्ड",
+      rankBestMatchBadge: "रैंक #1 सर्वश्रेष्ठ विकल्प",
+      rankBadgePrefix: "रैंक #",
       agreeBtn: "Agree & आधिकारिक पोर्टल पर जाएं",
       agreedTag: "स्वीकृत • पोर्टल खोला गया",
       agreedOutreachTag: "स्वीकृत • AI आउटरीच भेजा गया",
-      skipBtn: "परीक्षा छोड़ें (Skip)",
-      skippedTag: "छोड़ा गया",
+      skipBtn: "छोड़ें / सूची से हटाएं",
+      skippedTag: "सूची से हटाया गया",
       admitCardLabel: "एडमिट कार्ड व एग्जाम सिटी अलर्ट",
       freeFeeLabel: "₹0 (निःशुल्क आवेदन)",
+      rollTrackerLabel: "सबमिट किया गया फॉर्म / रोल नंबर दर्ज करें",
+      rollSaveTrackBtn: "सेव करें व रिजल्ट ट्रैक करें",
+      rollSavedBadge: "फॉर्म नंबर ट्रैकर में सेव",
+      recordResultTitle: "परिणाम दर्ज करें और रैंक-आधारित अलर्ट पाएं",
+      resultStatusLabel: "परिणाम स्थिति",
+      resultPercentileLabel: "पर्सेंटाइल",
+      resultRankLabel: "रैंक",
+      recordResultBtn: "परिणाम सेव करें व अगला चरण देखें",
+      autofillTitle: "1-क्लिक ऑटो-फिल हेल्पर (बुकमार्कलेट)",
+      autofillDesc:
+        "बाहरी एडमिशन पोर्टल पर लॉगिन के बाद एक क्लिक में अपना विवरण ऑटो-फिल करने के लिए इस बटन को बुकमार्क बार में ड्रैग करें (या स्क्रिप्ट कॉपी करें)।",
+      autofillDragLabel: "बुकमार्क में जोड़ें: Sarthi Auto-Fill",
+      autofillCopyScriptBtn: "ऑटो-फिल स्क्रिप्ट कॉपी करें",
+      autofillCopiedScriptBtn: "स्क्रिप्ट कॉपी हुई!",
+      autofillDownloadJsonBtn: "ऑटो-फिल प्रोफाइल डाउनलोड करें (.json)",
       mpOutreachTitle:
         "MP प्रमुख ऑटोनॉमस व प्राइवेट संस्थान (LNCT, Medicaps, Oriental) — डायरेक्ट AI सीट व स्कॉलरशिप आउटरीच",
       mpOutreachSubtitle:
@@ -423,9 +489,9 @@ export const translations = {
     counsellingDesk: {
       verifiedBadge: "मोड B • सक्रिय काउंसलिंग और सीट लॉक",
       appIdLabel: "सारथी आवेदन आईडी",
-      title: "काउंसलिंग राउंड निर्णय और सीट कन्फर्मेशन",
+      title: "प्राथमिकता-रैंकिंग काउंसलिंग शॉर्टलिस्ट व सीट लॉक",
       subtitle:
-        "3-वर्षीय JoSAA/MP DTE कट-ऑफ से मैच किया गया। Freeze/Float/Slide चुनें और फिजिकल रिपोर्टिंग चेकलिस्ट PDF डाउनलोड करें।",
+        "आपके क्षेत्र, ब्रांच, बजट व NIRF/ROI रैंक के आधार पर व्यवस्थित (केवल शीर्ष 5–7 विकल्प — कोई वर्णमाला सूची नहीं)।",
       viewLogsBtn: "बैकएंड एक्टिविटी लॉग देखें",
       logsModalTitle: "बैकएंड एक्टिविटी लॉग (स्वायत्त मील के पत्थर)",
       updateContactBtn: "संपर्क बदलें / नया दस्तावेज़ अपलोड करें",
@@ -462,7 +528,7 @@ export const translations = {
       downloadBtn: "सीट कन्फर्मेशन व रिपोर्टिंग चेकलिस्ट PDF डाउनलोड",
       choiceCsvBtn: "चॉइस-फिलिंग CSV डाउनलोड",
       whatsappBtn: "WhatsApp पर भेजें",
-      otherOptionsTitle: "प्राथमिकता-वार काउंसलिंग विकल्प",
+      otherOptionsTitle: "प्राथमिकता-रैंकिंग शीर्ष शॉर्टलिस्ट (रैंक #1 से #7)",
     },
     faqTitle: "अक्सर पूछे जाने वाले प्रश्न (FAQ)",
     faqs: [

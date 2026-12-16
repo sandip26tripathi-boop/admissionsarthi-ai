@@ -1,20 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
   BadgeCheck,
   CheckCircle2,
   ClipboardList,
   Edit3,
+  ExternalLink,
   FileDown,
   FileSpreadsheet,
   Share2,
   ShieldCheck,
+  SkipForward,
   X,
 } from "lucide-react";
 import {
   AutoAdmissionResult,
+  CollegeMatch,
   DocumentItem,
   Language,
   StudentProfile,
@@ -25,6 +29,7 @@ import {
   downloadProvisionalAdmissionLetterPdf,
 } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
+import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
 
 interface CounsellingDeskProps {
   lang: Language;
@@ -36,6 +41,7 @@ interface CounsellingDeskProps {
     updatedParentPhone: string,
     newDoc?: DocumentItem
   ) => void;
+  onBackToHome: () => void;
 }
 
 export function CounsellingDesk({
@@ -44,8 +50,23 @@ export function CounsellingDesk({
   documents,
   result,
   onUpdateContactOrDocs,
+  onBackToHome,
 }: CounsellingDeskProps) {
-  const copy = t(lang).counsellingDesk;
+  const rootCopy = t(lang);
+  const copy = rootCopy.counsellingDesk;
+  const examCopy = rootCopy.examDesk;
+  const [skippedIds, setSkippedIds] = useState<string[]>([]);
+  const [agreedIds, setAgreedIds] = useState<string[]>([]);
+  const [portalCollege, setPortalCollege] = useState<CollegeMatch | null>(null);
+
+  const visibleShortlist = useMemo(
+    () =>
+      result.top5
+        .filter((c) => !skippedIds.includes(c.id))
+        .slice(0, 7),
+    [result.top5, skippedIds]
+  );
+
   const [selectedId, setSelectedId] = useState<string>(result.top5[0]?.id ?? "");
   const [ffsChoice, setFfsChoice] = useState<"freeze" | "float" | "slide">("freeze");
   const [showLogsModal, setShowLogsModal] = useState(false);
@@ -54,9 +75,67 @@ export function CounsellingDesk({
   const [editParentPhone, setEditParentPhone] = useState(student.parent_phone);
 
   const activeCollege =
-    result.top5.find((c) => c.id === selectedId) ?? result.top5[0];
+    visibleShortlist.find((c) => c.id === selectedId) ?? visibleShortlist[0];
 
-  if (!activeCollege) return null;
+  const handleAgreeCollegePortal = async (col: CollegeMatch) => {
+    const portalUrl = col.official_url || "https://josaa.nic.in/";
+    setAgreedIds((prev) => (prev.includes(col.id) ? prev : [...prev, col.id]));
+    setPortalCollege(col);
+    window.open(portalUrl, "_blank", "noopener,noreferrer");
+
+    await fetch("/api/exams/decision", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sarthiApplicationId: result.sarthiApplicationId,
+        studentName: student.full_name,
+        studentEmail: student.email,
+        examCode: col.id,
+        examName: col.short_name,
+        decision: "agreed",
+      }),
+    }).catch(() => null);
+  };
+
+  const handleSkipCollege = async (col: CollegeMatch) => {
+    setSkippedIds((prev) => (prev.includes(col.id) ? prev : [...prev, col.id]));
+    await fetch("/api/exams/decision", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sarthiApplicationId: result.sarthiApplicationId,
+        studentName: student.full_name,
+        studentEmail: student.email,
+        examCode: col.id,
+        examName: col.short_name,
+        decision: "skipped",
+      }),
+    }).catch(() => null);
+  };
+
+  if (!activeCollege) {
+    return (
+      <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-8 text-center dark:border-[#3A251B] dark:bg-[#221611]">
+        <p className="text-lg font-bold">All matched colleges were skipped.</p>
+        <div className="mt-4 flex justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSkippedIds([])}
+            className="rounded-xl bg-[#2C1810] px-5 py-2.5 text-sm font-bold text-[#FFFDF9]"
+          >
+            Restore Ranked Shortlist
+          </button>
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="rounded-xl border border-[#E5D9C5] px-5 py-2.5 text-sm font-bold"
+          >
+            {rootCopy.backToHomeBtn}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const hasDiscrepancy = documents.some(
     (d) => d.verification_status === "expired" || d.verification_status === "mismatch"
@@ -127,6 +206,14 @@ export function CounsellingDesk({
           <div className="p-6 sm:p-9 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-1.5 text-sm font-bold text-[#2C1810] transition hover:bg-[#E5D9C5] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                >
+                  <ArrowLeft className="h-4 w-4 text-[#B47B2B]" />
+                  <span>{rootCopy.backToHomeBtn.replace("← ", "")}</span>
+                </button>
                 <span className="inline-flex items-center gap-2 rounded-full bg-[#1E6B52] px-4 py-1.5 text-sm font-bold text-white">
                   <BadgeCheck className="h-4 w-4" />
                   {copy.verifiedBadge}
@@ -288,7 +375,7 @@ export function CounsellingDesk({
                 onClick={() =>
                   downloadChoiceFillingCsv(
                     student,
-                    result.top5,
+                    visibleShortlist,
                     result.sarthiApplicationId
                   )
                 }
@@ -296,6 +383,15 @@ export function CounsellingDesk({
               >
                 <FileSpreadsheet className="h-5 w-5 text-[#B47B2B]" />
                 <span>{copy.choiceCsvBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleAgreeCollegePortal(activeCollege)}
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[#2C1810]/30 bg-[#F6F1E7] px-5 py-3 text-base font-bold text-[#2C1810] transition hover:bg-[#E5D9C5] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+              >
+                <span>{examCopy.agreeBtn}</span>
+                <ExternalLink className="h-4 w-4 text-[#B47B2B]" />
               </button>
 
               <button
@@ -319,32 +415,94 @@ export function CounsellingDesk({
         </div>
       </section>
 
-      {result.top5.length > 1 && (
-        <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
-          <p className="mb-3 text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-            {copy.otherOptionsTitle}
-          </p>
-          <div className="flex flex-wrap gap-2.5">
-            {result.top5.map((col) => {
-              const active = col.id === activeCollege.id;
-              return (
-                <button
-                  key={col.id}
-                  type="button"
-                  onClick={() => setSelectedId(col.id)}
-                  className={`min-h-[46px] rounded-xl px-4 py-2 text-[15px] font-semibold transition ${
-                    active
-                      ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
-                      : "border border-[#E5D9C5] bg-[#F6F1E7] text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
-                  }`}
+      {/* Priority-Ranked Top 5-7 Shortlist Cards with Agree & Skip Buttons */}
+      <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
+        <p className="mb-4 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+          {copy.otherOptionsTitle}
+        </p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {visibleShortlist.map((col, idx) => {
+            const active = col.id === activeCollege.id;
+            const rankNum = idx + 1;
+            const isAgreed = agreedIds.includes(col.id);
+            const title = lang === "hi" ? col.name_hi : col.name_en;
+
+            return (
+              <div
+                key={col.id}
+                onClick={() => setSelectedId(col.id)}
+                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-5 transition ${
+                  active
+                    ? "border-[#B47B2B] bg-[#F6F1E7] ring-2 ring-[#B47B2B]/50 dark:bg-[#140D0A]"
+                    : "border-[#E5D9C5] bg-[#FFFDF9] hover:border-[#B47B2B]/60 dark:border-[#3A251B] dark:bg-[#221611]"
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
+                        rankNum === 1
+                          ? "bg-[#B47B2B] text-[#140D0A]"
+                          : "bg-[#2C1810] text-[#FFFDF9]"
+                      }`}
+                    >
+                      {rankNum === 1
+                        ? examCopy.rankBestMatchBadge
+                        : `${examCopy.rankBadgePrefix}${rankNum}`}
+                    </span>
+
+                    <span className="text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
+                      {isAgreed ? examCopy.agreedTag : `${col.match_probability_pct}% Match`}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-2.5 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                    {title}
+                  </h3>
+                  <p className="mt-1 text-sm text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                    {col.branch_name} ({col.branch_code}) • {col.counselling_authority}
+                  </p>
+                  <p className="mt-1.5 text-sm font-semibold">
+                    Net Fee: ₹{col.effective_annual_fee_inr.toLocaleString("en-IN")}/yr • Median: ₹{col.nirf_median_package_lpa} LPA
+                  </p>
+                </div>
+
+                <div
+                  className="mt-4 flex flex-wrap gap-2 border-t border-[#E5D9C5] pt-3 dark:border-[#3A251B]"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  #{col.choice_priority} {col.short_name} ({col.branch_code}) •{" "}
-                  {col.match_probability_pct}%
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                  <button
+                    type="button"
+                    onClick={() => handleAgreeCollegePortal(col)}
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2C1810] px-3.5 py-1.5 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                  >
+                    <span>{examCopy.agreeBtn}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSkipCollege(col)}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-1.5 text-xs font-semibold text-[#2C1810] hover:bg-rose-50 hover:text-rose-700 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" />
+                    <span>{examCopy.skipBtn}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {portalCollege && (
+        <PortalAutoFillModal
+          lang={lang}
+          portalTitle={`${portalCollege.short_name} — ${portalCollege.counselling_authority}`}
+          officialUrl={portalCollege.official_url || "https://josaa.nic.in/"}
+          student={student}
+          onClose={() => setPortalCollege(null)}
+        />
       )}
 
       {/* Controlled Contact & Document Update Modal */}

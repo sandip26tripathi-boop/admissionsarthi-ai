@@ -306,6 +306,13 @@ export default function AdmissionSarthiPage() {
     setTimeout(() => setWipeToast(false), 4500);
   };
 
+  const handleGoHome = () => {
+    setFunnelStage("form");
+    setShowAuthModal(false);
+    setShowPaymentModal(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar
@@ -316,6 +323,7 @@ export default function AdmissionSarthiPage() {
         userEmail={userEmail}
         onDemoSignIn={(email) => setUserEmail(email)}
         onSignOut={handleSignOut}
+        onGoHome={handleGoHome}
       />
 
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -330,6 +338,7 @@ export default function AdmissionSarthiPage() {
             lang={lang}
             profile={student}
             documents={documents}
+            userEmail={userEmail}
             isSubmitting={isSubmitting}
             onUpsertDocument={handleUpsertDocument}
             onRemoveDocument={handleRemoveDocument}
@@ -341,6 +350,7 @@ export default function AdmissionSarthiPage() {
             student={student}
             result={admissionResult}
             onResultFetched={handleRollResultFetched}
+            onBackToHome={handleGoHome}
           />
         ) : (
           <CounsellingDesk
@@ -349,6 +359,7 @@ export default function AdmissionSarthiPage() {
             documents={documents}
             result={admissionResult}
             onUpdateContactOrDocs={handleUpdateContactOrDocs}
+            onBackToHome={handleGoHome}
           />
         )}
 

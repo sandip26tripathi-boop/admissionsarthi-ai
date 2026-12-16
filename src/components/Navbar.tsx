@@ -24,6 +24,7 @@ interface NavbarProps {
   userEmail: string | null;
   onDemoSignIn: (email: string) => void;
   onSignOut: () => void;
+  onGoHome?: () => void;
 }
 
 export function Navbar({
@@ -34,6 +35,7 @@ export function Navbar({
   userEmail,
   onDemoSignIn,
   onSignOut,
+  onGoHome,
 }: NavbarProps) {
   const copy = t(lang);
   const [showManual, setShowManual] = useState(false);
@@ -58,14 +60,18 @@ export function Navbar({
     <>
       <header className="sticky top-0 z-30 border-b border-[#E5D9C5] bg-[#FFFDF9]/95 backdrop-blur-md dark:border-[#3A251B] dark:bg-[#140D0A]/95">
         <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="flex items-center gap-3 rounded-xl text-left transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#B47B2B]/50"
+          >
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2C1810] text-[#B47B2B] shadow-sm ring-1 ring-[#B47B2B]/50">
               <GraduationCap className="h-6 w-6" />
             </div>
             <span className="text-lg font-bold tracking-tight text-[#2C1810] dark:text-[#F6F1E7] sm:text-xl">
               {copy.brandName}
             </span>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2.5">
             {/* EN | हिंदी Toggle */}

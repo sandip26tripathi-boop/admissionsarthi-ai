@@ -106,14 +106,41 @@ export function evaluateTrackedExams(
     wantedCodes.add("BITSAT_2027");
   }
 
-  // Strictly show ONLY currently open / immediate registration windows
+  const priorityScore = (ex: ExamCalendarEntry): number => {
+    let score = 0;
+    const budget = profile.max_annual_budget_inr ?? 200000;
+    const isBudgetConscious =
+      budget <= 150000 ||
+      (profile.annual_family_income_inr ?? 9999999) <= 800000;
+
+    // 1. Primary national JEE / NIT-IIIT / State Govt gateway always Rank #1
+    if (ex.code === "JEE_MAIN_2027") score += 1000;
+    // 2. Priority by NIRF/placement strength & fee fit (NEVER alphabetical)
+    if (ex.code === "VITEEE_2027") score += isBudgetConscious ? 690 : 860;
+    if (ex.code === "MET_2027") score += isBudgetConscious ? 650 : 820;
+    if (ex.code === "SRMJEEE_2027") score += isBudgetConscious ? 660 : 790;
+    if (ex.code === "AEEE_2027") score += 740;
+    if (ex.code === "KIITEE_2027") score += isBudgetConscious ? 760 : 720;
+    if (ex.code === "MP_DTE_2027") score += profile.state === "Madhya Pradesh" ? 950 : 500;
+    if (ex.code === "JEE_ADV_2027") score += 920;
+    if (ex.code === "BITSAT_2027") score += 880;
+    if (ex.code === "CUET_ENGG_2027") score += 620;
+    if (ex.exam_fee_gen === 0) score += 25;
+    return score;
+  };
+
+  // Strictly show ONLY currently open / immediate registration windows sorted by priority (Top 7 max)
   const todayIso = new Date().toISOString().slice(0, 10);
-  return calendar.filter(
-    (ex) =>
-      wantedCodes.has(ex.code) &&
-      ex.registration_start <= todayIso &&
-      todayIso <= ex.registration_deadline
-  );
+  return calendar
+    .filter(
+      (ex) =>
+        wantedCodes.has(ex.code) &&
+        ex.registration_start <= todayIso &&
+        todayIso <= ex.registration_deadline
+    )
+    .sort((a, b) => priorityScore(b) - priorityScore(a))
+    .slice(0, 7)
+    .map((ex, idx) => ({ ...ex, priority_rank: idx + 1 }));
 }
 
 function buildPlanBShield(profile: StudentProfile): PlanBPathway {
@@ -260,11 +287,14 @@ export function computeAutoAdmissionResult(
       : 0;
     const budgetOkBonus = effectiveFee <= budget ? 18 : -15;
 
+    const nirfBonus = college.nirf_rank ? Math.max(0, 26 - college.nirf_rank / 12) : 0;
+
     const compositeScore =
       probability * 0.45 +
       college.three_year_placement_pct * 0.3 +
       college.nirf_median_package_lpa * 2.2 +
       Math.min(roiScore / 15, 22) +
+      nirfBonus +
       branchMatchBonus +
       budgetOkBonus;
 
@@ -286,9 +316,10 @@ export function computeAutoAdmissionResult(
     };
   });
 
+  // Strict Priority & Ranking-based shortlist (Top 5 to 7 best matches — NEVER alphabetical)
   const top5 = scored
     .sort((a, b) => b.compositeScore - a.compositeScore)
-    .slice(0, 5)
+    .slice(0, 7)
     .map((item, idx) => ({ ...item.match, choice_priority: idx + 1 }));
 
   const clcAlerts = top5.filter((c) => c.vacant_seats_spot_clc > 0);
