@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getServerEnv } from "@/lib/env";
+import { enqueueBackgroundJob } from "@/lib/job-queue";
 import { appendAgentLog } from "@/lib/lead-store";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 interface CollegeOutreachPayload {
   sarthiApplicationId: string;
@@ -27,9 +27,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { resendApiKey, resendFromEmail, supabaseUrl, supabaseServiceRoleKey } =
-      getServerEnv();
-
     const subject = `Scholarship & Early-Bird Fee Waiver Request (${body.sarthiApplicationId}) — ${body.studentName}`;
     const textBody = [
       `Dear Admissions Officer (${body.targetName}),`,
@@ -45,26 +42,21 @@ export async function POST(req: NextRequest) {
       `Kindly reply with provisional scholarship / fee-waiver eligibility.`,
     ].join("\n");
 
-    let emailMode = "logged_outreach";
-    if (resendApiKey && !resendApiKey.includes("your_")) {
-      const resendRes = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${resendApiKey}`,
-        },
-        body: JSON.stringify({
-          from: resendFromEmail,
-          to: body.recipientEmails,
-          subject,
-          text: textBody,
-        }),
-      }).catch(() => null);
-
-      if (resendRes?.ok) {
-        emailMode = "live_resend";
-      }
-    }
+    await enqueueBackgroundJob({
+      jobKey: `college-waiver:${body.sarthiApplicationId}:${body.targetCode}`,
+      jobType: "outbound_college_email",
+      payload: {
+        sarthiApplicationId: body.sarthiApplicationId,
+        studentName: body.studentName,
+        studentEmail: body.studentEmail,
+        collegeId: body.targetCode,
+        collegeName: body.targetName,
+        recipientEmails: body.recipientEmails,
+        subject,
+        textBody,
+      },
+    });
+    const emailMode = "queued_async";
 
     const summary = `Dispatched Early-Bird / Merit / TFW fee-waiver outreach to ${body.targetName} (${body.recipientEmails.join(", ")}).`;
     await appendAgentLog(
@@ -74,15 +66,9 @@ export async function POST(req: NextRequest) {
       summary
     );
 
-    if (
-      supabaseUrl &&
-      supabaseServiceRoleKey &&
-      !supabaseUrl.includes("your-project-id")
-    ) {
+    const admin = createSupabaseAdminClient();
+    if (admin) {
       try {
-        const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
-          auth: { persistSession: false },
-        });
         await admin.from("agent_logs").insert({
           agent_name: "agent_2_exam_autofill",
           status: "completed",

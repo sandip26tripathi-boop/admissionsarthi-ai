@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerEnv } from "@/lib/env";
+import { generateTextWithFailover } from "@/lib/ai-router";
+import { enqueueBackgroundJob } from "@/lib/job-queue";
 import {
   appendAgentLog,
   getCollegeCommunications,
@@ -40,42 +41,26 @@ async function classifyCollegeReply(
   },
   netFeeHint: number
 ): Promise<GeminiClassification> {
-  const { geminiApiKey } = getServerEnv();
-  if (geminiApiKey && !geminiApiKey.includes("your_") && textBody.trim()) {
+  if (textBody.trim()) {
     try {
       const prompt = [
-        `Classify this reply from ${collegeName}'s Admissions Office into "routine_query" (asking standard factual info like board, branch, category, domicile) or "fee_waiver_offer" (confirming merit waiver, TFW/MMVY fee concession, Net Fee quote, or provisional seat reservation).`,
+        `Reply Email Text from ${collegeName}: """${textBody}"""`,
         `Verified Student Facts: Board=${verifiedFacts.board}, Category=${verifiedFacts.category}, State=${verifiedFacts.state}, Branches=${verifiedFacts.branches}.`,
-        `Reply Email Text: """${textBody}"""`,
         `Respond ONLY in valid JSON: {"category": "routine_query"|"fee_waiver_offer", "autoReplyText": string, "offerSummary": string, "netPayableFeeInr": number|null}`,
       ].join("\n");
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          geminiApiKey
-        )}`,
-        {
-          method: "POST",
-          signal: AbortSignal.timeout(7000),
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-            },
-          }),
-        }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: { content?: { parts?: { text?: string }[] } }[];
-        };
-        const raw = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-        if (raw) {
-          const parsed = JSON.parse(raw) as GeminiClassification;
-          if (parsed.category) return parsed;
-        }
+      const ai = await generateTextWithFailover({
+        systemPrompt:
+          'Classify inbound college admission replies into "routine_query" or "fee_waiver_offer" and output strict JSON.',
+        userPrompt: prompt,
+        jsonMode: true,
+        maxTokens: 200,
+        timeoutMs: 6500,
+      });
+
+      if (ai?.text) {
+        const parsed = JSON.parse(ai.text) as GeminiClassification;
+        if (parsed.category) return parsed;
       }
     } catch {
       // Deterministic fallback
@@ -213,6 +198,16 @@ export async function POST(req: NextRequest) {
       "Agent 4 — Parent Clarity & Admission Closer",
       `Offer Ready from ${collegeName}: ${offerSummary}`
     );
+
+    await enqueueBackgroundJob({
+      jobKey: `reply-parse:${sarthiId}:${collegeId}:${Date.now()}`,
+      jobType: "inbound_reply_parse",
+      payload: {
+        sarthiApplicationId: sarthiId,
+        collegeName,
+        textBody,
+      },
+    });
 
     return NextResponse.json({
       processed: true,

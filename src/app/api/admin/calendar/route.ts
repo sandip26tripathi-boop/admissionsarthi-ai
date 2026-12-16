@@ -3,6 +3,7 @@ import {
   getExamCalendarStore,
   updateExamCalendarEntry,
 } from "@/lib/lead-store";
+import { enqueueBackgroundJob } from "@/lib/job-queue";
 import { ExamCalendarEntry } from "@/types/edupath";
 
 const ADMIN_EMAIL = "ask.sandeepktripathi@gmail.com";
@@ -28,6 +29,11 @@ export async function POST(req: NextRequest) {
     }
 
     const updated = updateExamCalendarEntry(body.entry);
+    await enqueueBackgroundJob({
+      jobKey: `calendar-sync:${body.entry.id}:${Date.now()}`,
+      jobType: "bulk_alert_sync",
+      payload: { updatedExamCode: body.entry.code },
+    });
     return NextResponse.json({ calendar: updated });
   } catch {
     return NextResponse.json(

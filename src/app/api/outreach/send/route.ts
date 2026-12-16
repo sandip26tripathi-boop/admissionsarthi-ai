@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerEnv } from "@/lib/env";
-import { appendAgentLog, recordCollegeCommunication } from "@/lib/lead-store";
+import { enqueueBackgroundJob } from "@/lib/job-queue";
+import { appendAgentLog } from "@/lib/lead-store";
+import {
+  checkRateLimit,
+  getClientIdentifier,
+  rateLimitExceededResponse,
+} from "@/lib/redis";
 
 interface OutreachPayload {
   sarthiApplicationId?: string;
@@ -22,6 +28,15 @@ interface OutreachPayload {
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(
+      getClientIdentifier(req, "outreach-send"),
+      15,
+      60
+    );
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl, "en");
+    }
+
     const payload = (await req.json()) as OutreachPayload;
     if (!payload?.recipientEmail || !payload?.collegeId) {
       return NextResponse.json(
@@ -60,67 +75,39 @@ export async function POST(req: NextRequest) {
         `Kindly keep [${sarthiId}] in Subject / Reply-To so our system alerts the parent immediately.`,
       ].join("\n");
 
-    const { resendApiKey, resendFromEmail } = getServerEnv();
+    const { resendFromEmail } = getServerEnv();
     const replyToTagged = resendFromEmail.includes("@")
       ? resendFromEmail.replace("@", `+${sarthiId.toLowerCase()}@`)
       : `admissions+${sarthiId.toLowerCase()}@admissionsarthi.in`;
 
-    let mode = "logged_outreach";
-    let messageId = `sim_${Date.now()}`;
-
-    if (resendApiKey && !resendApiKey.includes("your_")) {
-      const resendRes = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${resendApiKey}`,
-        },
-        body: JSON.stringify({
-          from: resendFromEmail,
-          to: [payload.recipientEmail],
-          reply_to: replyToTagged,
-          subject: tagSubject,
-          text: structuredBody,
-          headers: {
-            "X-Sarthi-ID": sarthiId,
-          },
-        }),
-      }).catch(() => null);
-
-      if (resendRes?.ok) {
-        const resendData = (await resendRes.json()) as { id?: string };
-        mode = "live_resend";
-        messageId = resendData.id ?? messageId;
-      }
-    }
-
-    await recordCollegeCommunication({
-      id: `comm-out-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      sarthi_application_id: sarthiId,
-      student_email: payload.studentEmail,
-      college_id: payload.collegeId,
-      college_name: collegeName,
-      recipient_email: payload.recipientEmail,
-      direction: "outbound",
-      stage: "inquiry_sent",
-      subject: tagSubject,
-      message_body: structuredBody,
-      requires_parent_approval: false,
-      created_at: new Date().toISOString(),
+    // Offload email delivery & communication logging to asynchronous background worker
+    const queued = await enqueueBackgroundJob({
+      jobKey: `outreach:${sarthiId}:${payload.collegeId}`,
+      jobType: "outbound_college_email",
+      payload: {
+        sarthiApplicationId: sarthiId,
+        studentName: payload.studentName,
+        studentEmail: payload.studentEmail,
+        collegeId: payload.collegeId,
+        collegeName,
+        recipientEmails: [payload.recipientEmail],
+        subject: tagSubject,
+        textBody: structuredBody,
+      },
     });
 
     await appendAgentLog(
       sarthiId,
       payload.studentName || "Student",
       "Agent 2 — Exam & Auto-Fill",
-      `Outbound [${sarthiId}] fee-waiver & provisional seat inquiry sent to ${collegeName} (${payload.recipientEmail}).`
+      `Queued [${sarthiId}] fee-waiver & provisional seat inquiry for ${collegeName} (${payload.recipientEmail}).`
     );
 
     return NextResponse.json({
       status: "sent",
       stage: "inquiry_sent",
-      mode,
-      messageId,
+      mode: queued.deduplicated ? "deduplicated_queue" : "queued_async",
+      messageId: queued.jobId,
       sarthiApplicationId: sarthiId,
       replyTo: replyToTagged,
     });

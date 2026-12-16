@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getServerEnv } from "@/lib/env";
 import { appendAgentLog } from "@/lib/lead-store";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { ResultStatus } from "@/types/edupath";
 
 interface TrackResultPayload {
@@ -95,17 +94,9 @@ export async function POST(req: NextRequest) {
       logSummary
     );
 
-    const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
-    if (
-      supabaseUrl &&
-      supabaseServiceRoleKey &&
-      !supabaseUrl.includes("your-project-id")
-    ) {
+    const admin = createSupabaseAdminClient();
+    if (admin) {
       try {
-        const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
-          auth: { persistSession: false },
-        });
-
         await admin.from("submitted_applications").upsert(
           {
             sarthi_application_id: body.sarthiApplicationId || "SARTHI",

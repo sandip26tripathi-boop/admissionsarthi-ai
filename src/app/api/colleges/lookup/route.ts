@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { COLLEGE_CATALOG } from "@/lib/mock-data";
 import { scoreCatalogItem } from "@/lib/match-engine";
 import { appendAgentLog } from "@/lib/lead-store";
+import { cacheGetOrSet } from "@/lib/redis";
 import { CollegeCatalogItem, StudentProfile } from "@/types/edupath";
 
 const EXTRA_KNOWN_DIRECTORY: CollegeCatalogItem[] = [
@@ -87,34 +88,33 @@ const ALL_SEARCHABLE = [...COLLEGE_CATALOG, ...EXTRA_KNOWN_DIRECTORY];
 
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase();
-  if (!q) {
-    return NextResponse.json({
-      suggestions: ALL_SEARCHABLE.slice(0, 8).map((c) => ({
+  const { data: suggestions, cached } = await cacheGetOrSet(
+    `colleges:lookup:v1:${q || "all"}`,
+    21600,
+    () => {
+      const source = q
+        ? ALL_SEARCHABLE.filter(
+            (c) =>
+              c.name_en.toLowerCase().includes(q) ||
+              c.short_name.toLowerCase().includes(q) ||
+              c.city.toLowerCase().includes(q) ||
+              c.state.toLowerCase().includes(q)
+          )
+        : ALL_SEARCHABLE;
+
+      return source.slice(0, 8).map((c) => ({
         id: c.id,
         name: c.name_en,
         short_name: c.short_name,
         city: c.city,
         state: c.state,
-      })),
-    });
-  }
-
-  const matches = ALL_SEARCHABLE.filter(
-    (c) =>
-      c.name_en.toLowerCase().includes(q) ||
-      c.short_name.toLowerCase().includes(q) ||
-      c.city.toLowerCase().includes(q) ||
-      c.state.toLowerCase().includes(q)
-  ).slice(0, 8);
+      }));
+    }
+  );
 
   return NextResponse.json({
-    suggestions: matches.map((c) => ({
-      id: c.id,
-      name: c.name_en,
-      short_name: c.short_name,
-      city: c.city,
-      state: c.state,
-    })),
+    suggestions,
+    cached,
   });
 }
 

@@ -1,5 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
-import { getServerEnv } from "@/lib/env";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { DEFAULT_EXAM_CALENDAR } from "@/lib/mock-data";
 import {
   AdminAgentLogRecord,
@@ -65,16 +64,9 @@ export async function recordCollegeCommunication(
 ): Promise<void> {
   globalForStore.__sarthiComms = [record, ...getMemoryComms()].slice(0, 500);
 
-  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
-  if (
-    supabaseUrl &&
-    supabaseServiceRoleKey &&
-    !supabaseUrl.includes("your-project-id")
-  ) {
+  const admin = createSupabaseAdminClient();
+  if (admin) {
     try {
-      const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
-        auth: { persistSession: false },
-      });
       await admin.from("college_communications").insert({
         sarthi_application_id: record.sarthi_application_id,
         student_email: record.student_email ?? null,
@@ -100,17 +92,9 @@ export async function getCollegeCommunications(
 ): Promise<CollegeCommunicationRecord[]> {
   let records = getMemoryComms();
 
-  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
-  if (
-    supabaseUrl &&
-    supabaseServiceRoleKey &&
-    !supabaseUrl.includes("your-project-id") &&
-    appId
-  ) {
+  const admin = createSupabaseAdminClient();
+  if (admin && appId) {
     try {
-      const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
-        auth: { persistSession: false },
-      });
       const { data } = await admin
         .from("college_communications")
         .select("*")
@@ -209,18 +193,12 @@ export async function recordStudentLead(
   }));
   globalForStore.__sarthiLogs = [...newLogs, ...getMemoryLogs()].slice(0, 1000);
 
-  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
-  if (
-    supabaseUrl &&
-    supabaseServiceRoleKey &&
-    !supabaseUrl.includes("your-project-id")
-  ) {
+  const admin = createSupabaseAdminClient();
+  if (admin) {
     try {
-      const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
-        auth: { persistSession: false },
-      });
       await admin.from("students").upsert(
         {
+          sarthi_id: result.sarthiApplicationId,
           full_name: profile.full_name,
           dob: profile.dob || "2008-01-01",
           phone: profile.phone,
@@ -261,20 +239,13 @@ export async function fetchAdminControlData(): Promise<{
   logs: AdminAgentLogRecord[];
   calendar: ExamCalendarEntry[];
 }> {
-  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  const admin = createSupabaseAdminClient();
   let leads = getMemoryLeads();
   let logs = getMemoryLogs();
   const calendar = getExamCalendarStore();
 
-  if (
-    supabaseUrl &&
-    supabaseServiceRoleKey &&
-    !supabaseUrl.includes("your-project-id")
-  ) {
+  if (admin) {
     try {
-      const admin = createClient(supabaseUrl, supabaseServiceRoleKey, {
-        auth: { persistSession: false },
-      });
       const [{ data: studentRows }, { data: logRows }] = await Promise.all([
         admin
           .from("students")

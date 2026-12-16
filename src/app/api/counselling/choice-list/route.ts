@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { enqueueBackgroundJob } from "@/lib/job-queue";
 import { appendAgentLog } from "@/lib/lead-store";
 import { CollegeMatch, StudentProfile } from "@/types/edupath";
 
@@ -54,6 +55,16 @@ export async function POST(req: NextRequest) {
       "Agent 3 — Counselling & ROI Strategist",
       `Generated rank- & ROI-optimized Preference Sheet (${body.choices.length} choices) for ${body.student.category} / ${body.student.preferred_branches.join(", ")}.`
     );
+
+    await enqueueBackgroundJob({
+      jobKey: `choice-export:${body.sarthiApplicationId || "SARTHI"}:${body.choices.length}`,
+      jobType: "choice_list_export",
+      payload: {
+        sarthiApplicationId: body.sarthiApplicationId || "SARTHI",
+        studentName: body.student.full_name || "Student",
+        count: body.choices.length,
+      },
+    });
 
     return NextResponse.json({
       generated: true,

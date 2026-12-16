@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerEnv } from "@/lib/env";
+import { generateVisionJsonWithFailover } from "@/lib/ai-router";
+import {
+  checkRateLimit,
+  getClientIdentifier,
+  rateLimitExceededResponse,
+} from "@/lib/redis";
 import { DocumentItem, DocumentSlotType } from "@/types/edupath";
 
 interface GeminiVerifyResponse {
@@ -135,10 +140,7 @@ async function verifyWithGeminiVision(
   base64Data: string,
   studentName: string
 ): Promise<GeminiVerifyResponse | null> {
-  const { geminiApiKey } = getServerEnv();
-  if (!geminiApiKey || geminiApiKey.includes("your_") || !base64Data) {
-    return null;
-  }
+  if (!base64Data) return null;
 
   const expectedDesc = EXPECTED_DOC_LABELS[slot];
   const prompt = [
@@ -152,39 +154,12 @@ async function verifyWithGeminiVision(
   ].join("\n");
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-      geminiApiKey
-    )}`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      signal: AbortSignal.timeout(9000),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType || "application/pdf",
-                  data: base64Data,
-                },
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
+    const rawText = await generateVisionJsonWithFailover({
+      prompt,
+      mimeType,
+      base64Data,
+      timeoutMs: 9000,
     });
-
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     if (!rawText) return null;
     const parsed = JSON.parse(rawText) as GeminiVerifyResponse;
     if (typeof parsed.authentic !== "boolean") return null;
@@ -196,6 +171,14 @@ async function verifyWithGeminiVision(
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(
+      getClientIdentifier(req, "doc-verify"),
+      25,
+      60
+    );
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl, "en");
+    }
     const contentType = req.headers.get("content-type") ?? "";
     let slot: DocumentSlotType = "marksheet_10";
     let fileName = "document.pdf";

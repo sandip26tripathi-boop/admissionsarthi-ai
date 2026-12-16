@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerEnv } from "@/lib/env";
+import { streamTextWithFailover } from "@/lib/ai-router";
+import {
+  cacheGet,
+  cacheSet,
+  checkRateLimit,
+  getClientIdentifier,
+  rateLimitExceededResponse,
+} from "@/lib/redis";
 import { Language } from "@/types/edupath";
 
 interface StudentChatContext {
@@ -18,6 +25,33 @@ interface StudentChatContext {
     admission_probability?: string;
     official_url?: string;
   }>;
+}
+
+function buildChatCacheKey(
+  question: string,
+  lang: Language,
+  ctx?: StudentChatContext
+): string {
+  const normQ = question.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 140);
+  const topCollege = ctx?.shortlisted_colleges?.[0]?.college_name ?? "none";
+  const scope = [
+    lang,
+    ctx?.category || "GEN",
+    ctx?.income_slab || "none",
+    ctx?.home_state || "IN",
+    topCollege,
+  ].join("|");
+  return `chat:v2:${scope}:${normQ}`;
+}
+
+function createTextStream(text: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(text));
+      controller.close();
+    },
+  });
 }
 
 function fallbackAdmissionAnswer(
@@ -127,16 +161,40 @@ export async function POST(req: NextRequest) {
       question?: string;
       lang?: Language;
       studentContext?: StudentChatContext;
+      stream?: boolean;
     };
     const question = body?.question?.trim();
     const lang: Language = body?.lang === "hi" ? "hi" : "en";
     const ctx = body?.studentContext;
+    const wantsStream = body?.stream !== false;
 
     if (!question) {
       return NextResponse.json(
         { error: "Question is required." },
         { status: 400 }
       );
+    }
+
+    // 1. Sliding-window per-user rate limit (30 messages/min)
+    const clientKey = getClientIdentifier(req, "chat");
+    const rl = await checkRateLimit(clientKey, 30, 60);
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl, lang);
+    }
+
+    // 2. Hot-cache lookup (2-hour TTL for frequent identical admission questions)
+    const cacheKey = buildChatCacheKey(question, lang, ctx);
+    const cachedReply = await cacheGet<string>(cacheKey);
+    if (cachedReply) {
+      if (wantsStream) {
+        return new Response(createTextStream(cachedReply), {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "X-Sarthi-Cache": "HIT",
+          },
+        });
+      }
+      return NextResponse.json({ answer: cachedReply, cached: true });
     }
 
     const contextSummary = ctx
@@ -159,49 +217,49 @@ export async function POST(req: NextRequest) {
         }.`
       : "No saved student profile yet.";
 
-    const { groqApiKey } = getServerEnv();
-    if (groqApiKey && !groqApiKey.includes("your_")) {
-      try {
-        const res = await fetch(
-          "https://api.groq.com/openai/v1/chat/completions",
-          {
-            method: "POST",
-            signal: AbortSignal.timeout(4500),
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${groqApiKey}`,
-            },
-            body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
-              max_tokens: 220,
-              messages: [
-                {
-                  role: "system",
-                  content: `You are AdmissionSarthi AI, a 24x7 self-service Indian engineering admission assistant (JEE, MP DTE, TFW, MMVY, AICTE Pragati, CLC Spot Rounds). Never promise human phone callbacks. Use the saved student context below to personalize answers accurately and advise verifying final fees/cutoffs on official college portals. Answer concisely in ${
-                    lang === "hi" ? "Hindi (Devanagari)" : "English"
-                  } in 2-4 sentences.\n\n${contextSummary}`,
-                },
-                { role: "user", content: question },
-              ],
-            }),
-          }
-        );
+    const systemPrompt = `You are AdmissionSarthi AI, a 24x7 self-service Indian engineering admission assistant (JEE, MP DTE, TFW, MMVY, AICTE Pragati, CLC Spot Rounds). Never promise human phone callbacks. Use the saved student context below to personalize answers accurately and advise verifying final fees/cutoffs on official college portals. Answer concisely in ${
+      lang === "hi" ? "Hindi (Devanagari)" : "English"
+    } in 2-4 sentences.\n\n${contextSummary}`;
 
-        if (res.ok) {
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const reply = data.choices?.[0]?.message?.content?.trim();
-          if (reply) return NextResponse.json({ answer: reply });
+    // 3. Multi-provider streaming response (Groq -> Gemini -> OpenRouter)
+    if (wantsStream) {
+      const stream = await streamTextWithFailover(
+        {
+          systemPrompt,
+          userPrompt: question,
+          maxTokens: 240,
+          timeoutMs: 8000,
+        },
+        async (fullText) => {
+          await cacheSet(cacheKey, fullText, 7200);
         }
-      } catch {
-        // Fallback smoothly on timeout or rate limit
+      );
+
+      if (stream) {
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Sarthi-Cache": "MISS",
+          },
+        });
       }
     }
 
-    return NextResponse.json({
-      answer: fallbackAdmissionAnswer(question, lang, ctx),
-    });
+    // 4. Instant deterministic fallback (never crashes even if all external LLMs are busy)
+    const fallback = fallbackAdmissionAnswer(question, lang, ctx);
+    await cacheSet(cacheKey, fallback, 3600);
+
+    if (wantsStream) {
+      return new Response(createTextStream(fallback), {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "X-Sarthi-Cache": "FALLBACK",
+        },
+      });
+    }
+
+    return NextResponse.json({ answer: fallback });
   } catch {
     return NextResponse.json(
       { error: "Chat helper unavailable." },

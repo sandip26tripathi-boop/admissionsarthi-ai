@@ -105,30 +105,93 @@ export function AiHelpChatbot({
         }
       : undefined;
 
+    const assistantIndex = updated.length;
+    setMessages([...updated, { role: "assistant", text: "" }]);
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, lang, studentContext }),
+        body: JSON.stringify({
+          question,
+          lang,
+          studentContext,
+          stream: true,
+        }),
       });
-      const data = (await res.json()) as { answer?: string };
-      setMessages([
-        ...updated,
-        {
-          role: "assistant",
-          text:
-            data.answer ??
-            "Please check TFW, MMVY, or seat details after submitting your onboarding form.",
-        },
-      ]);
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setMessages((prev) =>
+          prev.map((m, i) =>
+            i === assistantIndex
+              ? {
+                  ...m,
+                  text:
+                    errData.error ??
+                    "Please check TFW, MMVY, or seat details after submitting your onboarding form.",
+                }
+              : m
+          )
+        );
+        return;
+      }
+
+      const contentType = res.headers.get("content-type") ?? "";
+      if (contentType.includes("text/plain") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let accumulated = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          accumulated += decoder.decode(value, { stream: true });
+          const snapshot = accumulated;
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === assistantIndex ? { ...m, text: snapshot } : m
+            )
+          );
+        }
+
+        if (!accumulated.trim()) {
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === assistantIndex
+                ? {
+                    ...m,
+                    text: "Please check TFW, MMVY, or seat details after submitting your onboarding form.",
+                  }
+                : m
+            )
+          );
+        }
+      } else {
+        const data = (await res.json()) as { answer?: string };
+        setMessages((prev) =>
+          prev.map((m, i) =>
+            i === assistantIndex
+              ? {
+                  ...m,
+                  text:
+                    data.answer ??
+                    "Please check TFW, MMVY, or seat details after submitting your onboarding form.",
+                }
+              : m
+          )
+        );
+      }
     } catch {
-      setMessages([
-        ...updated,
-        {
-          role: "assistant",
-          text: "Network busy. Please try again in a moment.",
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m, i) =>
+          i === assistantIndex
+            ? { ...m, text: "Network busy. Please try again in a moment." }
+            : m
+        )
+      );
     } finally {
       setLoading(false);
     }
