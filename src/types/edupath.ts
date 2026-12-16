@@ -37,6 +37,7 @@ export interface StudentProfile {
   annual_family_income_inr: number | null;
   board: "MPBSE" | "CBSE" | "ICSE" | "Other";
   class_12_status: Class12Status;
+  class_12_passing_year?: string;
   class_10_percent: number | null;
   class_12_expected_percent: number | null;
   pcm_percent: number | null;
@@ -133,15 +134,26 @@ export interface CollegeCatalogItem {
   nodal_officer_phone: string;
   campus_image_url: string;
   official_url?: string;
+  nba_naac_accreditation?: string;
+  installment_support?: boolean;
+  low_upfront_scholarship_support?: boolean;
+  pm_vidyalaxmi_eligible?: boolean;
+  first_day_reporting_deposit_inr?: number;
 }
 
 export interface CollegeMatch extends CollegeCatalogItem {
   choice_priority: number;
+  gross_annual_tuition_fee_inr: number;
+  scholarship_deduction_annual_inr: number;
+  scholarship_scheme_names: string[];
   effective_annual_fee_inr: number;
   total_4yr_net_fee_inr: number;
+  first_day_deposit_inr: number;
+  post_scholarship_refund_inr: number;
   closing_rank_applicable: number;
   roi_score: number;
   tier_bucket: "dream" | "target" | "backup";
+  admission_probability_band: "High" | "Moderate" | "Competitive";
   match_probability_pct: number;
   quota_applied: string;
   outreach_status: "sent" | "provisional_offer" | "confirmed";

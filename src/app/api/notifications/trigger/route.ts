@@ -9,7 +9,8 @@ interface NotificationPayload {
     | "Exam Form Ready for Agree/Skip"
     | "Admit Card Out"
     | "Result Fetched"
-    | "Seat Locked";
+    | "Seat Locked"
+    | "Expert Callback Requested";
   studentName: string;
   studentEmail: string;
   studentPhone: string;
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
     await appendAgentLog(
       payload.sarthiApplicationId,
       payload.studentName,
-      "Dual-Contact Notification Engine",
+      "Agent 4 — Parent Clarity & Admission Closer",
       `Milestone [${payload.milestone}] dispatched (Email: ${emailMode}, WhatsApp: ${whatsappMode}) to Student & Parent.`
     );
 

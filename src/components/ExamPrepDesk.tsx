@@ -534,23 +534,28 @@ export function ExamPrepDesk({
           {copy.subtitle}
         </p>
 
-        {/* Calm 3-Stage Student Journey Indicator (Zero Technical Jargon) */}
-        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {rootCopy.counsellingDesk.stages.map((stLabel, idx) => (
-            <div
-              key={stLabel}
-              className={`rounded-2xl border px-4 py-2.5 text-xs font-bold ${
-                idx === 0
-                  ? "border-emerald-400/50 bg-[#1E6B52]/30 text-emerald-100"
-                  : idx === 1
-                  ? "border-[#B47B2B] bg-[#B47B2B]/25 text-[#FFFDF9]"
-                  : "border-white/15 bg-white/5 text-white/60"
-              }`}
-            >
-              {idx === 0 ? "✓ " : idx === 1 ? "● " : "○ "}
-              {stLabel}
-            </div>
-          ))}
+        {/* One-Window 4-Stage Single-Action Progress Bar (Zero Technical Jargon) */}
+        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+          {rootCopy.counsellingDesk.stages.map((stLabel, idx) => {
+            const hasTrackedRoll = Object.keys(trackedApps).length > 0;
+            const isDone = idx === 0 || (idx === 1 && hasTrackedRoll);
+            const isActive = (idx === 1 && !hasTrackedRoll) || (idx === 2 && hasTrackedRoll);
+            return (
+              <div
+                key={stLabel}
+                className={`rounded-2xl border px-3.5 py-2.5 text-xs font-bold ${
+                  isDone
+                    ? "border-emerald-400/50 bg-[#1E6B52]/30 text-emerald-100"
+                    : isActive
+                    ? "border-[#B47B2B] bg-[#B47B2B]/25 text-[#FFFDF9]"
+                    : "border-white/15 bg-white/5 text-white/60"
+                }`}
+              >
+                {isDone ? "✓ " : isActive ? "● " : "○ "}
+                {stLabel}
+              </div>
+            );
+          })}
         </div>
       </section>
 

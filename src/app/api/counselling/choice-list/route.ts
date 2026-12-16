@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     await appendAgentLog(
       body.sarthiApplicationId || "SARTHI",
       body.student.full_name || "Student",
-      "Counselling Choice-Builder",
+      "Agent 3 — Counselling & ROI Strategist",
       `Generated rank- & ROI-optimized Preference Sheet (${body.choices.length} choices) for ${body.student.category} / ${body.student.preferred_branches.join(", ")}.`
     );
 

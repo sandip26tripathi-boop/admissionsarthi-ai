@@ -27,6 +27,7 @@ import { AiHelpChatbot } from "@/components/AiHelpChatbot";
 import { LiveAlertsDrawer } from "@/components/LiveAlertsDrawer";
 
 const DRAFT_STORAGE_KEY = "sarthi_pending_funnel_v2";
+const AUTOSAVE_KEY = "sarthi_autosave_v3";
 
 export default function AdmissionSarthiPage() {
   const [lang, setLang] = useState<Language>("en");
@@ -51,6 +52,52 @@ export default function AdmissionSarthiPage() {
     if (darkMode) root.classList.add("dark");
     else root.classList.remove("dark");
   }, [darkMode]);
+
+  useEffect(() => {
+    try {
+      const savedRaw = localStorage.getItem(AUTOSAVE_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw) as {
+          student?: StudentProfile;
+          agreedExamCodes?: string[];
+          admissionResult?: AutoAdmissionResult | null;
+          funnelStage?: "form" | "result";
+        };
+        if (saved.student && saved.student.full_name) {
+          setStudent(saved.student);
+        }
+        if (Array.isArray(saved.agreedExamCodes)) {
+          setAgreedExamCodes(saved.agreedExamCodes);
+        }
+        if (saved.admissionResult) {
+          setAdmissionResult(saved.admissionResult);
+          if (saved.funnelStage === "result") {
+            setFunnelStage("result");
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt autosave
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (student.full_name || admissionResult) {
+        localStorage.setItem(
+          AUTOSAVE_KEY,
+          JSON.stringify({
+            student,
+            agreedExamCodes,
+            admissionResult,
+            funnelStage,
+          })
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [student, agreedExamCodes, admissionResult, funnelStage]);
 
   useEffect(() => {
     const restorePendingAfterOAuth = (verifiedEmail: string | null) => {
@@ -223,6 +270,7 @@ export default function AdmissionSarthiPage() {
     setShowAuthModal(false);
     try {
       sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      localStorage.removeItem(AUTOSAVE_KEY);
     } catch {
       // Ignore
     }
@@ -296,6 +344,7 @@ export default function AdmissionSarthiPage() {
 
     try {
       sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      localStorage.removeItem(AUTOSAVE_KEY);
     } catch {
       // Ignore
     }

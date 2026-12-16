@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     await appendAgentLog(
       body.sarthiApplicationId || "SARTHI",
       body.studentName || "Student",
-      "Scholarship & Fee-Waiver Outreach",
+      "Agent 2 — Exam & Auto-Fill",
       summary
     );
 
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
           auth: { persistSession: false },
         });
         await admin.from("agent_logs").insert({
-          agent_name: "agent_4_college_outreach",
+          agent_name: "agent_2_exam_autofill",
           status: "completed",
           llm_provider: "rule_engine",
           summary_en: `${body.sarthiApplicationId}: ${summary}`,

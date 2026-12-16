@@ -43,8 +43,17 @@ export function downloadProvisionalAdmissionLetterPdf(
 
   const academicText =
     student.class_12_status === "passed"
-      ? `12th Passed (${student.pcm_percent ?? 0}% PCM)`
+      ? `12th Passed${
+          student.class_12_passing_year ? ` (${student.class_12_passing_year})` : ""
+        } (${student.pcm_percent ?? 0}% PCM)`
       : `12th Appearing (10th: ${student.class_10_percent ?? 0}%, Exp PCM: ${student.class_12_expected_percent ?? 0}%)`;
+
+  const birthYear = student.dob ? Number(student.dob.slice(0, 4)) : 0;
+  const hasDropYearGap =
+    student.class_12_status === "passed" &&
+    (student.class_12_passing_year === "2025" ||
+      student.class_12_passing_year === "2024_or_earlier" ||
+      (birthYear > 0 && 2027 - birthYear >= 19));
 
   const jeeText =
     student.jee_status === "declared"
@@ -63,7 +72,8 @@ export function downloadProvisionalAdmissionLetterPdf(
     ["Physical Reporting Date", college.reporting_date],
     ["Branch & Authority", `${college.branch_name} (${college.counselling_authority})`],
     ["Quota / Fee Waiver", college.quota_applied],
-    ["Net Annual Tuition Fee", `Rs. ${college.effective_annual_fee_inr.toLocaleString("en-IN")} / year`],
+    ["Gross vs Net Fee/yr", `Gross Rs. ${college.gross_annual_tuition_fee_inr.toLocaleString("en-IN")} -> Net Rs. ${college.effective_annual_fee_inr.toLocaleString("en-IN")} / yr`],
+    ["1st-Day Reporting Fee", `Rs. ${college.first_day_deposit_inr.toLocaleString("en-IN")} (Refundable Est: Rs. ${college.post_scholarship_refund_inr.toLocaleString("en-IN")})`],
     ["Verified NIRF Median Pkg", `Rs. ${college.nirf_median_package_lpa} LPA (${college.three_year_placement_pct}% 3-yr placement)`],
   ];
 
@@ -81,7 +91,7 @@ export function downloadProvisionalAdmissionLetterPdf(
 
   doc.setFillColor(246, 241, 231);
   doc.setDrawColor(180, 123, 43);
-  doc.roundedRect(14, y + 4, 182, 46, 2, 2, "FD");
+  doc.roundedRect(14, y + 4, 182, hasDropYearGap ? 58 : 46, 2, 2, "FD");
   doc.setFontSize(10.5);
   doc.setTextColor(44, 24, 16);
   doc.text("2. Mandatory Physical Reporting Checklist (Carry Originals + 3 Sets):", 18, y + 12);
@@ -94,6 +104,11 @@ export function downloadProvisionalAdmissionLetterPdf(
     "[ ] Medical Fitness Certificate (signed by Registered Medical Practitioner)",
     "[ ] State Domicile, Category/EWS & Latest Income Certificate (TFW/MMVY/Pragati)",
   ];
+  if (hasDropYearGap) {
+    checklist.push(
+      "[ ] GAP CERTIFICATE (Rs. 50/100 Non-Judicial Stamp Affidavit stating drop-year JEE prep)"
+    );
+  }
   let cy = y + 19;
   checklist.forEach((line) => {
     doc.text(line, 18, cy);

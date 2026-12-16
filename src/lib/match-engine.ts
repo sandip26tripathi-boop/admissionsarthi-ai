@@ -192,28 +192,36 @@ export function computeAutoAdmissionResult(
   if (!isCounsellingMode) {
     const proofLogs: BackendProofLog[] = [
       {
-        id: "log-1",
-        timestamp: fmt(14),
-        engine: "Eligibility & Scholarship Engine",
-        action_en: `Verified ${profile.full_name || "Student"} & Parent Dual-Contact (${profile.parent_phone}). Unlocked ${unlockedQuotas.length} quota(s).`,
-        action_hi: `${profile.full_name || "छात्र"} व अभिभावक का संपर्क सत्यापित। ${unlockedQuotas.length} कोटा अनलॉक।`,
+        id: "agent-1",
+        timestamp: fmt(18),
+        engine: "Agent 1 — Verification & Finance Agent",
+        action_en: `Verified ${profile.full_name || "Student"} documents, NTA/DTE image sizing & unlocked ${unlockedQuotas.length} financial aid track(s) (${unlockedQuotas.slice(0, 3).join(", ") || "Standard"}).`,
+        action_hi: `${profile.full_name || "छात्र"} के दस्तावेज़, फोटो साइज व ${unlockedQuotas.length} छात्रवृत्ति पात्रता सत्यापित।`,
         status: "verified",
       },
       {
-        id: "log-2",
-        timestamp: fmt(8),
-        engine: "Autonomous Exam Form Prep",
-        action_en: `Pre-filled ${trackedExams.length} exam application drafts (${trackedExams.map((e) => e.code).join(", ")}) awaiting student Agree/Skip.`,
-        action_hi: `${trackedExams.length} परीक्षाओं के आवेदन फॉर्म प्री-फिल कर आपकी Agree/Skip स्वीकृति के लिए तैयार किए गए।`,
-        status: "verified",
+        id: "agent-2",
+        timestamp: fmt(12),
+        engine: "Agent 2 — Exam & Auto-Fill Agent",
+        action_en: `Filtered ${trackedExams.length} open National/Deemed portals, armed 1-click Auto-Fill Kit & Roll-Number result tracker.`,
+        action_hi: `${trackedExams.length} सक्रिय परीक्षा पोर्टल, ऑटो-फिल किट व रोल नंबर ट्रैकर तैयार।`,
+        status: "dispatched",
       },
       {
-        id: "log-3",
-        timestamp: fmt(3),
-        engine: "Admit Card & Roll-Number Radar",
-        action_en: "Armed Admit Card city alerts, Roll-Number auto-result fetch & Zero-Drop Plan-B shield.",
-        action_hi: "एडमिट कार्ड अलर्ट, रोल नंबर से ऑटो-रिजल्ट व Plan-B बैकअप कवच सक्रिय।",
+        id: "agent-3",
+        timestamp: fmt(6),
+        engine: "Agent 3 — Counselling & ROI Strategist",
+        action_en: "Armed 3-year JoSAA/DTE rank cut-off watcher & Zero-Drop Plan-B backup pathway.",
+        action_hi: "3-वर्षीय कट-ऑफ रडार और ज़ीरो-ड्रॉप Plan-B सुरक्षा सक्रिय।",
         status: "locked",
+      },
+      {
+        id: "agent-4",
+        timestamp: fmt(2),
+        engine: "Agent 4 — Parent Clarity & Admission Closer",
+        action_en: `Armed Dual-Contact WhatsApp/Email milestone alerts (${profile.parent_phone}) & Live Alerts Drawer.`,
+        action_hi: `छात्र व अभिभावक (${profile.parent_phone}) के लिए लाइव अलर्ट व निर्णय रिपोर्ट तैयार।`,
+        status: "verified",
       },
     ];
 
@@ -245,6 +253,11 @@ export function computeAutoAdmissionResult(
 
   const scored = pool.map((college) => {
     const closingRank = getApplicableClosingRank(college, profile);
+    const grossAnnualFee = college.annual_tuition_fee_inr;
+    const schemes: string[] = [];
+    let deduction = 0;
+
+    const isTfw = income <= 800000 && college.tfw_seats_available;
     const isMmvy =
       profile.state === "Madhya Pradesh" &&
       income <= 600000 &&
@@ -252,24 +265,58 @@ export function computeAutoAdmissionResult(
       effectiveRank <= 150000 &&
       college.mmvy_eligible;
 
-    const isTfw = income <= 800000 && college.tfw_seats_available;
-    const effectiveFee = isMmvy
-      ? Math.round(college.annual_tuition_fee_inr * 0.12)
-      : isTfw
-      ? Math.round(college.annual_tuition_fee_inr * 0.18)
-      : college.annual_tuition_fee_inr;
+    if (isTfw) {
+      deduction = Math.max(deduction, grossAnnualFee);
+      schemes.push("AICTE TFW (100% Tuition Waiver)");
+    } else if (isMmvy) {
+      deduction = Math.max(deduction, Math.round(grossAnnualFee * 0.9));
+      schemes.push("MP MMVY Scholarship");
+    }
 
-    const quotaApplied = isMmvy
-      ? "MP MMVY Scholarship + Home State"
-      : isTfw
-      ? "TFW Quota (Tuition Fee Waiver)"
-      : profile.gender === "Female"
-      ? `${profile.category || "GEN"} Female Supernumerary`
-      : `${profile.category || "GEN"} (${profile.state || "All India"})`;
+    if (profile.gender === "Female" && income <= 800000 && college.aicte_approved) {
+      deduction += 50000;
+      schemes.push("AICTE Pragati (₹50,000/yr)");
+    }
 
-    const total4YrFee = Math.max(effectiveFee * 4, 20000);
+    if (
+      (profile.category === "SC" ||
+        profile.category === "ST" ||
+        profile.category === "OBC-NCL") &&
+      income <= 250000
+    ) {
+      deduction += 35000;
+      schemes.push("NSP / State Post-Matric");
+    }
+
+    if (
+      (pcm >= 85 || (profile.jee_main_percentile ?? 0) >= 92) &&
+      (college.college_type.includes("Private") ||
+        college.college_type.includes("Deemed"))
+    ) {
+      const meritAmt = Math.round(grossAnnualFee * 0.25);
+      deduction += meritAmt;
+      schemes.push("Institutional Merit Waiver (25%)");
+    }
+
+    const cappedDeduction = Math.min(deduction, grossAnnualFee);
+    const effectiveFee = Math.max(grossAnnualFee - cappedDeduction, 0);
+
+    const quotaApplied =
+      schemes.length > 0
+        ? schemes.slice(0, 2).join(" + ")
+        : profile.gender === "Female"
+        ? `${profile.category || "GEN"} Female Supernumerary`
+        : `${profile.category || "GEN"} (${profile.state || "All India"})`;
+
+    const firstDayDeposit =
+      college.first_day_reporting_deposit_inr ??
+      (effectiveFee === 0 ? 5000 : Math.min(25000, grossAnnualFee));
+    const postScholarshipRefund = Math.max(firstDayDeposit - effectiveFee, 0);
+
+    const total4YrFee = effectiveFee * 4;
+    const roiDenominator = Math.max(total4YrFee + college.hostel_fee_annual_inr * 4, 80000);
     const roiScore = Number(
-      (((college.nirf_median_package_lpa * 100000) / total4YrFee) * 100).toFixed(1)
+      (((college.nirf_median_package_lpa * 100000) / roiDenominator) * 100).toFixed(1)
     );
 
     const ratio = closingRank / Math.max(effectiveRank, 1);
@@ -278,6 +325,9 @@ export function computeAutoAdmissionResult(
     else if (ratio >= 1.15) probability = 82;
     else if (ratio >= 0.95) probability = 68;
     else if (ratio >= 0.72) probability = 46;
+
+    const admission_probability_band: CollegeMatch["admission_probability_band"] =
+      probability >= 75 ? "High" : probability >= 45 ? "Moderate" : "Competitive";
 
     const tier_bucket: CollegeMatch["tier_bucket"] =
       probability >= 75 ? "backup" : probability >= 45 ? "target" : "dream";
@@ -298,16 +348,38 @@ export function computeAutoAdmissionResult(
       branchMatchBonus +
       budgetOkBonus;
 
+    const defaultAccreditation =
+      college.college_type === "NIT" || college.college_type === "IIIT"
+        ? "Institute of National Importance • NBA"
+        : college.college_type === "State_Autonomous" ||
+          college.college_type === "Deemed_University"
+        ? "NAAC A+ • NBA Accredited"
+        : "AICTE Approved • NAAC Accredited";
+
     return {
       compositeScore,
       match: {
         ...college,
+        nba_naac_accreditation:
+          college.nba_naac_accreditation ?? defaultAccreditation,
+        installment_support: college.installment_support ?? true,
+        low_upfront_scholarship_support:
+          college.low_upfront_scholarship_support ??
+          (college.tfw_seats_available || college.mmvy_eligible),
+        pm_vidyalaxmi_eligible:
+          college.pm_vidyalaxmi_eligible ?? college.aicte_approved,
         choice_priority: 1,
+        gross_annual_tuition_fee_inr: grossAnnualFee,
+        scholarship_deduction_annual_inr: cappedDeduction,
+        scholarship_scheme_names: schemes,
         effective_annual_fee_inr: effectiveFee,
         total_4yr_net_fee_inr: total4YrFee,
+        first_day_deposit_inr: firstDayDeposit,
+        post_scholarship_refund_inr: postScholarshipRefund,
         closing_rank_applicable: closingRank,
         roi_score: roiScore,
         tier_bucket,
+        admission_probability_band,
         match_probability_pct: probability,
         quota_applied: quotaApplied,
         outreach_status: "provisional_offer" as const,
@@ -325,28 +397,42 @@ export function computeAutoAdmissionResult(
   const clcAlerts = top5.filter((c) => c.vacant_seats_spot_clc > 0);
   const proofLogs: BackendProofLog[] = [
     {
-      id: "log-1",
-      timestamp: fmt(18),
-      engine: "Counselling Choice-Builder",
-      action_en: `Evaluated 3-yr JoSAA & MP DTE cut-offs for CRL ${effectiveRank.toLocaleString("en-IN")}; prioritized ${top5.length} choices.`,
-      action_hi: `CRL ${effectiveRank.toLocaleString("en-IN")} के लिए 3-वर्षीय कट-ऑफ से ${top5.length} कॉलेज चॉइस तैयार।`,
+      id: "agent-1",
+      timestamp: fmt(22),
+      engine: "Agent 1 — Verification & Finance Agent",
+      action_en: `Computed Net Effective Fee deductions across ${unlockedQuotas.length} scholarship(s) (TFW, Pragati, MMVY, Post-Matric & Merit).`,
+      action_hi: `${unlockedQuotas.length} छात्रवृत्तियों (TFW, Pragati, MMVY, पोस्ट-मैट्रिक) की वास्तविक फीस कटौती गणना पूर्ण।`,
       status: "verified",
     },
     {
-      id: "log-2",
-      timestamp: fmt(9),
-      engine: "Two-Way College Outreach",
-      action_en: `Dispatched verified profile & quota inquiry to ${top5.map((c) => c.short_name).join(", ")}.`,
-      action_hi: `${top5.map((c) => c.short_name).join(", ")} के एडमिशन सेल को सत्यापित ईमेल भेजा गया।`,
+      id: "agent-2",
+      timestamp: fmt(15),
+      engine: "Agent 2 — Exam & Auto-Fill Agent",
+      action_en: `Synced rank CRL ${effectiveRank.toLocaleString("en-IN")} & dispatched early-bird fee-waiver requests.`,
+      action_hi: `CRL रैंक ${effectiveRank.toLocaleString("en-IN")} सिंक और कॉलेज शुल्क-छूट अनुरोध भेजे गए।`,
       status: "dispatched",
     },
     {
-      id: "log-3",
-      timestamp: fmt(3),
-      engine: "CLC Vacancy Sniper & Plan-B Shield",
-      action_en: `Detected ${clcAlerts.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} Spot/CLC vacant seats & armed Zero-Drop Plan-B backup.`,
-      action_hi: `${clcAlerts.reduce((s, c) => s + c.vacant_seats_spot_clc, 0)} स्पॉट/CLC खाली सीटें व Plan-B बैकअप लॉक।`,
+      id: "agent-3",
+      timestamp: fmt(8),
+      engine: "Agent 3 — Counselling & ROI Strategist",
+      action_en: `Ranked Top ${top5.length} choices by 3-yr cut-off trends & ROI; flagged ${clcAlerts.reduce(
+        (s, c) => s + c.vacant_seats_spot_clc,
+        0
+      )} Spot/CLC seats.`,
+      action_hi: `3-वर्षीय कट-ऑफ व ROI से शीर्ष ${top5.length} कॉलेज शॉर्टलिस्ट व ${clcAlerts.reduce(
+        (s, c) => s + c.vacant_seats_spot_clc,
+        0
+      )} Spot/CLC सीटें चिह्नित।`,
       status: "locked",
+    },
+    {
+      id: "agent-4",
+      timestamp: fmt(2),
+      engine: "Agent 4 — Parent Clarity & Admission Closer",
+      action_en: "Generated 1-Page Parent Decision Card, Provisional Reporting PDF & Loan EMI guidance.",
+      action_hi: "अभिभावक 1-पेज निर्णय कार्ड, रिपोर्टिंग चेकलिस्ट PDF और लोन EMI गाइड तैयार।",
+      status: "verified",
     },
   ];
 

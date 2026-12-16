@@ -767,28 +767,51 @@ export function OnboardingSection({
                 </div>
 
                 {form.class_12_status === "passed" ? (
-                  <div>
-                    <label className={labelClass}>
-                      {copy.fields.pcm}
-                      {requiredStar}
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={0}
-                      max={100}
-                      required
-                      placeholder={copy.fields.pcmPlaceholder}
-                      value={form.pcm_percent ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          pcm_percent:
-                            e.target.value === "" ? null : Number(e.target.value),
-                        })
-                      }
-                      className={inputClass}
-                    />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={labelClass}>
+                        {copy.fields.pcm}
+                        {requiredStar}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={100}
+                        required
+                        placeholder={copy.fields.pcmPlaceholder}
+                        value={form.pcm_percent ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            pcm_percent:
+                              e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>
+                        12th Passing Year (Gap Check)
+                      </label>
+                      <select
+                        value={form.class_12_passing_year ?? ""}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            class_12_passing_year: e.target.value,
+                          })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="2026">2026 (Current Batch)</option>
+                        <option value="2025">2025 (1 Drop Year)</option>
+                        <option value="2024_or_earlier">
+                          2024 or Earlier (Drop Year)
+                        </option>
+                      </select>
+                    </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

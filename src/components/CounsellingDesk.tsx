@@ -5,15 +5,20 @@ import {
   AlertTriangle,
   ArrowLeft,
   BadgeCheck,
+  BookOpen,
+  Calculator,
   CheckCircle2,
   ClipboardList,
   Edit3,
   ExternalLink,
   FileDown,
   FileSpreadsheet,
+  PhoneCall,
+  Scale,
   Share2,
   ShieldCheck,
   SkipForward,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
@@ -31,6 +36,11 @@ import {
 } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
+import {
+  BranchRealityModal,
+  CompareCollegesModal,
+  LoanEmiModal,
+} from "@/components/DecisionToolsModals";
 
 interface CounsellingDeskProps {
   lang: Language;
@@ -58,15 +68,25 @@ export function CounsellingDesk({
   const examCopy = rootCopy.examDesk;
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
   const [agreedIds, setAgreedIds] = useState<string[]>([]);
+  const [zeroTuitionOnly, setZeroTuitionOnly] = useState(false);
   const [portalCollege, setPortalCollege] = useState<CollegeMatch | null>(null);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+  const [loanModalCollege, setLoanModalCollege] = useState<CollegeMatch | null>(null);
+  const [branchModalCode, setBranchModalCode] = useState<string | null>(null);
+  const [callbackRequested, setCallbackRequested] = useState(false);
 
-  const visibleShortlist = useMemo(
-    () =>
-      result.top5
-        .filter((c) => !skippedIds.includes(c.id))
-        .slice(0, 7),
-    [result.top5, skippedIds]
-  );
+  const visibleShortlist = useMemo(() => {
+    const base = result.top5.filter((c) => !skippedIds.includes(c.id));
+    const filtered = zeroTuitionOnly
+      ? base.filter(
+          (c) =>
+            c.effective_annual_fee_inr <= 35000 ||
+            c.scholarship_deduction_annual_inr >=
+              Math.round(c.gross_annual_tuition_fee_inr * 0.5)
+        )
+      : base;
+    return (filtered.length > 0 ? filtered : base).slice(0, 7);
+  }, [result.top5, skippedIds, zeroTuitionOnly]);
 
   const [selectedId, setSelectedId] = useState<string>(result.top5[0]?.id ?? "");
   const [ffsChoice, setFfsChoice] = useState<"freeze" | "float" | "slide">("freeze");
@@ -233,6 +253,31 @@ export function CounsellingDesk({
     );
   };
 
+  const handleRequestExpertCallback = async () => {
+    setCallbackRequested(true);
+    await fetch("/api/notifications/trigger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sarthiApplicationId: result.sarthiApplicationId,
+        milestone: "Expert Callback Requested",
+        studentName: student.full_name,
+        studentEmail: student.email,
+        studentPhone: student.phone,
+        parentEmail: student.parent_email,
+        parentPhone: student.parent_phone,
+        details: `Student/Parent requested 5-Min Expert Verification Call for ${activeCollege.short_name} (${activeCollege.branch_code}).`,
+      }),
+    }).catch(() => null);
+  };
+
+  const birthYear = student.dob ? Number(student.dob.slice(0, 4)) : 0;
+  const hasDropYearGap =
+    student.class_12_status === "passed" &&
+    (student.class_12_passing_year === "2025" ||
+      student.class_12_passing_year === "2024_or_earlier" ||
+      (birthYear > 0 && 2027 - birthYear >= 19));
+
   const handleReuploadDoc = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -305,18 +350,18 @@ export function CounsellingDesk({
               {copy.subtitle}
             </p>
 
-            {/* Calm 3-Stage Student Journey Indicator */}
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {/* One-Window 4-Stage Single-Action Progress Bar */}
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
               {copy.stages.map((stLabel, idx) => (
                 <div
                   key={stLabel}
-                  className={`rounded-xl border px-3.5 py-2 text-xs font-bold ${
-                    idx < 2
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                    idx < 3
                       ? "border-[#1E6B52]/40 bg-[#1E6B52]/10 text-[#1E6B52] dark:text-emerald-300"
                       : "border-[#B47B2B] bg-[#2C1810] text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
                   }`}
                 >
-                  {idx < 2 ? "✓ " : "● "}
+                  {idx < 3 ? "✓ " : "● "}
                   {stLabel}
                 </div>
               ))}
@@ -343,17 +388,44 @@ export function CounsellingDesk({
               </div>
             </div>
 
-            {/* Matched College Summary */}
+            {/* Matched College Summary + 3-Yr Probability & Know This Branch */}
             <div className="mt-5 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-5 dark:border-[#3A251B] dark:bg-[#140D0A]">
-              <p className="text-sm font-semibold uppercase tracking-wider text-[#B47B2B]">
-                {copy.collegeLabel}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold uppercase tracking-wider text-[#B47B2B]">
+                  {copy.collegeLabel} • {activeCollege.nba_naac_accreditation}
+                </p>
+                <span
+                  className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
+                    activeCollege.admission_probability_band === "High"
+                      ? "bg-[#1E6B52] text-white"
+                      : activeCollege.admission_probability_band === "Moderate"
+                      ? "bg-[#B47B2B] text-[#140D0A]"
+                      : "bg-amber-200 text-amber-950"
+                  }`}
+                >
+                  3-Yr Cutoff Chance: {activeCollege.admission_probability_band} (
+                  {activeCollege.match_probability_pct}%)
+                </span>
+              </div>
+
               <h2 className="mt-1 text-2xl font-bold text-[#2C1810] dark:text-[#FFFDF9]">
                 {collegeName}
               </h2>
-              <p className="mt-1 text-base font-semibold text-[#1E6B52] dark:text-emerald-300">
-                {copy.branchLabel}: {activeCollege.branch_name} ({activeCollege.branch_code})
-              </p>
+
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                <p className="text-base font-semibold text-[#1E6B52] dark:text-emerald-300">
+                  {copy.branchLabel}: {activeCollege.branch_name} ({activeCollege.branch_code})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setBranchModalCode(activeCollege.branch_code)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#B47B2B]/50 bg-[#FFFDF9] px-2.5 py-1 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5]/40 dark:bg-[#221611] dark:text-[#D4A359]"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-[#B47B2B]" />
+                  <span>{copy.knowBranchBtn}</span>
+                </button>
+              </div>
+
               <p className="mt-2 text-base text-[#2C1810] dark:text-[#F6F1E7]">
                 {copy.quotaLabel}: <strong>{activeCollege.quota_applied}</strong>
               </p>
@@ -362,13 +434,103 @@ export function CounsellingDesk({
                 <strong>{activeCollege.reporting_date}</strong> •{" "}
                 {activeCollege.address}
               </p>
+
+              {/* Financial Flexibility Badges + Loan EMI trigger */}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {activeCollege.installment_support && (
+                  <span className="rounded-lg border border-[#1E6B52]/30 bg-[#1E6B52]/10 px-2.5 py-1 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
+                    ✓ Semester-Wise Installment Support
+                  </span>
+                )}
+                {activeCollege.low_upfront_scholarship_support && (
+                  <span className="rounded-lg border border-[#1E6B52]/30 bg-[#1E6B52]/10 px-2.5 py-1 text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
+                    ✓ Zero/Low Upfront Scholarship Fee
+                  </span>
+                )}
+                {activeCollege.pm_vidyalaxmi_eligible && (
+                  <button
+                    type="button"
+                    onClick={() => setLoanModalCollege(activeCollege)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#B47B2B]/60 bg-[#FFFDF9] px-2.5 py-1 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5]/40 dark:bg-[#221611] dark:text-[#D4A359]"
+                  >
+                    <Calculator className="h-3.5 w-3.5 text-[#B47B2B]" />
+                    <span>PM-Vidyalaxmi Collateral-Free Loan • {copy.loanEmiBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Automatic Plan-B Backup Suggestion when cutoff chance is Competitive */}
+              {activeCollege.admission_probability_band === "Competitive" && (
+                <div className="mt-3 rounded-xl border border-amber-400 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                  <Sparkles className="mr-1.5 inline h-4 w-4 text-amber-600" />
+                  Plan-B Backup Shield:{" "}
+                  {lang === "hi" ? result.planB.pathway_hi : result.planB.pathway_en} (
+                  {result.planB.backup_college})
+                </div>
+              )}
+
+              {/* Automatic Gap Certificate Reminder */}
+              {hasDropYearGap && (
+                <div className="mt-3 rounded-xl border border-[#B47B2B]/50 bg-[#FFFDF9] px-3.5 py-2 text-xs font-semibold text-[#2C1810] dark:bg-[#221611] dark:text-[#F6F1E7]">
+                  ✓ Drop-Year Gap Certificate Format automatically appended inside your Physical Reporting Checklist PDF.
+                </div>
+              )}
             </div>
 
-            {/* Parent-Friendly 1-Page Decision Summary Card (4 Plain-Language Metrics) */}
+            {/* Parent-Friendly 1-Page Decision Summary Card (Net Out-of-Pocket Fee Breakdown + 4 Metrics) */}
             <div className="mt-5 rounded-2xl border-2 border-[#B47B2B]/50 bg-[#F6F1E7] p-5 dark:border-[#B47B2B]/40 dark:bg-[#140D0A]">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#B47B2B]">
-                {copy.parentCardTitle}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#B47B2B]">
+                  {copy.parentCardTitle}
+                </p>
+                {visibleShortlist.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCompareModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2C1810] px-3 py-1.5 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                  >
+                    <Scale className="h-3.5 w-3.5" />
+                    <span>{copy.compareBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Net Out-of-Pocket Annual Fee Breakdown Bar */}
+              <div className="mt-3 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611]">
+                <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                  <div>
+                    <span className="block text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                      Gross Annual Tuition Fee
+                    </span>
+                    <span className="font-bold line-through opacity-75">
+                      ₹{activeCollege.gross_annual_tuition_fee_inr.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                      Estimated Scholarship Deduction
+                    </span>
+                    <span className="font-bold text-[#1E6B52] dark:text-emerald-300">
+                      - ₹{activeCollege.scholarship_deduction_annual_inr.toLocaleString("en-IN")}/yr
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
+                      Net Payable Annual Fee (Actual Cost)
+                    </span>
+                    <span className="text-lg font-extrabold text-[#2C1810] dark:text-[#FFFDF9]">
+                      ₹{activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-2 border-t border-[#E5D9C5] pt-2 text-xs font-semibold text-[#2C1810]/75 dark:border-[#3A251B] dark:text-[#F6F1E7]/75">
+                  1st-Day Reporting Deposit: ₹{activeCollege.first_day_deposit_inr.toLocaleString("en-IN")}{" "}
+                  {activeCollege.post_scholarship_refund_inr > 0
+                    ? `• Est. Post-Scholarship Refund: ₹${activeCollege.post_scholarship_refund_inr.toLocaleString("en-IN")}`
+                    : "• Adjusted directly against net tuition"}
+                </p>
+              </div>
+
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-4 dark:border-[#3A251B] dark:bg-[#221611]">
                   <span className="text-xs font-semibold text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
@@ -378,7 +540,7 @@ export function CounsellingDesk({
                     ₹{activeCollege.total_4yr_net_fee_inr.toLocaleString("en-IN")}
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-[#1E6B52] dark:text-emerald-300">
-                    ₹{activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")}/yr • {activeCollege.quota_applied}
+                    {activeCollege.scholarship_scheme_names.join(" + ") || activeCollege.quota_applied}
                   </p>
                 </div>
 
@@ -492,6 +654,15 @@ export function CounsellingDesk({
                 <Share2 className="h-5 w-5" />
                 <span>{copy.whatsappBtn}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleRequestExpertCallback}
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[#1E6B52]/50 bg-[#1E6B52]/10 px-5 py-3 text-base font-bold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:text-emerald-300"
+              >
+                <PhoneCall className="h-5 w-5" />
+                <span>{callbackRequested ? copy.callbackDone : copy.callbackBtn}</span>
+              </button>
             </div>
           </div>
 
@@ -505,11 +676,23 @@ export function CounsellingDesk({
         </div>
       </section>
 
-      {/* Priority-Ranked Top 5-7 Shortlist Cards with Agree & Skip Buttons */}
+      {/* Priority-Ranked Top 5-7 Shortlist Cards with Zero-Tuition Filter, Agree & Skip */}
       <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
-        <p className="mb-4 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-          {copy.otherOptionsTitle}
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+            {copy.otherOptionsTitle}
+          </p>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3.5 py-2 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]">
+            <input
+              type="checkbox"
+              checked={zeroTuitionOnly}
+              onChange={(e) => setZeroTuitionOnly(e.target.checked)}
+              className="h-4 w-4 accent-[#1E6B52]"
+            />
+            <span>{copy.zeroTuitionFilter}</span>
+          </label>
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {visibleShortlist.map((col, idx) => {
             const active = col.id === activeCollege.id;
@@ -542,7 +725,9 @@ export function CounsellingDesk({
                     </span>
 
                     <span className="text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
-                      {isAgreed ? examCopy.agreedTag : `${col.match_probability_pct}% Match`}
+                      {isAgreed
+                        ? examCopy.agreedTag
+                        : `${col.admission_probability_band} Chance (${col.match_probability_pct}%)`}
                     </span>
                   </div>
 
@@ -553,7 +738,11 @@ export function CounsellingDesk({
                     {col.branch_name} ({col.branch_code}) • {col.counselling_authority}
                   </p>
                   <p className="mt-1.5 text-sm font-semibold">
-                    Net Fee: ₹{col.effective_annual_fee_inr.toLocaleString("en-IN")}/yr • Median: ₹{col.nirf_median_package_lpa} LPA
+                    Net Fee: ₹{col.effective_annual_fee_inr.toLocaleString("en-IN")}/yr
+                    {col.scholarship_deduction_annual_inr > 0
+                      ? ` (Saved ₹${col.scholarship_deduction_annual_inr.toLocaleString("en-IN")})`
+                      : ""}{" "}
+                    • Median: ₹{col.nirf_median_package_lpa} LPA
                   </p>
                 </div>
 
@@ -593,6 +782,32 @@ export function CounsellingDesk({
           student={student}
           documents={documents}
           onClose={() => setPortalCollege(null)}
+        />
+      )}
+
+      {showCompareModal && visibleShortlist.length >= 2 && (
+        <CompareCollegesModal
+          lang={lang}
+          student={student}
+          colleges={visibleShortlist}
+          onClose={() => setShowCompareModal(false)}
+        />
+      )}
+
+      {loanModalCollege && (
+        <LoanEmiModal
+          lang={lang}
+          college={loanModalCollege}
+          onClose={() => setLoanModalCollege(null)}
+        />
+      )}
+
+      {branchModalCode && (
+        <BranchRealityModal
+          lang={lang}
+          branchCode={branchModalCode}
+          planB={result.planB}
+          onClose={() => setBranchModalCode(null)}
         />
       )}
 

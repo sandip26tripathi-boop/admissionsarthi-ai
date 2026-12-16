@@ -69,6 +69,7 @@ export const EMPTY_STUDENT_PROFILE: StudentProfile = {
   annual_family_income_inr: null,
   board: "MPBSE",
   class_12_status: "appearing",
+  class_12_passing_year: "",
   class_10_percent: null,
   class_12_expected_percent: null,
   pcm_percent: null,
@@ -255,6 +256,65 @@ export const DEFAULT_EXAM_CALENDAR: ExamCalendarEntry[] = [
     official_url: "https://cuet.nta.nic.in",
   },
 ];
+
+export const BRANCH_REALITY_INFO: Record<
+  string,
+  {
+    title: string;
+    curriculum_en: string;
+    roles_en: string;
+    salary_range_en: string;
+  }
+> = {
+  CSE: {
+    title: "Computer Science & Engineering (CSE)",
+    curriculum_en: "DSA, OS, DBMS, Computer Networks, System Design & Cloud.",
+    roles_en: "Software Engineer, Full-Stack Developer, Cloud Architect, SRE.",
+    salary_range_en: "₹6 LPA – ₹24+ LPA (Top Product & Tech Firms)",
+  },
+  AI_ML: {
+    title: "Artificial Intelligence & Machine Learning",
+    curriculum_en: "Linear Algebra, Deep Learning, NLP, Generative AI & MLOps.",
+    roles_en: "ML Engineer, AI Research Engineer, Applied Data Scientist.",
+    salary_range_en: "₹7 LPA – ₹26+ LPA (AI Labs & SaaS Companies)",
+  },
+  DS: {
+    title: "Data Science & Analytics",
+    curriculum_en: "Probability, Statistical Modeling, Big Data & SQL Pipelines.",
+    roles_en: "Data Scientist, Quantitative Analyst, BI Engineer.",
+    salary_range_en: "₹5.5 LPA – ₹18 LPA",
+  },
+  IT: {
+    title: "Information Technology (IT)",
+    curriculum_en: "Web Technologies, Cybersecurity, Software Engineering & Enterprise Systems.",
+    roles_en: "Software Developer, Security Analyst, DevOps Engineer.",
+    salary_range_en: "₹5.5 LPA – ₹18 LPA",
+  },
+  ECE: {
+    title: "Electronics & Communication (ECE)",
+    curriculum_en: "VLSI Chip Design, Embedded Systems, IoT, Signal Processing & Software.",
+    roles_en: "VLSI Design Engineer, Embedded Engineer, Software Developer.",
+    salary_range_en: "₹5.5 LPA – ₹20 LPA (Core Chip + IT)",
+  },
+  EE: {
+    title: "Electrical Engineering (EE)",
+    curriculum_en: "Power Systems, EV Powertrains, Control Systems & Smart Grids.",
+    roles_en: "PSU Officer (GATE), EV Power Systems Engineer, Automation Lead.",
+    salary_range_en: "₹4.8 LPA – ₹14 LPA",
+  },
+  ME: {
+    title: "Mechanical Engineering (ME)",
+    curriculum_en: "CAD/CAM, Robotics, Thermodynamics, EV Manufacturing & Mechatronics.",
+    roles_en: "Automotive/EV R&D, Design Engineer, PSU Engineer.",
+    salary_range_en: "₹4.5 LPA – ₹12 LPA",
+  },
+  CE: {
+    title: "Civil Engineering (CE)",
+    curriculum_en: "Structural Design, Smart Infrastructure, GIS & Project Management.",
+    roles_en: "Structural Consultant, Infra Project Manager, IES/PSU.",
+    salary_range_en: "₹4.2 LPA – ₹10 LPA",
+  },
+};
 
 export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
   {

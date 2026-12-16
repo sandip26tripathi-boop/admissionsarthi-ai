@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     await appendAgentLog(
       "OPTIMIZER",
       body.studentName || "Student",
-      "Document Format Optimizer",
+      "Agent 1 — Verification & Finance",
       `Auto-resized ${body.docType} (${expectedRatio}, ${sizeKb} KB) to match official NTA / DTE specifications.`
     );
 
