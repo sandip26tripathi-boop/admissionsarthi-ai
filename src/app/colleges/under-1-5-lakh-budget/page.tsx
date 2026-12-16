@@ -8,6 +8,13 @@ export const metadata: Metadata = {
   title: "Top B.Tech Engineering Colleges Under ₹1.5 Lakh Annual Fee | AdmissionSarthi AI",
   description:
     "Discover AICTE/NIRF-verified NITs, State Autonomous & Private Colleges under ₹1.5 Lakh net annual fee after AICTE TFW, MMVY & Merit scholarships.",
+  alternates: { canonical: "/colleges/under-1-5-lakh-budget" },
+  openGraph: {
+    title: "Engineering Colleges Under ₹1.5 Lakh Annual Budget | AdmissionSarthi AI",
+    description:
+      "Calculate your exact net payable tuition fee after AICTE TFW, MP MMVY, and Female Pragati scholarships.",
+    type: "website",
+  },
 };
 
 export default function BudgetUnder15LPage() {
@@ -27,8 +34,29 @@ export default function BudgetUnder15LPage() {
     .filter((m) => m.effective_annual_fee_inr <= 150000)
     .slice(0, 8);
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "Engineering Colleges Under ₹1.5 Lakh Annual Budget",
+    description:
+      "Verified list of engineering colleges under ₹1.5 Lakh annual fee with TFW and MMVY scholarships.",
+    url: "https://admissionsarthi-ai.vercel.app/colleges/under-1-5-lakh-budget",
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: affordable.map((c, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: c.name_en,
+      })),
+    },
+  };
+
   return (
     <main className="min-h-screen bg-[#F6F1E7] px-4 py-10 text-[#2C1810] dark:bg-[#140D0A] dark:text-[#F6F1E7]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="mx-auto max-w-5xl space-y-8">
         <div className="rounded-3xl border border-[#B47B2B]/50 bg-[#2C1810] p-8 text-[#FFFDF9]">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B47B2B]/20 px-3 py-1 text-xs font-bold text-[#D4A359]">
@@ -45,7 +73,7 @@ export default function BudgetUnder15LPage() {
             href="/"
             className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-[#B47B2B] px-6 py-3 text-base font-bold text-[#140D0A]"
           >
-            <span>Calculate My Exact Scholarship &amp; Fee</span>
+            <span>Start 3-Step Onboarding Wizard</span>
             <ArrowRight className="h-5 w-5" />
           </Link>
         </div>
@@ -70,6 +98,12 @@ export default function BudgetUnder15LPage() {
             </div>
           ))}
         </div>
+
+        <footer className="border-t border-[#E5D9C5] pt-6 text-xs text-[#2C1810]/75 dark:border-[#3A251B] dark:text-[#F6F1E7]/75">
+          Conceptualized &amp; Developed by Sandeep K. Tripathi (Senior Educator &amp; Researcher) •{" "}
+          <Link href="/privacy" className="underline">Privacy (DPDP 2023)</Link> •{" "}
+          <Link href="/terms" className="underline">Terms</Link>
+        </footer>
       </div>
     </main>
   );

@@ -42,7 +42,10 @@ import {
   incomeSlabToInr,
 } from "@/lib/mock-data";
 import { CampusImage } from "@/components/CampusImage";
-import { optimizeImageForPortal } from "@/lib/image-resizer";
+import {
+  optimizeDocumentScanForPortal,
+  optimizeImageForPortal,
+} from "@/lib/image-resizer";
 
 interface OnboardingSectionProps {
   lang: Language;
@@ -293,9 +296,7 @@ export function OnboardingSection({
 
     try {
       const formData = new FormData();
-      formData.append("file", file);
-      formData.append("docType", slot);
-      formData.append("studentName", form.full_name || "Student");
+      let uploadTargetFile: File = file;
 
       let optimizedPreviewUrl: string | undefined;
       let optimizedFileName: string | undefined;
@@ -325,7 +326,24 @@ export function OnboardingSection({
         } catch {
           // Safe fallback to original preview
         }
+      } else if (file.type.startsWith("image/")) {
+        try {
+          const scanned = await optimizeDocumentScanForPortal(file, slot);
+          uploadTargetFile = new File([scanned.blob], scanned.fileName, {
+            type: "image/jpeg",
+          });
+          optimizedPreviewUrl = scanned.previewUrl;
+          optimizedFileName = scanned.fileName;
+          optimizedSizeBytes = scanned.sizeBytes;
+          optimizedSpecLabel = scanned.specLabel;
+        } catch {
+          // Safe fallback to original scan
+        }
       }
+
+      formData.append("file", uploadTargetFile);
+      formData.append("docType", slot);
+      formData.append("studentName", form.full_name || "Student");
 
       const res = await fetch("/api/documents/verify", {
         method: "POST",

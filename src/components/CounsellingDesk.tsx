@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   SkipForward,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -30,6 +31,7 @@ import {
   CollegeMatch,
   DocumentItem,
   Language,
+  PaymentReceiptRecord,
   StudentProfile,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
@@ -37,6 +39,7 @@ import { BUDGET_CAP_OPTIONS, budgetCapToInr } from "@/lib/mock-data";
 import {
   downloadChoiceFillingCsv,
   downloadChoiceFillingPdf,
+  downloadPaymentReceiptPdf,
   downloadProvisionalAdmissionLetterPdf,
 } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
@@ -62,6 +65,8 @@ interface CounsellingDeskProps {
     newDoc?: DocumentItem
   ) => void;
   onBackToHome: () => void;
+  paymentReceipt?: PaymentReceiptRecord | null;
+  onWipeData?: () => Promise<void>;
 }
 
 export function CounsellingDesk({
@@ -71,6 +76,8 @@ export function CounsellingDesk({
   result,
   onUpdateContactOrDocs,
   onBackToHome,
+  paymentReceipt,
+  onWipeData,
 }: CounsellingDeskProps) {
   const rootCopy = t(lang);
   const copy = rootCopy.counsellingDesk;
@@ -90,6 +97,9 @@ export function CounsellingDesk({
   const [lockCheck1, setLockCheck1] = useState(false);
   const [lockCheck2, setLockCheck2] = useState(false);
   const [lockError, setLockError] = useState<string | null>(null);
+  const [showLockConfirmModal, setShowLockConfirmModal] = useState(false);
+  const [seatLocked, setSeatLocked] = useState(false);
+  const [showWipeConfirm, setShowWipeConfirm] = useState(false);
   const [filingSteps, setFilingSteps] = useState<string[]>([]);
   const [portalCollege, setPortalCollege] = useState<CollegeMatch | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
@@ -404,16 +414,10 @@ export function CounsellingDesk({
   const collegeName =
     lang === "hi" ? activeCollege.name_hi : activeCollege.name_en;
 
-  const handleSeatFreezeOrDownload = async () => {
-    if (!lockCheck1 || !lockCheck2) {
-      setLockError(
-        lang === "hi"
-          ? "कृपया सीट लॉक / PDF डाउनलोड से पहले दोनों 2-पॉइंट सत्यापन चेकबॉक्स पर टिक करें।"
-          : "Please tick both 2-Point Mistake-Proof Verification checkboxes before locking your seat."
-      );
-      return;
-    }
+  const executeSeatLockAndDownload = async () => {
     setLockError(null);
+    setShowLockConfirmModal(false);
+    setSeatLocked(true);
     downloadProvisionalAdmissionLetterPdf(
       student,
       activeCollege,
@@ -447,6 +451,19 @@ export function CounsellingDesk({
         }),
       }),
     ]).catch(() => null);
+  };
+
+  const handleSeatFreezeOrDownload = async () => {
+    if (!lockCheck1 || !lockCheck2) {
+      setShowLockConfirmModal(true);
+      setLockError(
+        lang === "hi"
+          ? "कृपया सीट लॉक से पहले 2-पॉइंट सत्यापन पूर्ण करें।"
+          : "Verify both 2-Point Budget & Campus Safety checks before locking."
+      );
+      return;
+    }
+    await executeSeatLockAndDownload();
   };
 
   const handleShareWhatsapp = () => {
@@ -525,6 +542,31 @@ export function CounsellingDesk({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    const fallbackReceipt: PaymentReceiptRecord = paymentReceipt ?? {
+                      receipt_number: `PREV-${result.sarthiApplicationId}`,
+                      transaction_id: `PREV-${result.sarthiApplicationId}`,
+                      sarthi_application_id: result.sarthiApplicationId,
+                      student_name: student.full_name,
+                      student_email: student.email,
+                      plan_name: "AdmissionSarthi Complete Admission Assistance",
+                      amount_inr: 0,
+                      gst_included_inr: 0,
+                      payment_method: "Testing Preview Waiver (₹299 Waived)",
+                      mode: "testing_preview",
+                      status: "preview_waived",
+                      issued_at: new Date().toISOString(),
+                    };
+                    downloadPaymentReceiptPdf(student, fallbackReceipt);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1.5 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5]/70 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+                >
+                  <FileDown className="h-3.5 w-3.5 text-[#B47B2B]" />
+                  <span>{lang === "hi" ? "रसीद PDF" : "Receipt PDF"}</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setShowLogsModal(true)}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-3.5 py-1.5 text-sm font-semibold text-[#2C1810] hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
                 >
@@ -540,7 +582,47 @@ export function CounsellingDesk({
                   <Edit3 className="h-4 w-4 text-[#B47B2B]" />
                   <span>{copy.updateContactBtn}</span>
                 </button>
+
+                {onWipeData && (
+                  <button
+                    type="button"
+                    onClick={() => setShowWipeConfirm((v) => !v)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{lang === "hi" ? "डेटा हटाएं" : "Delete My Data & Account"}</span>
+                  </button>
+                )}
               </div>
+
+              {showWipeConfirm && onWipeData && (
+                <div className="mt-3 flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-100">
+                  <span>
+                    {lang === "hi"
+                      ? "क्या आप अपना डेटा व खाता Supabase से स्थायी रूप से हटाना चाहते हैं?"
+                      : "Permanently wipe your profile, uploaded files, and alert logs from Supabase?"}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowWipeConfirm(false)}
+                      className="rounded-lg border border-rose-300 px-3 py-1"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowWipeConfirm(false);
+                        await onWipeData();
+                      }}
+                      className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white"
+                    >
+                      Confirm Delete
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <h1 className="mt-5 text-[28px] font-bold text-[#2C1810] dark:text-[#FFFDF9] sm:text-[34px]">
@@ -958,15 +1040,33 @@ export function CounsellingDesk({
       </section>
 
       {/* Post-Admission Scholarship Filing Tracker */}
-      <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
-        <div className="flex items-center gap-2 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-          <ClipboardCheck className="h-5 w-5 text-[#1E6B52]" />
-          <span>
-            {lang === "hi"
-              ? "प्रवेश के बाद छात्रवृत्ति आवेदन ट्रैकर (NSP / MMVY / Pragati)"
-              : "Post-Admission Scholarship Filing Tracker (NSP / MMVY / Pragati Bonafide)"}
-          </span>
+      <section
+        className={`rounded-3xl border p-6 transition ${
+          seatLocked
+            ? "border-2 border-[#1E6B52] bg-[#1E6B52]/5 shadow-md dark:bg-[#1E6B52]/10"
+            : "border-[#E5D9C5] bg-[#FFFDF9] dark:border-[#3A251B] dark:bg-[#221611]"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+            <ClipboardCheck className="h-5 w-5 text-[#1E6B52]" />
+            <span>
+              {lang === "hi"
+                ? "प्रवेश के बाद छात्रवृत्ति आवेदन ट्रैकर (NSP / MMVY / Pragati / Post-Matric)"
+                : "Post-Admission Scholarship Filing Tracker (NSP / MMVY / Pragati / Post-Matric)"}
+            </span>
+          </div>
+          {seatLocked && (
+            <span className="rounded-full bg-[#1E6B52] px-3 py-1 text-xs font-bold text-white">
+              ✓ Seat Locked — Portal Filing Windows Active
+            </span>
+          )}
         </div>
+        <p className="mt-1.5 text-sm text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+          {lang === "hi"
+            ? "रिपोर्टिंग के बाद छात्रवृत्ति न छूटे इसके लिए कॉलेज बोनफाइड और पोर्टल समय-सीमा (अगस्त–नवंबर) चेक करें:"
+            : "Never miss approved scholarships after reporting — track bonafide certificate uploads & August–November portal filing windows:"}
+        </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
           {[
             "1. College Bonafide & Fee Receipt Collected",
@@ -1265,6 +1365,77 @@ export function CounsellingDesk({
           colleges={visibleShortlist}
           onClose={() => setShowCompareModal(false)}
         />
+      )}
+
+      {showLockConfirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
+            <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3.5 dark:border-[#3A251B]">
+              <h3 className="flex items-center gap-2 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                <ShieldCheck className="h-5 w-5 text-[#1E6B52]" />
+                <span>2-Point Mistake-Proof Choice Lock Guard</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowLockConfirmModal(false)}
+                className="rounded-lg p-1.5 opacity-60 hover:opacity-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-3.5 font-medium dark:border-[#3A251B] dark:bg-[#140D0A]">
+                <input
+                  type="checkbox"
+                  checked={lockCheck1}
+                  onChange={(e) => setLockCheck1(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#1E6B52]"
+                />
+                <span>
+                  1. <strong>Budget Compliance Verified:</strong> Confirmed Net Annual Fee ₹
+                  {activeCollege.effective_annual_fee_inr.toLocaleString("en-IN")} (
+                  {activeCollege.fits_budget_cap
+                    ? "Within Parent Budget Cap"
+                    : "Reviewed above target cap"}
+                  ) and applied waivers ({activeCollege.quota_applied}).
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-3.5 font-medium dark:border-[#3A251B] dark:bg-[#140D0A]">
+                <input
+                  type="checkbox"
+                  checked={lockCheck2}
+                  onChange={(e) => setLockCheck2(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#1E6B52]"
+                />
+                <span>
+                  2. <strong>City, Hostel Safety &amp; Choice Verified:</strong> Confirmed{" "}
+                  {activeCollege.city}, {activeCollege.state} ({activeCollege.campus_safety_index || "Verified Campus & Hostel"}) under{" "}
+                  <strong>{ffsChoice.toUpperCase()}</strong> with Student &amp; Parent consent.
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowLockConfirmModal(false)}
+                className="min-h-[44px] rounded-xl border border-[#E5D9C5] px-4 py-2 text-sm font-semibold dark:border-[#3A251B]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!lockCheck1 || !lockCheck2}
+                onClick={executeSeatLockAndDownload}
+                className="min-h-[44px] rounded-xl bg-[#1E6B52] px-5 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#185641] disabled:opacity-50"
+              >
+                Confirm Lock &amp; Download Kit PDF
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {loanModalCollege && (

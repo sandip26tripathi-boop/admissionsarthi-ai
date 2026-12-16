@@ -282,3 +282,18 @@ export interface SubmittedApplicationRecord {
   next_step_alert_hi?: string;
   updated_at: string;
 }
+
+export interface PaymentReceiptRecord {
+  receipt_number: string;
+  transaction_id: string;
+  sarthi_application_id: string;
+  student_name: string;
+  student_email?: string;
+  plan_name: string;
+  amount_inr: number;
+  gst_included_inr: number;
+  payment_method: string;
+  mode: "live_razorpay" | "testing_preview";
+  status: "paid" | "preview_waived";
+  issued_at: string;
+}

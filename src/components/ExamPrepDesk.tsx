@@ -9,11 +9,13 @@ import {
   CheckCircle2,
   ClipboardList,
   ExternalLink,
+  FileDown,
   Info,
   Loader2,
   SearchCheck,
   SkipForward,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -21,11 +23,13 @@ import {
   DocumentItem,
   ExamCalendarEntry,
   Language,
+  PaymentReceiptRecord,
   ResultStatus,
   StudentProfile,
   SubmittedApplicationRecord,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
+import { downloadPaymentReceiptPdf } from "@/lib/pdf-generator";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
 import {
   SakhiShieldBanner,
@@ -49,6 +53,8 @@ interface ExamPrepDeskProps {
   onUpdateAgreedCodes: (codes: string[]) => void;
   onResultFetched: (percentile: number, crlRank: number) => Promise<void>;
   onBackToHome: () => void;
+  paymentReceipt?: PaymentReceiptRecord | null;
+  onWipeData?: () => Promise<void>;
 }
 
 export function ExamPrepDesk({
@@ -60,6 +66,8 @@ export function ExamPrepDesk({
   onUpdateAgreedCodes,
   onResultFetched,
   onBackToHome,
+  paymentReceipt,
+  onWipeData,
 }: ExamPrepDeskProps) {
   const rootCopy = t(lang);
   const copy = rootCopy.examDesk;
@@ -87,6 +95,7 @@ export function ExamPrepDesk({
   const [fetching, setFetching] = useState(false);
   const [outreachSending, setOutreachSending] = useState(false);
   const [showLogsModal, setShowLogsModal] = useState(false);
+  const [showWipeConfirm, setShowWipeConfirm] = useState(false);
 
   const isMpHomeOutreach =
     student.preferred_region === "home_state" &&
@@ -555,14 +564,81 @@ export function ExamPrepDesk({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowLogsModal(true)}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
-          >
-            <ClipboardList className="h-4 w-4 text-[#D4A359]" />
-            <span>{rootCopy.counsellingDesk.viewLogsBtn}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const fallbackReceipt: PaymentReceiptRecord = paymentReceipt ?? {
+                  receipt_number: `PREV-${result.sarthiApplicationId}`,
+                  transaction_id: `PREV-${result.sarthiApplicationId}`,
+                  sarthi_application_id: result.sarthiApplicationId,
+                  student_name: student.full_name,
+                  student_email: student.email,
+                  plan_name: "AdmissionSarthi Complete Admission Assistance",
+                  amount_inr: 0,
+                  gst_included_inr: 0,
+                  payment_method: "Testing Preview Waiver (₹299 Waived)",
+                  mode: "testing_preview",
+                  status: "preview_waived",
+                  issued_at: new Date().toISOString(),
+                };
+                downloadPaymentReceiptPdf(student, fallbackReceipt);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-[#D4A359] hover:bg-white/20"
+            >
+              <FileDown className="h-4 w-4" />
+              <span>{lang === "hi" ? "रसीद PDF" : "Receipt PDF"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowLogsModal(true)}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
+            >
+              <ClipboardList className="h-4 w-4 text-[#D4A359]" />
+              <span>{rootCopy.counsellingDesk.viewLogsBtn}</span>
+            </button>
+
+            {onWipeData && (
+              <button
+                type="button"
+                onClick={() => setShowWipeConfirm(true)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-950/50 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-900/70"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{lang === "hi" ? "डेटा हटाएं" : "Delete My Data & Account"}</span>
+              </button>
+            )}
+          </div>
+
+          {showWipeConfirm && onWipeData && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-400/60 bg-rose-950/60 px-4 py-2.5 text-xs text-rose-100">
+              <span>
+                {lang === "hi"
+                  ? "क्या आप वाकई अपना डेटा व खाता Supabase से स्थायी रूप से हटाना चाहते हैं?"
+                  : "Permanently wipe your profile, documents, and alerts from Supabase?"}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowWipeConfirm(false)}
+                  className="rounded-lg border border-white/20 px-3 py-1 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShowWipeConfirm(false);
+                    await onWipeData();
+                  }}
+                  className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <h1 className="mt-4 text-2xl font-bold text-white sm:text-3xl">

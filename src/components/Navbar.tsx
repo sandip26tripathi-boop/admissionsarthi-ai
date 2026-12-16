@@ -169,10 +169,10 @@ export function Navbar({
         </div>
       </header>
 
-      {/* 4-Step Illustrated User Manual Modal */}
+      {/* Comprehensive 6-Step Illustrated User Manual Modal */}
       {showManual && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611] sm:p-8">
             <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-4 dark:border-[#3A251B]">
               <div className="flex items-center gap-2.5">
                 <BookOpen className="h-6 w-6 text-[#B47B2B]" />

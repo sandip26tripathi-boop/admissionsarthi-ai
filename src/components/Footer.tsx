@@ -58,11 +58,11 @@ export function Footer({ lang, onWipeData }: FooterProps) {
               aria-label="Legal Navigation"
               className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-semibold text-[#2C1810]/85 dark:text-[#F6F1E7]/85"
             >
-              <Link href="/privacy-policy" className="hover:text-[#B47B2B] hover:underline">
+              <Link href="/privacy" className="hover:text-[#B47B2B] hover:underline">
                 {copy.privacy}
               </Link>
               <Link
-                href="/terms-and-conditions"
+                href="/terms"
                 className="hover:text-[#B47B2B] hover:underline"
               >
                 {copy.terms}

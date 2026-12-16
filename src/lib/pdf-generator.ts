@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import { CollegeMatch, StudentProfile } from "@/types/edupath";
+import { CollegeMatch, PaymentReceiptRecord, StudentProfile } from "@/types/edupath";
 
 function drawHeader(doc: jsPDF, title: string, subtitle: string) {
   doc.saveGraphicsState();
@@ -231,5 +231,73 @@ export function downloadChoiceFillingPdf(
       /\s+/g,
       "_"
     )}.pdf`
+  );
+}
+
+/**
+ * Generates an official Digital Payment Receipt / Tax Invoice PDF (or Testing Preview Receipt).
+ */
+export function downloadPaymentReceiptPdf(
+  student: StudentProfile,
+  receipt: PaymentReceiptRecord
+) {
+  const doc = new jsPDF();
+  const isPreview = receipt.mode === "testing_preview";
+
+  doc.setFillColor(44, 24, 16);
+  doc.rect(0, 0, 210, 34, "F");
+
+  doc.setTextColor(212, 163, 89);
+  doc.setFontSize(17);
+  doc.text("AdmissionSarthi AI — Digital Payment Receipt & Tax Invoice", 14, 16);
+
+  doc.setTextColor(255, 253, 249);
+  doc.setFontSize(9.5);
+  doc.text(
+    isPreview
+      ? "TESTING PREVIEW RECEIPT (Fee Waived During Preview Phase)"
+      : "OFFICIAL TAX INVOICE (Inclusive of 18% GST)",
+    14,
+    25
+  );
+
+  doc.setFillColor(246, 241, 231);
+  doc.roundedRect(14, 42, 182, 58, 3, 3, "F");
+  doc.setTextColor(44, 24, 16);
+  doc.setFontSize(11);
+  doc.text(`Receipt / Invoice No.: ${receipt.receipt_number}`, 20, 52);
+  doc.text(`Transaction ID: ${receipt.transaction_id}`, 20, 61);
+  doc.text(`Sarthi Application ID: ${receipt.sarthi_application_id}`, 20, 70);
+  doc.text(
+    `Candidate: ${student.full_name || receipt.student_name} (${student.email || receipt.student_email || "Verified Gmail"})`,
+    20,
+    79
+  );
+  doc.text(`Issued At: ${new Date(receipt.issued_at).toLocaleString("en-IN")}`, 20, 88);
+
+  doc.setDrawColor(180, 123, 43);
+  doc.roundedRect(14, 108, 182, 46, 3, 3, "S");
+  doc.setFontSize(12);
+  doc.setTextColor(30, 107, 82);
+  doc.text(receipt.plan_name, 20, 120);
+  doc.setFontSize(11);
+  doc.setTextColor(44, 24, 16);
+  doc.text(`Payment Method: ${receipt.payment_method}`, 20, 130);
+  doc.text(
+    `Amount Paid: Rs. ${receipt.amount_inr.toLocaleString("en-IN")} (GST Included: Rs. ${receipt.gst_included_inr})`,
+    20,
+    140
+  );
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    "Conceptualized & Developed by Sandeep K. Tripathi (Senior Educator & Researcher) | ask.sandeepktripathi@gmail.com",
+    14,
+    276
+  );
+
+  doc.save(
+    `${isPreview ? "Testing_Preview_Receipt" : "Payment_Invoice"}_${receipt.sarthi_application_id}.pdf`
   );
 }

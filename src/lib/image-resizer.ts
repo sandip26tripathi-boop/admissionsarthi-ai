@@ -123,3 +123,76 @@ export async function optimizeImageForPortal(
     URL.revokeObjectURL(imgUrl);
   }
 }
+
+/**
+ * Mobile Camera Auto-Scanner for marksheets & eligibility certificates:
+ * Trims 4% noisy edge margins, enhances contrast onto a crisp white page,
+ * and compresses under official portal KB caps (<= 300KB).
+ */
+export async function optimizeDocumentScanForPortal(
+  file: File,
+  slot: string
+): Promise<OptimizedImageOutput> {
+  const imgUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = imgUrl;
+    });
+
+    const cropMarginX = img.width * 0.04;
+    const cropMarginY = img.height * 0.04;
+    const srcW = Math.max(100, img.width - cropMarginX * 2);
+    const srcH = Math.max(100, img.height - cropMarginY * 2);
+
+    const maxDim = 1400;
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const outW = Math.round(srcW * scale);
+    const outH = Math.round(srcH * scale);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Canvas context unavailable");
+    }
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.filter = "contrast(1.12) brightness(1.03)";
+    ctx.drawImage(img, cropMarginX, cropMarginY, srcW, srcH, 0, 0, outW, outH);
+
+    const encodeAtQuality = (q: number) =>
+      new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("Blob encoding failed"))),
+          "image/jpeg",
+          q
+        );
+      });
+
+    let quality = 0.85;
+    let blob = await encodeAtQuality(quality);
+    const maxBytes = 300 * 1024;
+    while (blob.size > maxBytes && quality > 0.35) {
+      quality = Number((quality - 0.1).toFixed(2));
+      blob = await encodeAtQuality(quality);
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, "");
+    return {
+      fileName: `${baseName}_${slot}_auto_scanned.jpg`,
+      blob,
+      previewUrl: URL.createObjectURL(blob),
+      sizeBytes: blob.size,
+      width: outW,
+      height: outH,
+      specLabel: "Auto-Cropped Scan (NTA/DTE ≤ 300KB)",
+    };
+  } finally {
+    URL.revokeObjectURL(imgUrl);
+  }
+}

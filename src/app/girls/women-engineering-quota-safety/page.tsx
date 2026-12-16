@@ -7,13 +7,32 @@ export const metadata: Metadata = {
   title: "Sakhi: 20% Women-in-Engineering Quota, Pragati Scholarship & Safe Campuses | AdmissionSarthi AI",
   description:
     "Explore IGDTUW Delhi, Banasthali Vidyapith, Cummins Pune & 20% Female Supernumerary JEE seats with AICTE Pragati ₹50,000/yr scholarship and verified campus safety index.",
+  alternates: { canonical: "/girls/women-engineering-quota-safety" },
+  openGraph: {
+    title: "20% Female Supernumerary Quota & Safe Campus Guide | AdmissionSarthi AI",
+    description:
+      "Unlock Sakhi Female Supernumerary rank matching, AICTE Pragati grants, and 24x7 Girls Hostel + ICC safety verification.",
+    type: "website",
+  },
 };
 
 export default function WomenEngineeringQuotaPage() {
   const womenColleges = COLLEGE_CATALOG.filter((c) => c.women_only);
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "20% Female Supernumerary Quota & Safe Campus Guide",
+    url: "https://admissionsarthi-ai.vercel.app/girls/women-engineering-quota-safety",
+    about: "AICTE Pragati Scholarship, Female Supernumerary Engineering Quotas, Campus Safety",
+  };
+
   return (
     <main className="min-h-screen bg-[#F6F1E7] px-4 py-10 text-[#2C1810] dark:bg-[#140D0A] dark:text-[#F6F1E7]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="mx-auto max-w-5xl space-y-8">
         <div className="rounded-3xl border border-[#1E6B52]/50 bg-[#2C1810] p-8 text-[#FFFDF9]">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E6B52] px-3 py-1 text-xs font-bold text-white">
@@ -30,7 +49,7 @@ export default function WomenEngineeringQuotaPage() {
             href="/"
             className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-[#B47B2B] px-6 py-3 text-base font-bold text-[#140D0A]"
           >
-            <span>Activate Sakhi Women Shield</span>
+            <span>Activate Sakhi Women Shield in Wizard</span>
             <ArrowRight className="h-5 w-5" />
           </Link>
         </div>
@@ -55,6 +74,12 @@ export default function WomenEngineeringQuotaPage() {
             </div>
           ))}
         </div>
+
+        <footer className="border-t border-[#E5D9C5] pt-6 text-xs text-[#2C1810]/75 dark:border-[#3A251B] dark:text-[#F6F1E7]/75">
+          Conceptualized &amp; Developed by Sandeep K. Tripathi (Senior Educator &amp; Researcher) •{" "}
+          <Link href="/privacy" className="underline">Privacy (DPDP 2023)</Link> •{" "}
+          <Link href="/terms" className="underline">Terms</Link>
+        </footer>
       </div>
     </main>
   );

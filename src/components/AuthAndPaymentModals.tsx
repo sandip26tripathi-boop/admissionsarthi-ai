@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, CreditCard, Lock, ShieldCheck, X } from "lucide-react";
-import { Language } from "@/types/edupath";
+import { CheckCircle2, CreditCard, FileDown, Lock, ShieldCheck, X } from "lucide-react";
+import { Language, PaymentReceiptRecord, StudentProfile } from "@/types/edupath";
+import { EMPTY_STUDENT_PROFILE } from "@/lib/mock-data";
 import { t } from "@/lib/i18n";
-import { getPublicSupabaseEnv } from "@/lib/env";
+import { getPublicPaymentConfig, getPublicSupabaseEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { downloadPaymentReceiptPdf } from "@/lib/pdf-generator";
 
 interface GoogleAuthModalProps {
   lang: Language;
@@ -112,19 +114,23 @@ export function GoogleAuthModal({
   );
 }
 
-import { getPublicPaymentConfig } from "@/lib/env";
+// Uses getPublicPaymentConfig from top-level imports
 
 interface PaymentGatewayModalProps {
   lang: Language;
   studentName: string;
+  studentEmail?: string;
+  student?: StudentProfile;
   sarthiApplicationId: string;
   onCancel: () => void;
-  onPaymentComplete: () => void;
+  onPaymentComplete: (receipt?: PaymentReceiptRecord) => void;
 }
 
 export function PaymentGatewayModal({
   lang,
   studentName,
+  studentEmail,
+  student,
   sarthiApplicationId,
   onCancel,
   onPaymentComplete,
@@ -133,6 +139,9 @@ export function PaymentGatewayModal({
   const { enablePayment, serviceFeeInr } = getPublicPaymentConfig();
   const [selectedMethod, setSelectedMethod] = useState<string>(copy.methods[0]);
   const [processing, setProcessing] = useState(false);
+  const [issuedReceipt, setIssuedReceipt] = useState<PaymentReceiptRecord | null>(
+    null
+  );
 
   const includedHighlights =
     lang === "hi"
@@ -147,12 +156,33 @@ export function PaymentGatewayModal({
           "Parent 1-Page Decision Card & Physical Reporting Checklist PDF",
         ];
 
-  const handleCompletePayment = () => {
+  const handleCompletePayment = async () => {
     setProcessing(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/payments/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sarthiApplicationId,
+          studentName,
+          studentEmail,
+          paymentMethod: selectedMethod,
+        }),
+      });
+      const data = (res.ok ? await res.json() : {}) as {
+        receipt?: PaymentReceiptRecord;
+      };
+      if (data.receipt) {
+        setIssuedReceipt(data.receipt);
+      }
+      setTimeout(() => {
+        setProcessing(false);
+        onPaymentComplete(data.receipt);
+      }, 450);
+    } catch {
       setProcessing(false);
-      onPaymentComplete();
-    }, 550);
+      onPaymentComplete(undefined);
+    }
   };
 
   return (
@@ -269,10 +299,38 @@ export function PaymentGatewayModal({
             </div>
           </div>
         ) : (
-          <div className="mt-4 rounded-2xl border border-[#1E6B52]/30 bg-[#1E6B52]/10 p-3.5 text-sm font-bold text-[#1E6B52] dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200">
-            {lang === "hi"
-              ? `टेस्टिंग प्रीव्यू मोड: ₹${serviceFeeInr} शुल्क अभी माफ़ है — नीचे क्लिक करके तुरंत डैशबोर्ड सक्रिय करें।`
-              : `Testing Preview Mode: ₹${serviceFeeInr} Fee Waived — Activate Free Now to access your complete dashboard.`}
+          <div className="mt-4 space-y-2.5 rounded-2xl border border-[#1E6B52]/30 bg-[#1E6B52]/10 p-3.5 text-sm font-bold text-[#1E6B52] dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200">
+            <p>
+              {lang === "hi"
+                ? `टेस्टिंग प्रीव्यू मोड: ₹${serviceFeeInr} शुल्क अभी माफ़ है — नीचे क्लिक करके तुरंत डैशबोर्ड सक्रिय करें।`
+                : `Testing Preview Mode: ₹${serviceFeeInr} Fee Waived — Activate Free Now to access your complete dashboard.`}
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                downloadPaymentReceiptPdf(
+                  student ?? { ...EMPTY_STUDENT_PROFILE, full_name: studentName },
+                  issuedReceipt ?? {
+                    receipt_number: `PREV-${sarthiApplicationId}`,
+                    transaction_id: `PREVIEW-${sarthiApplicationId}`,
+                    sarthi_application_id: sarthiApplicationId,
+                    student_name: studentName,
+                    student_email: studentEmail,
+                    plan_name: "AdmissionSarthi Complete Admission Assistance",
+                    amount_inr: 0,
+                    gst_included_inr: 0,
+                    payment_method: `Testing Preview Waiver (₹${serviceFeeInr} Waived)`,
+                    mode: "testing_preview",
+                    status: "preview_waived",
+                    issued_at: new Date().toISOString(),
+                  }
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E6B52]/40 bg-white px-3 py-1.5 text-xs font-bold text-[#1E6B52] hover:bg-[#F6F1E7] dark:bg-[#140D0A] dark:text-emerald-300"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              <span>Preview Sample Testing Receipt PDF</span>
+            </button>
           </div>
         )}
 

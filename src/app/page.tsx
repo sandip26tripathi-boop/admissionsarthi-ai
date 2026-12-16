@@ -6,6 +6,7 @@ import {
   DocumentItem,
   ExamCalendarEntry,
   Language,
+  PaymentReceiptRecord,
   PersonalizedAlertItem,
   StudentProfile,
 } from "@/types/edupath";
@@ -48,6 +49,9 @@ export default function AdmissionSarthiPage() {
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
+  const [paymentReceipt, setPaymentReceipt] = useState<PaymentReceiptRecord | null>(
+    null
+  );
 
   const copy = t(lang);
 
@@ -297,7 +301,8 @@ export default function AdmissionSarthiPage() {
     setShowPaymentModal(true);
   };
 
-  const handlePaymentComplete = () => {
+  const handlePaymentComplete = (receipt?: PaymentReceiptRecord) => {
+    if (receipt) setPaymentReceipt(receipt);
     setShowPaymentModal(false);
     setFunnelStage("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -366,7 +371,9 @@ export default function AdmissionSarthiPage() {
     await fetch("/api/account/wipe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({
+        sarthiApplicationId: admissionResult?.sarthiApplicationId,
+      }),
     });
 
     try {
@@ -379,6 +386,7 @@ export default function AdmissionSarthiPage() {
     setDocuments([]);
     setAdmissionResult(null);
     setAgreedExamCodes([]);
+    setPaymentReceipt(null);
     setFunnelStage("form");
     setShowAuthModal(false);
     setShowPaymentModal(false);
@@ -472,6 +480,8 @@ export default function AdmissionSarthiPage() {
             onUpdateAgreedCodes={setAgreedExamCodes}
             onResultFetched={handleRollResultFetched}
             onBackToHome={handleGoHome}
+            paymentReceipt={paymentReceipt}
+            onWipeData={handleWipeData}
           />
         ) : (
           <CounsellingDesk
@@ -481,6 +491,8 @@ export default function AdmissionSarthiPage() {
             result={admissionResult}
             onUpdateContactOrDocs={handleUpdateContactOrDocs}
             onBackToHome={handleGoHome}
+            paymentReceipt={paymentReceipt}
+            onWipeData={handleWipeData}
           />
         )}
 
@@ -526,6 +538,8 @@ export default function AdmissionSarthiPage() {
         <PaymentGatewayModal
           lang={lang}
           studentName={student.full_name}
+          studentEmail={student.email}
+          student={student}
           sarthiApplicationId={admissionResult.sarthiApplicationId}
           onCancel={() => setShowPaymentModal(false)}
           onPaymentComplete={handlePaymentComplete}
