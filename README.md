@@ -18,12 +18,17 @@ Autonomous Class 12th PCM / JEE Engineering Admission Engine built with **Next.j
    - Caches college search lookups (6 hours), exam calendars (1 hour), frequent chatbot answers (2 hours), and student log snapshots (2 minutes) — with automatic in-memory fallback when Redis env vars are unset.
    - Sliding-window rate limiter protecting `/api/chat`, `/api/documents/verify`, and `/api/outreach/send`.
 
-3. **Supabase PgBouncer Pooling & Composite Indexes (`src/lib/supabase/server.ts`, `supabase/migrations/high_scale_indexes.sql`):**
+3. **Supabase PgBouncer Pooling, Strict RLS & Autonomous Schema (`src/lib/supabase/server.ts`, `supabase/migrations/high_scale_autonomous_schema.sql`):**
    - Configured for **PgBouncer Transaction Pooling** (`:6543/?pgbouncer=true&connection_limit=1`).
-   - Composite indexes on `students(user_id, sarthi_id)`, `shortlists(student_id, status)`, `agent_logs(student_id, created_at DESC)`, `college_communications(sarthi_id, created_at DESC)`, and `background_jobs(status, created_at)`.
+   - Strict RLS (`auth.uid() = student_id`) & composite indexes across all 4 Agent-to-Agent pipeline tables:
+     - `student_profiles` & `verified_documents` (Agent 1 — Verification & Finance)
+     - `application_pipeline` (Agent 2 — Exam & Auto-Fill)
+     - `counselling_matrix` (Agent 3 — Counselling & ROI Strategist)
+     - `student_live_alerts` & `final_reporting` (Agent 4 — Parent Clarity & Admission Closer)
 
-4. **Asynchronous Background Queue (`/api/workers/process-queue`, `src/lib/job-queue.ts`):**
-   - Offloads `outbound_college_email`, `inbound_reply_parse`, `choice_list_export`, and `bulk_alert_sync` into idempotent queued jobs triggered via Upstash QStash, Vercel Cron (`vercel.json`), or non-blocking async execution.
+4. **Event-Driven Orchestration, Async Queue & Zero-Manual-Outreach (`/api/agents/orchestrate`, `/api/workers/process-queue`, `/admin`):**
+   - Idempotent milestone handoffs (`document_uploaded`, `post_gmail_activated`, `agree_proceed_clicked`, `roll_number_submitted`, `seat_locked`) automatically update Supabase state, enqueue email/sync workers, and push plain-language alerts into **"My Live Alerts"**.
+   - `/admin` operates strictly under the **Zero-Manual-Outreach Policy**: displays read-only aggregate system health counters and master exam calendar sync only (no CSV phone exports or manual calling).
 
 ---
 
@@ -60,3 +65,4 @@ Add the following variables in `.env.local` (local dev) and **Vercel Project Set
 Run inside the **Supabase SQL Editor** in order:
 1. [`supabase/schema.sql`](./supabase/schema.sql)
 2. [`supabase/migrations/high_scale_indexes.sql`](./supabase/migrations/high_scale_indexes.sql)
+3. [`supabase/migrations/high_scale_autonomous_schema.sql`](./supabase/migrations/high_scale_autonomous_schema.sql)

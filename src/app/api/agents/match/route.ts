@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { computeAutoAdmissionResult } from "@/lib/match-engine";
+import { computeAutoAdmissionResult, evaluateUnlockedQuotas } from "@/lib/match-engine";
 import { getExamCalendarStore, recordStudentLead } from "@/lib/lead-store";
 import { generateTextWithFailover } from "@/lib/ai-router";
 import { cacheGetOrSet } from "@/lib/redis";
@@ -18,10 +18,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data: calendar } = await cacheGetOrSet("exam:calendar:v1", 3600, () =>
-      getExamCalendarStore()
-    );
+    const [{ data: calendar }] = await Promise.all([
+      cacheGetOrSet("exam:calendar:v1", 3600, () => getExamCalendarStore()),
+      cacheGetOrSet("scholarship:rules:v1", 21600, () => ({
+        tfwMaxIncome: 800000,
+        mmvyMaxIncome: 600000,
+        pragatiAnnualInr: 50000,
+        nspPostMatricMaxIncome: 250000,
+      })),
+    ]);
+
     const result = computeAutoAdmissionResult(body.profile, calendar);
+    evaluateUnlockedQuotas(body.profile);
     await recordStudentLead(body.profile, result, body.docsCount ?? 1);
 
     // Silent failover verification across Groq -> Gemini -> OpenRouter pools

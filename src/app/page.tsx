@@ -167,6 +167,18 @@ export default function AdmissionSarthiPage() {
       const others = prev.filter((d) => d.doc_type !== doc.doc_type);
       return [doc, ...others];
     });
+
+    void fetch("/api/agents/orchestrate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        milestone: "document_uploaded",
+        sarthiApplicationId:
+          admissionResult?.sarthiApplicationId ?? "SARTHI-DRAFT",
+        student,
+        document: doc,
+      }),
+    }).catch(() => null);
   };
 
   const handleRemoveDocument = (slot: DocumentItem["doc_type"]) => {
@@ -289,6 +301,19 @@ export default function AdmissionSarthiPage() {
     setShowPaymentModal(false);
     setFunnelStage("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
+
+    if (admissionResult) {
+      void fetch("/api/agents/orchestrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milestone: "post_gmail_activated",
+          sarthiApplicationId: admissionResult.sarthiApplicationId,
+          student,
+          documentsCount: documents.length,
+        }),
+      }).catch(() => null);
+    }
   };
 
   // Mode A -> Mode B transition once Roll-Number Result is auto-fetched

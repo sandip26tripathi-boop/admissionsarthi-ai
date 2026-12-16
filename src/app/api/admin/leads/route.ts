@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { getPublicSupabaseEnv } from "@/lib/env";
-import { fetchAdminControlData } from "@/lib/lead-store";
+import { getPublicSupabaseEnv, getServerEnv } from "@/lib/env";
+import { fetchAdminSystemHealth } from "@/lib/lead-store";
+import { getPoolerHealthMeta } from "@/lib/supabase/server";
 
 const ADMIN_EMAIL = "ask.sandeepktripathi@gmail.com";
 
@@ -39,6 +40,22 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const data = await fetchAdminControlData();
-  return NextResponse.json(data);
+  const { stats, calendar } = await fetchAdminSystemHealth();
+  const serverEnv = getServerEnv();
+  const pooling = getPoolerHealthMeta();
+
+  return NextResponse.json({
+    stats,
+    infra: {
+      redisEnabled: Boolean(
+        serverEnv.upstashRedisRestUrl && serverEnv.upstashRedisRestToken
+      ),
+      pgBouncerEnabled: pooling.transactionPoolingEnabled,
+      aiKeyPoolSize:
+        serverEnv.groqApiKeys.length +
+        serverEnv.geminiApiKeys.length +
+        serverEnv.openRouterApiKeys.length,
+    },
+    calendar,
+  });
 }

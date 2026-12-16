@@ -320,3 +320,70 @@ export async function fetchAdminControlData(): Promise<{
 
   return { leads, logs, calendar };
 }
+
+export interface AdminSystemHealthStats {
+  totalActiveStudents: number;
+  verifiedDocuments: number;
+  automatedAlertsSent: number;
+  agentExecutionsCount: number;
+}
+
+/**
+ * Zero-Manual-Outreach: Returns read-only aggregate system health counters ONLY
+ * (never exposes individual student phone/email CSV exports for manual calling).
+ */
+export async function fetchAdminSystemHealth(): Promise<{
+  stats: AdminSystemHealthStats;
+  calendar: ExamCalendarEntry[];
+}> {
+  const calendar = getExamCalendarStore();
+  let totalActiveStudents = getMemoryLeads().length;
+  let verifiedDocuments = getMemoryLeads().reduce(
+    (sum, l) => sum + Math.max(0, l.docs_count),
+    0
+  );
+  let automatedAlertsSent = getMemoryComms().length;
+  let agentExecutionsCount = getMemoryLogs().length;
+
+  const admin = createSupabaseAdminClient();
+  if (admin) {
+    try {
+      const [studentsRes, docsRes, alertsRes, logsRes] = await Promise.all([
+        admin.from("students").select("*", { count: "exact", head: true }),
+        admin
+          .from("verified_documents")
+          .select("*", { count: "exact", head: true })
+          .eq("doc_verification_status", "verified"),
+        admin
+          .from("student_live_alerts")
+          .select("*", { count: "exact", head: true }),
+        admin.from("agent_logs").select("*", { count: "exact", head: true }),
+      ]);
+
+      if (typeof studentsRes.count === "number") {
+        totalActiveStudents = Math.max(totalActiveStudents, studentsRes.count);
+      }
+      if (typeof docsRes.count === "number") {
+        verifiedDocuments = Math.max(verifiedDocuments, docsRes.count);
+      }
+      if (typeof alertsRes.count === "number") {
+        automatedAlertsSent = Math.max(automatedAlertsSent, alertsRes.count);
+      }
+      if (typeof logsRes.count === "number") {
+        agentExecutionsCount = Math.max(agentExecutionsCount, logsRes.count);
+      }
+    } catch {
+      // Graceful fallback before new tables are migrated
+    }
+  }
+
+  return {
+    stats: {
+      totalActiveStudents,
+      verifiedDocuments,
+      automatedAlertsSent: Math.max(automatedAlertsSent, agentExecutionsCount),
+      agentExecutionsCount,
+    },
+    calendar,
+  };
+}

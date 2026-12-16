@@ -175,6 +175,19 @@ export function ExamPrepDesk({
           details: `Student agreed to proceed on ${examTitle} official portal (${exam.official_url}). Admit Card Radar armed.`,
         }),
       }),
+      fetch("/api/agents/orchestrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milestone: "agree_proceed_clicked",
+          sarthiApplicationId: result.sarthiApplicationId,
+          student,
+          targetCode: exam.code,
+          targetName: examTitle,
+          officialUrl: exam.official_url,
+          recipientEmail: privateEmail,
+        }),
+      }),
     ];
 
     if (privateEmail) {
@@ -331,6 +344,21 @@ export function ExamPrepDesk({
           ...prev,
           [exam.code]: data.record,
         }));
+        void fetch("/api/agents/orchestrate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            milestone: "roll_number_submitted",
+            sarthiApplicationId: result.sarthiApplicationId,
+            student,
+            targetCode: exam.code,
+            targetName: lang === "hi" ? exam.name_hi : exam.name_en,
+            rollNumber: appNo,
+            resultStatus: status,
+            percentile: pctVal,
+            rank: rankVal,
+          }),
+        }).catch(() => null);
       }
     } finally {
       setSavingTrackCode(null);

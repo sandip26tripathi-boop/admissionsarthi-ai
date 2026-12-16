@@ -46,6 +46,7 @@ export function LiveAlertsDrawer({
   const [remoteLogs, setRemoteLogs] = useState<
     { id: string; summary: string; created_at: string }[]
   >([]);
+  const [storedAlerts, setStoredAlerts] = useState<PersonalizedAlertItem[]>([]);
   const [collegeComms, setCollegeComms] = useState<CollegeCommunicationRecord[]>([]);
 
   useEffect(() => {
@@ -59,11 +60,48 @@ export function LiveAlertsDrawer({
       .then(
         (d: {
           recentLogs?: { id: string; summary: string; created_at: string }[];
+          liveAlerts?: Array<{
+            id: string;
+            category: "action_required" | "admit_radar" | "outreach_seat";
+            title_en: string;
+            title_hi: string;
+            body_en: string;
+            body_hi: string;
+            action_type?: "open_form" | "upload_roll" | "review_offer";
+            action_target?: string | null;
+          }>;
           communications?: CollegeCommunicationRecord[];
           liveCalendar?: ExamCalendarEntry[];
         }) => {
           if (Array.isArray(d.recentLogs)) {
             setRemoteLogs(d.recentLogs);
+          }
+          if (Array.isArray(d.liveAlerts)) {
+            setStoredAlerts(
+              d.liveAlerts.map((a) => ({
+                id: `sla-${a.id}`,
+                category: a.category || "outreach_seat",
+                title_en: a.title_en,
+                title_hi: a.title_hi,
+                body_en: a.body_en,
+                body_hi: a.body_hi,
+                action_type: a.action_type || "review_offer",
+                action_label_en:
+                  a.action_type === "open_form"
+                    ? "Open Form"
+                    : a.action_type === "upload_roll"
+                    ? "Track Roll No."
+                    : "Review Details",
+                action_label_hi:
+                  a.action_type === "open_form"
+                    ? "फॉर्म खोलें"
+                    : a.action_type === "upload_roll"
+                    ? "रोल नंबर दर्ज करें"
+                    : "विवरण देखें",
+                target_code: a.action_target || undefined,
+                timestamp: "Agent Alert",
+              }))
+            );
           }
           if (Array.isArray(d.communications)) {
             setCollegeComms(d.communications);
@@ -185,7 +223,12 @@ export function LiveAlertsDrawer({
         });
       });
 
-    // 5. Supabase agent_logs updates
+    // 5. Persisted Autonomous Agent Handoff Alerts (`student_live_alerts`)
+    if (storedAlerts.length > 0) {
+      storedAlerts.slice(0, 4).forEach((sa) => list.push(sa));
+    }
+
+    // 6. Supabase agent_logs updates
     if (remoteLogs.length > 0) {
       remoteLogs.slice(0, 2).forEach((rl) => {
         list.push({
@@ -226,7 +269,15 @@ export function LiveAlertsDrawer({
     }
 
     return list;
-  }, [admissionResult, agreedExamCodes, collegeComms, documents, remoteLogs, student]);
+  }, [
+    admissionResult,
+    agreedExamCodes,
+    collegeComms,
+    documents,
+    remoteLogs,
+    storedAlerts,
+    student,
+  ]);
 
   const unreadCount = alerts.filter((a) => !readIds.includes(a.id)).length;
 

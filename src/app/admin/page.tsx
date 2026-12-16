@@ -5,27 +5,48 @@ import Link from "next/link";
 import {
   Activity,
   ArrowLeft,
+  BellRing,
   CalendarClock,
   CheckCircle2,
-  Download,
+  Database,
+  FileCheck2,
   Lock,
   ShieldCheck,
+  Users,
 } from "lucide-react";
-import {
-  AdminAgentLogRecord,
-  AdminLeadRecord,
-  ExamCalendarEntry,
-} from "@/types/edupath";
+import { ExamCalendarEntry } from "@/types/edupath";
 import { getPublicSupabaseEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const ADMIN_EMAIL = "ask.sandeepktripathi@gmail.com";
 
-export default function AdminLeadsPage() {
+interface AdminStatsPayload {
+  totalActiveStudents: number;
+  verifiedDocuments: number;
+  automatedAlertsSent: number;
+  agentExecutionsCount: number;
+}
+
+interface InfraHealthPayload {
+  redisEnabled: boolean;
+  pgBouncerEnabled: boolean;
+  aiKeyPoolSize: number;
+}
+
+export default function AdminOwnerPanelPage() {
   const [authorizedEmail, setAuthorizedEmail] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState("");
-  const [leads, setLeads] = useState<AdminLeadRecord[]>([]);
-  const [logs, setLogs] = useState<AdminAgentLogRecord[]>([]);
+  const [stats, setStats] = useState<AdminStatsPayload>({
+    totalActiveStudents: 0,
+    verifiedDocuments: 0,
+    automatedAlertsSent: 0,
+    agentExecutionsCount: 0,
+  });
+  const [infra, setInfra] = useState<InfraHealthPayload>({
+    redisEnabled: false,
+    pgBouncerEnabled: false,
+    aiKeyPoolSize: 0,
+  });
   const [calendar, setCalendar] = useState<ExamCalendarEntry[]>([]);
   const [savingExamId, setSavingExamId] = useState<string | null>(null);
   const [calendarSavedMsg, setCalendarSavedMsg] = useState<string | null>(null);
@@ -40,17 +61,19 @@ export default function AdminLeadsPage() {
         `/api/admin/leads?adminEmail=${encodeURIComponent(emailForQuery)}`
       );
       if (!res.ok) {
-        setError("Access denied. Restricted strictly to ask.sandeepktripathi@gmail.com.");
+        setError(
+          "Access denied. Restricted strictly to ask.sandeepktripathi@gmail.com."
+        );
         setAuthorizedEmail(null);
         return;
       }
       const data = (await res.json()) as {
-        leads: AdminLeadRecord[];
-        logs: AdminAgentLogRecord[];
+        stats: AdminStatsPayload;
+        infra: InfraHealthPayload;
         calendar: ExamCalendarEntry[];
       };
-      setLeads(data.leads ?? []);
-      setLogs(data.logs ?? []);
+      if (data.stats) setStats(data.stats);
+      if (data.infra) setInfra(data.infra);
       setCalendar(data.calendar ?? []);
       setAuthorizedEmail(emailForQuery);
     } finally {
@@ -74,65 +97,6 @@ export default function AdminLeadsPage() {
     }
   }, []);
 
-  const handleExportExcelCsv = () => {
-    const headers = [
-      "Sarthi ID",
-      "Full Name",
-      "Student Email",
-      "Student Phone",
-      "Parent Email",
-      "Parent Phone",
-      "DOB",
-      "Gender",
-      "State",
-      "Category",
-      "Income (INR)",
-      "12th Status",
-      "PCM %",
-      "JEE Status",
-      "JEE CRL Rank",
-      "Preferred Branches",
-      "Region",
-      "Mode / Top College",
-      "Docs Count",
-      "DPDP Consent",
-      "Created At",
-    ];
-    const rows = leads.map((l) =>
-      [
-        l.sarthi_application_id,
-        `"${l.full_name}"`,
-        l.email,
-        l.phone,
-        l.parent_email,
-        l.parent_phone,
-        l.dob,
-        l.gender,
-        `"${l.state}"`,
-        l.category,
-        l.annual_family_income_inr,
-        l.class_12_status,
-        l.pcm_or_expected_percent,
-        l.jee_status,
-        l.jee_crl_rank ?? "",
-        `"${l.preferred_branches}"`,
-        l.preferred_region,
-        `"${l.top_matched_college}"`,
-        l.docs_count,
-        l.dpdp_consent ? "Yes" : "No",
-        l.created_at,
-      ].join(",")
-    );
-    const csv = [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `AdmissionSarthi_Leads_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleSaveCalendarEntry = async (entry: ExamCalendarEntry) => {
     if (!authorizedEmail) return;
     setSavingExamId(entry.id);
@@ -145,8 +109,10 @@ export default function AdminLeadsPage() {
       if (res.ok) {
         const data = (await res.json()) as { calendar: ExamCalendarEntry[] };
         setCalendar(data.calendar);
-        setCalendarSavedMsg(`Updated ${entry.name_en} live schedule!`);
-        setTimeout(() => setCalendarSavedMsg(null), 3000);
+        setCalendarSavedMsg(
+          `Synced ${entry.name_en} schedule & invalidated hot caches!`
+        );
+        setTimeout(() => setCalendarSavedMsg(null), 3500);
       }
     } finally {
       setSavingExamId(null);
@@ -166,7 +132,7 @@ export default function AdminLeadsPage() {
           </Link>
           <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B47B2B]">
             <ShieldCheck className="h-4 w-4" />
-            Admin Control Room
+            Minimal Owner System Panel
           </span>
         </div>
       </header>
@@ -176,7 +142,7 @@ export default function AdminLeadsPage() {
           <div className="mx-auto max-w-md rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-7 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
             <div className="flex items-center gap-2.5 text-[#2C1810] dark:text-[#FFFDF9]">
               <Lock className="h-5 w-5 text-[#B47B2B]" />
-              <h1 className="text-xl font-bold">Protected Admin Access</h1>
+              <h1 className="text-xl font-bold">Protected Owner Panel</h1>
             </div>
             <p className="mt-2.5 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
               Restricted exclusively to <strong>{ADMIN_EMAIL}</strong>.
@@ -206,85 +172,89 @@ export default function AdminLeadsPage() {
                 disabled={loading}
                 className="min-h-[48px] w-full rounded-xl bg-[#2C1810] px-4 py-2 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
               >
-                {loading ? "Verifying..." : "Unlock Admin Control Room"}
+                {loading ? "Verifying..." : "Unlock Owner Panel"}
               </button>
             </form>
           </div>
         ) : (
           <div className="space-y-8">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
+            {/* Zero-Manual-Outreach Policy Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
               <div>
-                <h1 className="text-2xl font-bold">
-                  Master Control Room & Lead Export
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E6B52]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1E6B52] dark:text-emerald-300">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Zero-Manual-Outreach Architecture Active
+                </span>
+                <h1 className="mt-2 text-2xl font-bold">
+                  Autonomous System Health &amp; Exam Calendar Sync
                 </h1>
-                <p className="text-base text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
-                  Authorized as {authorizedEmail} • {leads.length} student(s) •{" "}
-                  {logs.length} agent log(s)
+                <p className="mt-1 text-base text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                  Authorized as <strong>{authorizedEmail}</strong>. Manual admin calling, WhatsApp broadcasts, and CSV lead exports are disabled; student data exclusively powers automated 4-agent workflows and self-service alerts.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleExportExcelCsv}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#2C1810] px-5 py-2.5 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
-              >
-                <Download className="h-5 w-5" />
-                <span>Export to Excel / CSV</span>
-              </button>
+              <div className="flex flex-wrap gap-2 text-xs font-bold">
+                <span className="rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3 py-1.5 dark:border-[#3A251B] dark:bg-[#140D0A]">
+                  <Database className="mr-1 inline h-3.5 w-3.5 text-[#B47B2B]" />
+                  {infra.pgBouncerEnabled ? "PgBouncer Pooler" : "REST Keepalive"}
+                </span>
+                <span className="rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3 py-1.5 dark:border-[#3A251B] dark:bg-[#140D0A]">
+                  {infra.redisEnabled ? "Upstash Redis: Live" : "Cache: Memory Fallback"}
+                </span>
+                <span className="rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3 py-1.5 dark:border-[#3A251B] dark:bg-[#140D0A]">
+                  AI Keys Loaded: {infra.aiKeyPoolSize}
+                </span>
+              </div>
             </div>
 
-            {/* 1. Live Students Table */}
-            <div className="overflow-x-auto rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
-              <table className="w-full min-w-[880px] text-left text-[15px]">
-                <thead>
-                  <tr className="border-b border-[#E5D9C5] bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#140D0A]">
-                    <th className="p-4 font-bold">Sarthi ID</th>
-                    <th className="p-4 font-bold">Student</th>
-                    <th className="p-4 font-bold">Student & Parent Contact</th>
-                    <th className="p-4 font-bold">State / Quota</th>
-                    <th className="p-4 font-bold">Branches</th>
-                    <th className="p-4 font-bold">Mode / Top Match</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5D9C5] dark:divide-[#3A251B]">
-                  {leads.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-6 text-center text-[#2C1810]/60">
-                        No student submissions recorded yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    leads.map((lead) => (
-                      <tr key={lead.id}>
-                        <td className="p-4 font-mono font-bold">
-                          {lead.sarthi_application_id}
-                        </td>
-                        <td className="p-4 font-semibold">
-                          {lead.full_name} ({lead.gender})
-                        </td>
-                        <td className="p-4 text-sm">
-                          <div>Student: {lead.phone}</div>
-                          <div>Parent: {lead.parent_phone}</div>
-                        </td>
-                        <td className="p-4">
-                          {lead.state} • {lead.category}
-                        </td>
-                        <td className="p-4">{lead.preferred_branches}</td>
-                        <td className="p-4 font-semibold text-[#1E6B52] dark:text-emerald-300">
-                          {lead.top_matched_college}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            {/* Read-Only Aggregate System Health Counters */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#B47B2B]">
+                  <Users className="h-4 w-4" />
+                  <span>Total Active Students</span>
+                </div>
+                <p className="mt-2 text-3xl font-black text-[#2C1810] dark:text-[#FFFDF9]">
+                  {stats.totalActiveStudents.toLocaleString("en-IN")}
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1E6B52] dark:text-emerald-300">
+                  <FileCheck2 className="h-4 w-4" />
+                  <span>Verified Documents</span>
+                </div>
+                <p className="mt-2 text-3xl font-black text-[#2C1810] dark:text-[#FFFDF9]">
+                  {stats.verifiedDocuments.toLocaleString("en-IN")}
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#B47B2B]">
+                  <BellRing className="h-4 w-4" />
+                  <span>Automated Alerts Sent</span>
+                </div>
+                <p className="mt-2 text-3xl font-black text-[#2C1810] dark:text-[#FFFDF9]">
+                  {stats.automatedAlertsSent.toLocaleString("en-IN")}
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#1E6B52] dark:text-emerald-300">
+                  <Activity className="h-4 w-4" />
+                  <span>Agent Pipeline Handoffs</span>
+                </div>
+                <p className="mt-2 text-3xl font-black text-[#2C1810] dark:text-[#FFFDF9]">
+                  {stats.agentExecutionsCount.toLocaleString("en-IN")}
+                </p>
+              </div>
             </div>
 
-            {/* 2. Exam & Counselling Master Calendar Updater */}
+            {/* Exam & Counselling Deadline Calendar Sync */}
             <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-xl font-bold">
                   <CalendarClock className="h-5 w-5 text-[#B47B2B]" />
-                  <span>Exam & Counselling Master Calendar Updater</span>
+                  <span>Exam &amp; Counselling Master Calendar Sync</span>
                 </h2>
                 {calendarSavedMsg && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E6B52]/10 px-3 py-1 text-sm font-semibold text-[#1E6B52]">
@@ -322,14 +292,18 @@ export default function AdminLeadsPage() {
                       />
                     </div>
                     <div className="lg:col-span-2">
-                      <label className="block text-xs opacity-70">Exam / Round Date</label>
+                      <label className="block text-xs opacity-70">
+                        Exam / Round Date
+                      </label>
                       <input
                         type="date"
                         value={item.exam_date}
                         onChange={(e) =>
                           setCalendar((prev) =>
                             prev.map((c) =>
-                              c.id === item.id ? { ...c, exam_date: e.target.value } : c
+                              c.id === item.id
+                                ? { ...c, exam_date: e.target.value }
+                                : c
                             )
                           )
                         }
@@ -337,7 +311,9 @@ export default function AdminLeadsPage() {
                       />
                     </div>
                     <div className="lg:col-span-3">
-                      <label className="block text-xs opacity-70">Cut-off / Round Note</label>
+                      <label className="block text-xs opacity-70">
+                        Cut-off / Round Note
+                      </label>
                       <input
                         type="text"
                         value={item.cutoff_window_note}
@@ -360,43 +336,11 @@ export default function AdminLeadsPage() {
                         onClick={() => handleSaveCalendarEntry(item)}
                         className="min-h-[40px] w-full rounded-xl bg-[#2C1810] px-3 py-2 text-xs font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
                       >
-                        {savingExamId === item.id ? "Saving..." : "Update Live"}
+                        {savingExamId === item.id ? "Syncing..." : "Update & Sync"}
                       </button>
                     </div>
                   </div>
                 ))}
-              </div>
-            </div>
-
-            {/* 3. Live agent_logs Feed */}
-            <div className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
-              <h2 className="flex items-center gap-2 text-xl font-bold">
-                <Activity className="h-5 w-5 text-[#B47B2B]" />
-                <span>Live Backend Agent Logs Feed</span>
-              </h2>
-              <div className="mt-4 space-y-2.5">
-                {logs.length === 0 ? (
-                  <p className="text-base text-[#2C1810]/60">
-                    No backend logs recorded yet.
-                  </p>
-                ) : (
-                  logs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 py-3 text-[15px] dark:border-[#3A251B] dark:bg-[#140D0A]"
-                    >
-                      <div>
-                        <span className="font-mono font-bold text-[#B47B2B]">
-                          [{log.sarthi_application_id}]
-                        </span>{" "}
-                        <strong>{log.agent_name}:</strong> {log.summary}
-                      </div>
-                      <span className="rounded-full bg-[#1E6B52]/15 px-3 py-0.5 text-xs font-bold uppercase text-[#1E6B52] dark:text-emerald-300">
-                        {log.status}
-                      </span>
-                    </div>
-                  ))
-                )}
               </div>
             </div>
           </div>

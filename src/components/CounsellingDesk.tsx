@@ -278,6 +278,22 @@ export function CounsellingDesk({
       );
     }
 
+    calls.push(
+      fetch("/api/agents/orchestrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milestone: "agree_proceed_clicked",
+          sarthiApplicationId: result.sarthiApplicationId,
+          student,
+          targetCode: col.id,
+          targetName: col.short_name,
+          officialUrl: col.official_url,
+          recipientEmail: col.admission_email,
+        }),
+      })
+    );
+
     await Promise.allSettled(calls);
     refreshComms();
   };
@@ -403,20 +419,34 @@ export function CounsellingDesk({
       activeCollege,
       result.sarthiApplicationId
     );
-    await fetch("/api/notifications/trigger", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sarthiApplicationId: result.sarthiApplicationId,
-        milestone: "Seat Locked",
-        studentName: student.full_name,
-        studentEmail: student.email,
-        studentPhone: student.phone,
-        parentEmail: student.parent_email,
-        parentPhone: student.parent_phone,
-        details: `Seat ${ffsChoice.toUpperCase()} confirmed at ${activeCollege.short_name} (${activeCollege.branch_code}). Reporting Date: ${activeCollege.reporting_date}`,
+    await Promise.allSettled([
+      fetch("/api/notifications/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sarthiApplicationId: result.sarthiApplicationId,
+          milestone: "Seat Locked",
+          studentName: student.full_name,
+          studentEmail: student.email,
+          studentPhone: student.phone,
+          parentEmail: student.parent_email,
+          parentPhone: student.parent_phone,
+          details: `Seat ${ffsChoice.toUpperCase()} confirmed at ${activeCollege.short_name} (${activeCollege.branch_code}). Reporting Date: ${activeCollege.reporting_date}`,
+        }),
       }),
-    }).catch(() => null);
+      fetch("/api/agents/orchestrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milestone: "seat_locked",
+          sarthiApplicationId: result.sarthiApplicationId,
+          student,
+          college: activeCollege,
+          ffsChoice,
+          hasDropYearGap,
+        }),
+      }),
+    ]).catch(() => null);
   };
 
   const handleShareWhatsapp = () => {
