@@ -43,7 +43,7 @@ function buildChatCacheKey(
     ctx?.home_state || "IN",
     topCollege,
   ].join("|");
-  return `chat:v2:${scope}:${normQ}`;
+  return `chat:v3:${scope}:${normQ}`;
 }
 
 function createTextStream(text: string): ReadableStream<Uint8Array> {
@@ -244,14 +244,10 @@ function tokenMatchKind(
 
 async function findMatchingCatalogSummary(
   question: string,
-  ctx?: StudentChatContext
+  _ctx?: StudentChatContext
 ): Promise<{ summary: string; colleges: CollegeCatalogItem[] }> {
   const qLower = question.toLowerCase();
-  const shortlistedNames = new Set(
-    (ctx?.shortlisted_colleges ?? [])
-      .map((c) => c.college_name.toLowerCase().trim())
-      .filter(Boolean)
-  );
+  void _ctx;
 
   // Extract meaningful search tokens (>= 3 chars, excluding common generic/Hinglish words)
   const stopWords = new Set([
@@ -281,9 +277,6 @@ async function findMatchingCatalogSummary(
     for (const col of bundle.colleges) {
       const nameLower = (col.name_en || "").toLowerCase();
       const shortLower = (col.short_name || "").toLowerCase();
-      if (shortlistedNames.has(nameLower) || shortlistedNames.has(shortLower)) {
-        continue;
-      }
 
       const cityLower = (col.city || "").toLowerCase();
       const stateLower = (col.state || "").toLowerCase();
