@@ -45,7 +45,7 @@ function buildChatCacheKey(
     ctx?.home_state || "IN",
     topCollege,
   ].join("|");
-  return `chat:v4:${scope}:${normQ}`;
+  return `chat:v5:${scope}:${normQ}`;
 }
 
 function createTextStream(text: string): ReadableStream<Uint8Array> {
@@ -290,6 +290,7 @@ async function findMatchingCatalogSummary(
 
     for (const col of bundle.colleges) {
       const nameLower = (col.name_en || "").toLowerCase();
+      const nameHiLower = (col.name_hi || "").toLowerCase();
       const shortLower = (col.short_name || "").toLowerCase();
 
       const cityLower = (col.city || "").toLowerCase();
@@ -304,6 +305,8 @@ async function findMatchingCatalogSummary(
 
       let score = 0;
       if (shortLower && qLower.includes(shortLower)) {
+        score += 10;
+      } else if (nameHiLower && qLower.includes(nameHiLower)) {
         score += 10;
       }
       for (const tok of tokens) {
@@ -341,12 +344,20 @@ async function findMatchingCatalogSummary(
         seen.add(dedupeKey);
         const cutoffText =
           col.closing_rank_gen && col.closing_rank_gen > 0
-            ? `, Approx ${col.branch_code || "B.Tech"} (${col.exam_name || "JEE Main"}) GEN Closing Rank ~${col.closing_rank_gen.toLocaleString("en-IN")}`
+            ? `, ${col.branch_code || "B.Tech"} (${col.exam_name || "JEE Main"}) GEN Closing Rank: ${col.closing_rank_gen.toLocaleString("en-IN")}`
+            : "";
+        const nirfText =
+          col.nirf_rank !== null && col.nirf_rank !== undefined
+            ? `, NIRF Rank: ${col.nirf_rank}`
+            : "";
+        const placementText =
+          col.three_year_placement_pct && col.three_year_placement_pct > 0
+            ? `, Placement: ${col.three_year_placement_pct}%`
             : "";
         matches.push({
           score,
           college: col,
-          summary: `${col.short_name || col.name_en} (${col.city}, ${col.state}; ${col.college_type}; Tuition ~₹${col.annual_tuition_fee_inr.toLocaleString("en-IN")}/yr, Hostel ~₹${col.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr${cutoffText})`,
+          summary: `${col.short_name || col.name_en} [Full Name: ${col.name_en}; City: ${col.city}, ${col.state}; Type: ${col.college_type}; Annual Tuition Fee: ₹${col.annual_tuition_fee_inr.toLocaleString("en-IN")}/yr; Annual Hostel Fee: ₹${col.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr${nirfText}${placementText}${cutoffText}; Official Portal: ${col.official_website || col.official_url || "verify officially"}]`,
         });
       }
     }
@@ -450,7 +461,7 @@ Strict rules:
       effectiveLang === "hi" ? "Hindi (Devanagari)" : "English"
     } and redirect back to engineering admissions.
 3. Never promise human phone callbacks.
-4. Whenever quoting any cutoff or fee figure, briefly note that it is an approximate reference estimate and must be verified on the official portal.
+4. When a college appears in "Live Catalog Matches" below, use ONLY those exact provided database numbers for Annual Tuition Fee, Annual Hostel Fee, NIRF Rank, Placement %, and Cutoff Rank — NEVER invent, override, or estimate different numbers from memory. Briefly note that figures are approximate reference data and must be verified on the official portal.
 5. Keep answers concise (2-4 sentences) in ${
       effectiveLang === "hi" ? "Hindi (Devanagari)" : "English"
     }.

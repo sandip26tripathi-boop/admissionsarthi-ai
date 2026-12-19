@@ -27,12 +27,15 @@ interface RawCollegeRow {
   aicte_approved?: boolean;
   counselling_authority?: string;
   counselling_fee_inr?: number;
+  annual_tuition_fee?: number;
   annual_tuition_fee_inr?: number;
+  annual_hostel_fee?: number;
   hostel_fee_annual_inr?: number;
   tfw_seats_available?: boolean;
   mmvy_eligible?: boolean;
   nirf_median_package_lpa?: number;
   highest_package_lpa?: number;
+  placement_percent?: number;
   three_year_placement_pct?: number;
   vacant_seats_spot_clc?: number;
   admission_email?: string;
@@ -216,10 +219,16 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
           branch_code: branchCode,
           branch_name:
             cutoff?.branch_name ?? baseFallback.branch_name,
-          annual_tuition_fee_inr:
-            Number(row.annual_tuition_fee_inr ?? baseFallback.annual_tuition_fee_inr),
-          hostel_fee_annual_inr:
-            Number(row.hostel_fee_annual_inr ?? baseFallback.hostel_fee_annual_inr),
+          annual_tuition_fee_inr: Number(
+            row.annual_tuition_fee_inr ??
+              row.annual_tuition_fee ??
+              baseFallback.annual_tuition_fee_inr
+          ),
+          hostel_fee_annual_inr: Number(
+            row.hostel_fee_annual_inr ??
+              row.annual_hostel_fee ??
+              baseFallback.hostel_fee_annual_inr
+          ),
           tfw_seats_available:
             row.tfw_seats_available ?? baseFallback.tfw_seats_available,
           mmvy_eligible: row.mmvy_eligible ?? baseFallback.mmvy_eligible,
@@ -244,7 +253,9 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
             row.highest_package_lpa ?? baseFallback.highest_package_lpa
           ),
           three_year_placement_pct: Number(
-            row.three_year_placement_pct ?? baseFallback.three_year_placement_pct
+            row.three_year_placement_pct ??
+              row.placement_percent ??
+              baseFallback.three_year_placement_pct
           ),
           vacant_seats_spot_clc: Number(
             row.vacant_seats_spot_clc ?? baseFallback.vacant_seats_spot_clc
@@ -353,7 +364,7 @@ export async function getLiveCatalogBundle(): Promise<
   LiveCatalogBundle & { cached: boolean }
 > {
   const { data, cached } = await cacheGetOrSet<LiveCatalogBundle>(
-    "live:catalog:colleges_scholarships:v3",
+    "live:catalog:colleges_scholarships:v4",
     600,
     querySupabaseCatalog
   );
