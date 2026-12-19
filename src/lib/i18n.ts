@@ -72,7 +72,7 @@ export const translations = {
       missingFields:
         "Please complete all mandatory (*) student, parent dual-contact, income slab, and branch fields.",
       missingDocs:
-        "Mandatory AI-Verified Documents Required: Every required slot must upload a genuine file with a Green '✓ Verified' badge (no Red AI alerts) before proceeding to Step 3.",
+        "Mandatory Documents Required: Only Passport Photo (*), Candidate Signature (*), and Class 10th Marksheet (*) are required with a Green '✓ Verified' badge before proceeding to Step 3. Domicile & Category/EWS certificates are optional.",
       missingConsent:
         "Mandatory Legal Consent Required: Please tick the DPDP Act 2023 consent checkbox.",
     },
@@ -385,7 +385,7 @@ export const translations = {
       missingFields:
         "कृपया सभी अनिवार्य (*) छात्र, अभिभावक संपर्क, आय स्लैब और ब्रांच फ़ील्ड पूरा करें।",
       missingDocs:
-        "अनिवार्य AI-सत्यापित दस्तावेज़ आवश्यक: चरण 3 पर जाने के लिए हर अनिवार्य दस्तावेज़ पर हरा '✓ सत्यापित' बैज होना आवश्यक है (कोई लाल चेतावनी नहीं होनी चाहिए)।",
+        "अनिवार्य दस्तावेज़ आवश्यक: चरण 3 पर जाने के लिए केवल पासपोर्ट फोटो (*), छात्र के हस्ताक्षर (*) और कक्षा 10वीं अंकसूची (*) पर हरा '✓ सत्यापित' बैज होना आवश्यक है। निवास व जाति/EWS प्रमाण पत्र वैकल्पिक हैं।",
       missingConsent:
         "अनिवार्य सहमति: कृपया DPDP Act 2023 सहमति बॉक्स पर टिक करें।",
     },

@@ -8,6 +8,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${baseUrl}/`, lastModified: now, changeFrequency: "daily", priority: 1.0 },
     {
+      url: `${baseUrl}/guide`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/partner`,
       lastModified: now,
       changeFrequency: "weekly",

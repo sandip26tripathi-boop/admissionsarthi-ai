@@ -15,74 +15,95 @@ export function CompareCollegesModal({
   lang,
   student,
   colleges,
+  initialSelectedIds,
   onClose,
 }: {
   lang: Language;
   student: StudentProfile;
   colleges: CollegeMatch[];
+  initialSelectedIds?: string[];
   onClose: () => void;
 }) {
-  const [leftId, setLeftId] = useState(colleges[0]?.id ?? "");
-  const [rightId, setRightId] = useState(colleges[1]?.id ?? colleges[0]?.id ?? "");
+  const seedIds =
+    initialSelectedIds && initialSelectedIds.length >= 2
+      ? initialSelectedIds.slice(0, 3)
+      : [
+          colleges[0]?.id ?? "",
+          colleges[1]?.id ?? colleges[0]?.id ?? "",
+          colleges[2]?.id ?? "",
+        ].filter(Boolean);
 
-  const left = colleges.find((c) => c.id === leftId) ?? colleges[0];
-  const right = colleges.find((c) => c.id === rightId) ?? colleges[1] ?? colleges[0];
+  const [selectedIds, setSelectedIds] = useState<string[]>(seedIds);
 
-  if (!left || !right) return null;
+  const pickedColleges = selectedIds
+    .map((id) => colleges.find((c) => c.id === id))
+    .filter((c): c is CollegeMatch => Boolean(c));
 
-  const travelText = (col: CollegeMatch) =>
-    col.state.toLowerCase() === (student.state || "").toLowerCase()
-      ? `${col.city}, ${col.state} (Home State: 2–6 hr Rail/Road)`
-      : `${col.city}, ${col.state} (Direct Rail/Flight Link)`;
+  if (pickedColleges.length < 2) return null;
 
-  const rows: { label: string; a: string; b: string }[] = [
+  const updateSlot = (idx: number, newId: string) => {
+    setSelectedIds((prev) => {
+      const next = [...prev];
+      if (!newId) {
+        return next.filter((_, i) => i !== idx);
+      }
+      next[idx] = newId;
+      return next;
+    });
+  };
+
+  const rows: {
+    label: string;
+    render: (col: CollegeMatch) => string;
+    isUrl?: boolean;
+  }[] = [
     {
-      label: lang === "hi" ? "4-वर्षीय वास्तविक नेट फीस" : "Net 4-Year Fee (After Scholarship)",
-      a: `₹${left.total_4yr_net_fee_inr.toLocaleString("en-IN")}`,
-      b: `₹${right.total_4yr_net_fee_inr.toLocaleString("en-IN")}`,
+      label: lang === "hi" ? "श्रेणी (Safe / Moderate / Dream)" : "Match Tier",
+      render: (col) => `${col.fit_category} (${col.match_probability_pct}%)`,
     },
     {
-      label: lang === "hi" ? "लागू छात्रवृत्ति / छूट" : "Applied Scholarship / Waiver",
-      a: left.quota_applied,
-      b: right.quota_applied,
+      label: lang === "hi" ? "वार्षिक ट्यूशन व हॉस्टल फीस" : "Annual Tuition + Hostel Fee",
+      render: (col) =>
+        `₹${col.effective_annual_fee_inr.toLocaleString("en-IN")}/yr Tuition • ₹${col.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr Hostel`,
     },
     {
-      label: lang === "hi" ? "सत्यापित NIRF मीडियन पैकेज" : "Verified NIRF Median Salary",
-      a: `₹${left.nirf_median_package_lpa} LPA (Max ₹${left.highest_package_lpa} LPA)`,
-      b: `₹${right.nirf_median_package_lpa} LPA (Max ₹${right.highest_package_lpa} LPA)`,
+      label: lang === "hi" ? "4-वर्षीय कुल अनुमानित फीस" : "4-Year Total Net Fee",
+      render: (col) =>
+        `₹${(col.total_4yr_net_fee_inr + col.hostel_fee_annual_inr * 4).toLocaleString("en-IN")}`,
     },
     {
-      label: lang === "hi" ? "3-वर्षीय प्लेसमेंट दर" : "Placement Rate",
-      a: `${left.three_year_placement_pct}%`,
-      b: `${right.three_year_placement_pct}%`,
+      label: lang === "hi" ? "प्लेसमेंट व मीडियन पैकेज" : "Placement % & Median Package",
+      render: (col) =>
+        `₹${col.nirf_median_package_lpa} LPA (${col.three_year_placement_pct}% placed)`,
     },
     {
-      label: lang === "hi" ? "कैंपस हॉस्टल व वार्षिक खर्च" : "Campus Hostel & Annual Cost",
-      a: `Available • ₹${left.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr`,
-      b: `Available • ₹${right.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr`,
+      label: lang === "hi" ? "ROI अनुपात (4-वर्षीय फीस बनाम पैकेज)" : "ROI Ratio (Package / 4-Yr Cost)",
+      render: (col) => `${col.roi_ratio}x ROI Ratio`,
     },
     {
-      label: "NBA / NAAC Accreditation",
-      a: left.nba_naac_accreditation || "AICTE • NBA/NAAC Verified",
-      b: right.nba_naac_accreditation || "AICTE • NBA/NAAC Verified",
+      label: lang === "hi" ? "महिला सुरक्षा स्कोर व गर्ल्स हॉस्टल" : "Safety Score & Girls' Hostel",
+      render: (col) =>
+        `${col.safety_score.toFixed(1)} / 5.0 • Girls Hostel: ${
+          col.girls_hostel_available ? "Available" : "Verify"
+        }`,
     },
     {
-      label: lang === "hi" ? "घर से यात्रा व दूरी" : "Travel Distance from Home State/City",
-      a: travelText(left),
-      b: travelText(right),
+      label: lang === "hi" ? "आधिकारिक वेबसाइट" : "Official Website",
+      render: (col) => col.official_website,
+      isUrl: true,
     },
   ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140D0A]/75 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
+      <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-2xl dark:border-[#3A251B] dark:bg-[#221611]">
         <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3.5 dark:border-[#3A251B]">
           <div className="flex items-center gap-2 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
             <Scale className="h-5 w-5 text-[#B47B2B]" />
             <span>
               {lang === "hi"
-                ? "2 कॉलेजों की सीधी तुलना (ROI व हॉस्टल)"
-                : "Side-by-Side 2-College Comparison"}
+                ? `${pickedColleges.length} कॉलेजों की सीधी तुलना (फीस, ROI व सुरक्षा)`
+                : `Side-by-Side ${pickedColleges.length}-College Comparison (Fees, Placement, ROI & Safety)`}
             </span>
           </div>
           <button
@@ -94,30 +115,30 @@ export function CompareCollegesModal({
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <select
-            value={left.id}
-            onChange={(e) => setLeftId(e.target.value)}
-            className="min-h-[46px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 text-sm font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#FFFDF9]"
-          >
-            {colleges.map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.choice_priority} {c.short_name} ({c.branch_code})
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={right.id}
-            onChange={(e) => setRightId(e.target.value)}
-            className="min-h-[46px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 text-sm font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#FFFDF9]"
-          >
-            {colleges.map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.choice_priority} {c.short_name} ({c.branch_code})
-              </option>
-            ))}
-          </select>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[0, 1, 2].map((slotIdx) => {
+            const currentId = pickedColleges[slotIdx]?.id ?? "";
+            const isOptionalThird = slotIdx === 2;
+            return (
+              <select
+                key={slotIdx}
+                value={currentId}
+                onChange={(e) => updateSlot(slotIdx, e.target.value)}
+                className="min-h-[46px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 text-sm font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#FFFDF9]"
+              >
+                {isOptionalThird && (
+                  <option value="">
+                    {lang === "hi" ? "+ तीसरा कॉलेज चुनें (वैकल्पिक)" : "+ Add 3rd College (Optional)"}
+                  </option>
+                )}
+                {colleges.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    #{c.choice_priority} {c.short_name} ({c.branch_code})
+                  </option>
+                ))}
+              </select>
+            );
+          })}
         </div>
 
         <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E5D9C5] dark:border-[#3A251B]">
@@ -125,8 +146,11 @@ export function CompareCollegesModal({
             <thead>
               <tr className="bg-[#2C1810] text-[#FFFDF9]">
                 <th className="p-3.5 font-bold">Criteria</th>
-                <th className="p-3.5 font-bold text-[#D4A359]">{left.short_name}</th>
-                <th className="p-3.5 font-bold text-[#D4A359]">{right.short_name}</th>
+                {pickedColleges.map((col, i) => (
+                  <th key={`${col.id}-${i}`} className="p-3.5 font-bold text-[#D4A359]">
+                    {col.short_name} ({col.branch_code})
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5D9C5] dark:divide-[#3A251B]">
@@ -135,13 +159,33 @@ export function CompareCollegesModal({
                   <td className="p-3.5 font-semibold text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
                     {r.label}
                   </td>
-                  <td className="p-3.5 font-bold">{r.a}</td>
-                  <td className="p-3.5 font-bold">{r.b}</td>
+                  {pickedColleges.map((col, i) => {
+                    const value = r.render(col);
+                    return (
+                      <td key={`${col.id}-${i}-${r.label}`} className="p-3.5 font-bold">
+                        {r.isUrl ? (
+                          <a
+                            href={value}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#1E6B52] underline hover:opacity-80 dark:text-emerald-300"
+                          >
+                            {value} ↗
+                          </a>
+                        ) : (
+                          value
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <p className="mt-3 text-xs text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+          Student Home State: {student.state || "All India"} • Reference estimates — verify final figures on linked official websites.
+        </p>
       </div>
     </div>
   );

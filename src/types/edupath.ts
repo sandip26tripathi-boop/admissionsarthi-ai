@@ -2,7 +2,7 @@ export type Language = "en" | "hi";
 
 export type Category = "GEN" | "OBC-NCL" | "SC" | "ST" | "EWS";
 export type Gender = "Female" | "Male" | "Other";
-export type Class12Status = "appearing" | "passed";
+export type Class12Status = "10th_passed" | "appearing" | "passed";
 export type JeeStatus = "declared" | "awaited";
 export type AdmissionRegion = "home_state" | "all_india";
 export type BudgetCap = "up_to_1_5L" | "1_5L_2_5L" | "above_2_5L" | "";
@@ -21,7 +21,9 @@ export type DocumentSlotType =
   | "marksheet_12"
   | "category_cert"
   | "domicile_cert"
-  | "income_cert";
+  | "income_cert"
+  | "tc_migration_cert"
+  | "intro_video";
 
 export interface StudentProfile {
   full_name: string;
@@ -51,6 +53,7 @@ export interface StudentProfile {
   budget_cap?: BudgetCap;
   max_annual_budget_inr: number | null;
   partner_referral_code?: string;
+  telegram_chat_id?: string;
   digilocker_fetched: boolean;
   dpdp_consent: boolean;
 }
@@ -137,6 +140,11 @@ export interface CollegeCatalogItem {
   nodal_officer_phone: string;
   campus_image_url: string;
   official_url?: string;
+  official_website?: string;
+  anti_ragging_url?: string;
+  safety_score?: number;
+  girls_hostel_available?: boolean;
+  girls_special_features?: string[];
   nba_naac_accreditation?: string;
   installment_support?: boolean;
   low_upfront_scholarship_support?: boolean;
@@ -157,8 +165,15 @@ export interface CollegeMatch extends CollegeCatalogItem {
   post_scholarship_refund_inr: number;
   closing_rank_applicable: number;
   roi_score: number;
+  roi_ratio: number;
+  fit_category: "Safe" | "Moderate" | "Dream";
   tier_bucket: "dream" | "target" | "backup";
   admission_probability_band: "High" | "Moderate" | "Competitive";
+  safety_score: number;
+  girls_hostel_available: boolean;
+  girls_special_features: string[];
+  official_website: string;
+  anti_ragging_url: string;
   fits_budget_cap: boolean;
   girl_specific_scholarships: string[];
   sakhi_supernumerary_applied: boolean;
@@ -166,6 +181,24 @@ export interface CollegeMatch extends CollegeCatalogItem {
   quota_applied: string;
   outreach_status: "sent" | "provisional_offer" | "confirmed";
   provisional_offer_code: string;
+}
+
+export interface ScholarshipItem {
+  id: string;
+  name_en: string;
+  name_hi: string;
+  provider: string;
+  benefit_amount_en: string;
+  benefit_amount_hi: string;
+  annual_benefit_inr: number;
+  deadline_date: string;
+  eligible_gender: "All" | "Female";
+  eligible_categories: string[];
+  eligible_states: string[];
+  max_family_income_inr: number;
+  official_url: string;
+  notes_en?: string;
+  notes_hi?: string;
 }
 
 export interface BackendProofLog {
@@ -195,6 +228,8 @@ export interface AutoAdmissionResult {
   clcAlerts: CollegeMatch[];
   planB: PlanBPathway;
   proofLogs: BackendProofLog[];
+  matchedScholarships?: ScholarshipItem[];
+  aiCounselingSummary?: string;
 }
 
 export interface AdminLeadRecord {

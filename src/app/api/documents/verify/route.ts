@@ -27,6 +27,8 @@ const EXPECTED_DOC_LABELS: Record<DocumentSlotType, string> = {
   domicile_cert: "State Domicile / Resident Certificate",
   category_cert: "Caste / Category / EWS Certificate",
   income_cert: "Family Annual Income Certificate",
+  tc_migration_cert: "School Transfer / Migration Certificate (TC)",
+  intro_video: "Optional Student Verification Video (MP4/WebM)",
 };
 
 function normalizeName(name: string): string {
@@ -59,6 +61,32 @@ function heuristicCheck(
         "Aadhaar cards are strictly prohibited under DPDP rules. Upload only the requested academic or eligibility document.",
       reasonHi:
         "DPDP नियमों के तहत आधार कार्ड प्रतिबंधित है। कृपया केवल संबंधित शैक्षणिक/पात्रता प्रमाणपत्र अपलोड करें।",
+    };
+  }
+
+  const expectsVideo = slot === "intro_video";
+  if (expectsVideo) {
+    const isVideo =
+      mimeType.startsWith("video/") ||
+      lower.endsWith(".mp4") ||
+      lower.endsWith(".webm") ||
+      lower.endsWith(".mov");
+    if (!isVideo) {
+      return {
+        authentic: false,
+        detectedType: mimeType || "Non-video file",
+        reasonEn:
+          "Please upload a valid MP4, WebM, or MOV video file (or leave empty as this field is optional).",
+        reasonHi:
+          "कृपया केवल MP4, WebM या MOV वीडियो फ़ाइल अपलोड करें (यह फ़ील्ड वैकल्पिक है)।",
+      };
+    }
+    return {
+      authentic: true,
+      detectedType: EXPECTED_DOC_LABELS[slot],
+      extractedName: studentName,
+      reasonEn: `Verified optional video "${fileName}".`,
+      reasonHi: `वैकल्पिक वीडियो "${fileName}" सत्यापित।`,
     };
   }
 
@@ -223,7 +251,7 @@ export async function POST(req: NextRequest) {
     const baseResult = heuristicCheck(slot, fileName, mimeType, fileSizeBytes, studentName);
     let finalVerdict: GeminiVerifyResponse = baseResult;
 
-    if (baseResult.authentic && base64Data) {
+    if (baseResult.authentic && base64Data && slot !== "intro_video") {
       const geminiResult = await verifyWithGeminiVision(
         slot,
         mimeType,

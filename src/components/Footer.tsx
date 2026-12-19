@@ -58,14 +58,17 @@ export function Footer({ lang, onWipeData }: FooterProps) {
               aria-label="Legal Navigation"
               className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-semibold text-[#2C1810]/85 dark:text-[#F6F1E7]/85"
             >
+              <Link href="/guide" className="font-bold text-[#8A5A19] hover:text-[#B47B2B] hover:underline dark:text-[#D4A359]">
+                {lang === "hi" ? "उपयोग गाइड (User Guide)" : "User Guide / उपयोग गाइड"}
+              </Link>
               <Link href="/privacy" className="hover:text-[#B47B2B] hover:underline">
-                {copy.privacy}
+                {lang === "hi" ? "गोपनीयता नीति (Privacy Policy)" : "Privacy Policy"}
               </Link>
               <Link
                 href="/terms"
                 className="hover:text-[#B47B2B] hover:underline"
               >
-                {copy.terms}
+                {lang === "hi" ? "नियम व अस्वीकरण (Terms)" : "Terms & Disclaimer"}
               </Link>
               <Link href="/disclaimer" className="hover:text-[#B47B2B] hover:underline">
                 {copy.disclaimer}

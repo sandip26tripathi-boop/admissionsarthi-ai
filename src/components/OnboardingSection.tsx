@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
@@ -42,6 +43,12 @@ import {
   incomeSlabToInr,
 } from "@/lib/mock-data";
 import { CampusImage } from "@/components/CampusImage";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
+import {
+  isDocumentRequired,
+  validateSubmissionDocuments,
+} from "@/lib/document-rules";
+import { getPublicTurnstileEnv } from "@/lib/env";
 import {
   optimizeDocumentScanForPortal,
   optimizeImageForPortal,
@@ -53,10 +60,14 @@ interface OnboardingSectionProps {
   documents: DocumentItem[];
   userEmail: string | null;
   isSubmitting: boolean;
+  submitError?: string | null;
   initialStep?: 1 | 2 | 3;
   onUpsertDocument: (doc: DocumentItem, profileSnapshot?: StudentProfile) => void;
   onRemoveDocument: (slot: DocumentSlotType) => void;
-  onSubmitForVerification: (updatedProfile: StudentProfile) => Promise<void>;
+  onSubmitForVerification: (
+    updatedProfile: StudentProfile,
+    turnstileToken?: string
+  ) => Promise<void>;
 }
 
 const CATEGORIES: Category[] = ["GEN", "OBC-NCL", "SC", "ST", "EWS"];
@@ -94,6 +105,7 @@ export function OnboardingSection({
   documents,
   userEmail,
   isSubmitting,
+  submitError,
   initialStep,
   onUpsertDocument,
   onRemoveDocument,
@@ -102,6 +114,8 @@ export function OnboardingSection({
   const copy = t(lang);
   const [form, setForm] = useState<StudentProfile>(profile);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(initialStep ?? 1);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     if (initialStep) {
@@ -231,7 +245,10 @@ export function OnboardingSection({
     label_hi: string;
     accept: string;
     isImage: boolean;
+    isVideo?: boolean;
     required: boolean;
+    helperNote?: string;
+    visible: boolean;
   }[] = [
     {
       slot: "photo",
@@ -239,15 +256,17 @@ export function OnboardingSection({
       label_hi: "पासपोर्ट फोटो (JPG/PNG)",
       accept: "image/jpeg,image/png",
       isImage: true,
-      required: true,
+      required: isDocumentRequired("photo", form.class_12_status),
+      visible: true,
     },
     {
       slot: "signature",
       label_en: "Candidate Signature (JPG/PNG)",
-      label_hi: "हस्ताक्षर (JPG/PNG)",
+      label_hi: "छात्र के हस्ताक्षर (JPG/PNG)",
       accept: "image/jpeg,image/png",
       isImage: true,
-      required: true,
+      required: isDocumentRequired("signature", form.class_12_status),
+      visible: true,
     },
     {
       slot: "marksheet_10",
@@ -255,39 +274,67 @@ export function OnboardingSection({
       label_hi: "कक्षा 10वीं अंकसूची (PDF)",
       accept: ".pdf,application/pdf",
       isImage: false,
-      required: true,
+      required: isDocumentRequired("marksheet_10", form.class_12_status),
+      visible: true,
     },
     {
       slot: "marksheet_12",
-      label_en: "Class 12th Marksheet (PDF)",
-      label_hi: "कक्षा 12वीं अंकसूची (PDF)",
+      label_en: "Class 12th Marksheet (PDF) (Optional / वैकल्पिक)",
+      label_hi: "कक्षा 12वीं की मार्कशीट (PDF) (Optional / वैकल्पिक)",
       accept: ".pdf,application/pdf",
       isImage: false,
-      required: form.class_12_status === "passed",
+      required: false,
+      helperNote:
+        form.class_12_status === "appearing"
+          ? "अपीयरिंग छात्रों के लिए 12वीं की मार्कशीट आवश्यक नहीं है / Not required for appearing students"
+          : undefined,
+      visible: form.class_12_status !== "10th_passed",
     },
     {
       slot: "domicile_cert",
-      label_en: "Domicile Certificate (PDF)",
-      label_hi: "मूल निवास प्रमाणपत्र (PDF)",
+      label_en: "Domicile Certificate (PDF) (Optional / वैकल्पिक)",
+      label_hi: "निवास प्रमाण पत्र (PDF) (Optional / वैकल्पिक)",
       accept: ".pdf,application/pdf",
       isImage: false,
-      required: true,
+      required: false,
+      visible: true,
     },
     {
       slot: "category_cert",
-      label_en: "Category / EWS Certificate (PDF)",
-      label_hi: "जाति / EWS प्रमाणपत्र (PDF)",
+      label_en: "Category / EWS Certificate (PDF) (Optional / वैकल्पिक)",
+      label_hi: "जाति / श्रेणी / EWS प्रमाणपत्र (PDF) (Optional / वैकल्पिक)",
       accept: ".pdf,application/pdf",
       isImage: false,
-      required: Boolean(form.category && form.category !== "GEN"),
+      required: false,
+      visible: true,
     },
     {
       slot: "income_cert",
-      label_en: "Income Certificate (PDF)",
-      label_hi: "आय प्रमाणपत्र (PDF)",
+      label_en: "Income Certificate (PDF) (Optional / वैकल्पिक)",
+      label_hi: "आय प्रमाणपत्र (PDF) (Optional / वैकल्पिक)",
       accept: ".pdf,application/pdf",
       isImage: false,
-      required: Boolean(form.income_slab && form.income_slab !== "ABOVE_8L"),
+      required: false,
+      visible: true,
+    },
+    {
+      slot: "tc_migration_cert",
+      label_en: "TC / Migration Certificate (PDF) (Optional / वैकल्पिक)",
+      label_hi: "TC / माइग्रेशन प्रमाणपत्र (PDF) (Optional / वैकल्पिक)",
+      accept: ".pdf,application/pdf",
+      isImage: false,
+      required: false,
+      visible: true,
+    },
+    {
+      slot: "intro_video",
+      label_en: "Optional Video Upload (MP4/WebM) (Optional / वैकल्पिक)",
+      label_hi: "वैकल्पिक वीडियो अपलोड (MP4/WebM) (Optional / वैकल्पिक)",
+      accept: "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov",
+      isImage: false,
+      isVideo: true,
+      required: false,
+      visible: true,
     },
   ];
 
@@ -296,16 +343,13 @@ export function OnboardingSection({
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || file.size <= 0) return;
 
     const previewUrl = URL.createObjectURL(file);
     setParsingSlot(slot);
     setValidationError(null);
 
     try {
-      const formData = new FormData();
-      let uploadTargetFile: File = file;
-
       let optimizedPreviewUrl: string | undefined;
       let optimizedFileName: string | undefined;
       let optimizedSizeBytes: number | undefined;
@@ -318,87 +362,46 @@ export function OnboardingSection({
           optimizedFileName = resized.fileName;
           optimizedSizeBytes = resized.sizeBytes;
           optimizedSpecLabel = resized.specLabel;
-
-          await fetch("/api/documents/optimize-image", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              docType: slot,
-              fileName: resized.fileName,
-              sizeBytes: resized.sizeBytes,
-              width: resized.width,
-              height: resized.height,
-              studentName: form.full_name || "Student",
-            }),
-          }).catch(() => null);
         } catch {
-          // Safe fallback to original preview
+          // Safe fallback to local browser preview only
         }
       } else if (file.type.startsWith("image/")) {
         try {
           const scanned = await optimizeDocumentScanForPortal(file, slot);
-          uploadTargetFile = new File([scanned.blob], scanned.fileName, {
-            type: "image/jpeg",
-          });
           optimizedPreviewUrl = scanned.previewUrl;
           optimizedFileName = scanned.fileName;
           optimizedSizeBytes = scanned.sizeBytes;
           optimizedSpecLabel = scanned.specLabel;
         } catch {
-          // Safe fallback to original scan
+          // Safe fallback to local browser preview only
         }
       }
 
-      formData.append("file", uploadTargetFile);
-      formData.append("docType", slot);
-      formData.append("studentName", form.full_name || "Student");
-
-      const res = await fetch("/api/documents/verify", {
-        method: "POST",
-        body: formData,
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { document: DocumentItem };
-        onUpsertDocument(
-          {
-            ...data.document,
-            preview_url: previewUrl,
-            file_size_bytes: file.size,
-            optimized_preview_url: optimizedPreviewUrl,
-            optimized_file_name: optimizedFileName,
-            optimized_size_bytes: optimizedSizeBytes,
-            optimized_spec_label: optimizedSpecLabel,
-          },
-          form
-        );
-      } else {
-        onUpsertDocument(
-          {
-            id: `doc-${slot}-${Date.now()}`,
-            doc_type: slot,
-            source: "manual_upload",
-            file_name: file.name,
-            file_size_bytes: file.size,
-            preview_url: previewUrl,
-            optimized_preview_url: optimizedPreviewUrl,
-            optimized_file_name: optimizedFileName,
-            optimized_size_bytes: optimizedSizeBytes,
-            optimized_spec_label: optimizedSpecLabel,
-            extracted_name: form.full_name || "Student",
-            name_matched: true,
-            expiry_date: null,
-            is_expired: false,
-            verification_status: "invalid_doc",
-            alert_message_en:
-              "Could not verify document via AI. Please re-upload a clear file.",
-            alert_message_hi:
-              "AI द्वारा दस्तावेज़ सत्यापित नहीं हो सका। कृपया स्पष्ट फ़ाइल पुनः अपलोड करें।",
-            extracted_summary_en: `Verification failed for ${file.name}`,
-            extracted_summary_hi: `${file.name} सत्यापन विफल`,
-          },
-          form
-        );
-      }
+      // 100% Browser-Only Tool: Never upload file bytes or log metadata to any server.
+      onUpsertDocument(
+        {
+          id: `local-${slot}-${Date.now()}`,
+          doc_type: slot,
+          source: "manual_upload",
+          file_name: file.name,
+          file_size_bytes: file.size,
+          preview_url: optimizedPreviewUrl || previewUrl,
+          optimized_preview_url: optimizedPreviewUrl,
+          optimized_file_name: optimizedFileName,
+          optimized_size_bytes: optimizedSizeBytes,
+          optimized_spec_label: optimizedSpecLabel,
+          extracted_name: form.full_name || "Student",
+          name_matched: true,
+          expiry_date: null,
+          is_expired: false,
+          verification_status: "verified",
+          extracted_summary_en:
+            "Processed strictly inside your browser (never uploaded to any server).",
+          extracted_summary_hi:
+            "केवल आपके ब्राउज़र में प्रोसेस किया गया (सर्वर पर अपलोड नहीं हुआ)।",
+        },
+        form
+      );
     } finally {
       setParsingSlot(null);
       e.target.value = "";
@@ -441,6 +444,7 @@ export function OnboardingSection({
       form.max_annual_budget_inr === null;
 
     const academicMissing =
+      (form.class_12_status === "10th_passed" && form.class_10_percent === null) ||
       (form.class_12_status === "passed" && form.pcm_percent === null) ||
       (form.class_12_status === "appearing" &&
         (form.class_10_percent === null ||
@@ -455,22 +459,15 @@ export function OnboardingSection({
   };
 
   const getStep2ValidationError = (): string | null => {
-    const hasFailedDoc = documents.some(
-      (d) => d.verification_status !== "verified"
-    );
-    if (hasFailedDoc) {
-      return copy.validationErrors.missingDocs;
-    }
-
-    if (!form.digilocker_fetched) {
-      const missingOrUnverifiedRequiredSlot = docSlots.some((s) => {
-        if (!s.required) return false;
-        const uploaded = documents.find((d) => d.doc_type === s.slot);
-        return !uploaded || uploaded.verification_status !== "verified";
-      });
-      if (missingOrUnverifiedRequiredSlot) {
-        return copy.validationErrors.missingDocs;
-      }
+    const docValidation = validateSubmissionDocuments({
+      qualification: form.class_12_status,
+      documents,
+      digilockerFetched: form.digilocker_fetched,
+    });
+    if (!docValidation.ok) {
+      return lang === "hi"
+        ? docValidation.error_hi || copy.validationErrors.missingDocs
+        : docValidation.error_en || copy.validationErrors.missingDocs;
     }
 
     if (!form.dpdp_consent) {
@@ -491,13 +488,19 @@ export function OnboardingSection({
     window.scrollTo({ top: 320, behavior: "smooth" });
   };
 
-  const handleNextToStep3 = () => {
-    const err = getStep2ValidationError();
+  const handleDirectToStep3 = () => {
+    const err = getStep1ValidationError();
     if (err) {
       setValidationError(err);
       window.scrollTo({ top: 320, behavior: "smooth" });
       return;
     }
+    setValidationError(null);
+    setWizardStep(3);
+    window.scrollTo({ top: 320, behavior: "smooth" });
+  };
+
+  const handleNextToStep3 = () => {
     setValidationError(null);
     setWizardStep(3);
     window.scrollTo({ top: 320, behavior: "smooth" });
@@ -511,8 +514,22 @@ export function OnboardingSection({
       window.scrollTo({ top: 320, behavior: "smooth" });
       return;
     }
+
+    const { isConfigured: turnstileRequired } = getPublicTurnstileEnv();
+    if (userEmail && turnstileRequired && !turnstileToken) {
+      setValidationError(
+        lang === "hi"
+          ? "सुरक्षा सत्यापन (Cloudflare Turnstile) लोड हो रहा है या समाप्त हो गया है। कृपया 1–2 सेकंड प्रतीक्षा करें और पुनः प्रयास करें।"
+          : "Security check (Cloudflare Turnstile) is still completing or expired. Please wait 1–2 seconds and try again."
+      );
+      setTurnstileResetKey((k) => k + 1);
+      return;
+    }
+
     setValidationError(null);
-    await onSubmitForVerification(form);
+    await onSubmitForVerification(form, turnstileToken ?? undefined);
+    setTurnstileToken(null);
+    setTurnstileResetKey((k) => k + 1);
   };
 
   const inputClass =
@@ -901,35 +918,32 @@ export function OnboardingSection({
               </div>
             </div>
 
-            {/* Class 12th Conditional Section */}
+            {/* Academic Qualification / Class Status Conditional Section */}
             <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/70 p-5 dark:border-[#3A251B] dark:bg-[#140D0A]/70">
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <label className={labelClass}>
-                    {copy.fields.class12Status}
+                  <label htmlFor="qualification-select" className={labelClass}>
+                    {lang === "hi"
+                      ? "शैक्षणिक योग्यता / कक्षा की स्थिति (Academic Qualification)"
+                      : "Academic Qualification / कक्षा की स्थिति"}
                     {requiredStar}
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {(
-                      [
-                        ["appearing", copy.fields.appearing2027],
-                        ["passed", copy.fields.passed],
-                      ] as [Class12Status, string][]
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setForm({ ...form, class_12_status: val })}
-                        className={`min-h-[50px] rounded-xl px-3 py-2 text-[15px] font-semibold transition ${
-                          form.class_12_status === val
-                            ? "bg-[#2C1810] text-[#FFFDF9] ring-2 ring-[#B47B2B] dark:bg-[#B47B2B] dark:text-[#140D0A]"
-                            : "border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <select
+                    id="qualification-select"
+                    required
+                    value={form.class_12_status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        class_12_status: e.target.value as Class12Status,
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="10th_passed">10th Passed (10वीं उत्तीर्ण)</option>
+                    <option value="appearing">12th Appearing (12वीं अपीयरिंग)</option>
+                    <option value="passed">12th Passed (12वीं उत्तीर्ण)</option>
+                  </select>
                 </div>
 
                 {form.class_12_status === "passed" ? (
@@ -978,6 +992,30 @@ export function OnboardingSection({
                         </option>
                       </select>
                     </div>
+                  </div>
+                ) : form.class_12_status === "10th_passed" ? (
+                  <div>
+                    <label className={labelClass}>
+                      {copy.fields.class10}
+                      {requiredStar}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min={0}
+                      max={100}
+                      required
+                      placeholder={copy.fields.class10Placeholder}
+                      value={form.class_10_percent ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          class_10_percent:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        })
+                      }
+                      className={inputClass}
+                    />
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1162,14 +1200,33 @@ export function OnboardingSection({
               )}
             </div>
 
-                <button
-                  type="button"
-                  onClick={handleNextToStep2}
-                  className="inline-flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3.5 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359] sm:text-lg"
-                >
-                  <span>{copy.nextStepDocBtn}</span>
-                  <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
-                </button>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleDirectToStep3}
+                    className="inline-flex min-h-[54px] flex-1 items-center justify-center gap-3 rounded-2xl bg-[#2C1810] px-6 py-3.5 text-base font-bold text-[#FFFDF9] shadow-lg ring-1 ring-[#B47B2B]/60 transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A] dark:hover:bg-[#D4A359] sm:text-lg"
+                  >
+                    <span>
+                      {lang === "hi"
+                        ? "आगे बढ़ें: Google लॉगिन व सहमति →"
+                        : "Next: Google Sign-In & Consent →"}
+                    </span>
+                    <ArrowRight className="h-5 w-5 text-[#B47B2B] dark:text-[#140D0A]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleNextToStep2}
+                    className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border border-[#B47B2B]/60 bg-[#FFFDF9] px-5 py-3 text-sm font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+                  >
+                    <ImageDown className="h-4 w-4 text-[#B47B2B]" />
+                    <span>
+                      {lang === "hi"
+                        ? "वैकल्पिक: फोटो/हस्ताक्षर रिसाइज़र"
+                        : "Optional: Browser Photo Resizer"}
+                    </span>
+                  </button>
+                </div>
               </>
             )}
 
@@ -1178,21 +1235,50 @@ export function OnboardingSection({
                 {/* Standard Entrance Exam Document Vault with Real AI Verification & Red Alert Banners */}
                 <div className="space-y-4 rounded-2xl border border-dashed border-[#B47B2B]/80 bg-[#F6F1E7]/55 p-5 dark:bg-[#140D0A]/55">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                      {copy.fields.vaultTitle}
-                      {requiredStar}
-                    </span>
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E6B52] px-3 py-0.5 text-[11px] font-bold text-white">
+                        Free Browser-Only Tool (No Server Upload / सर्वर पर सेव नहीं होता)
+                      </span>
+                      <p className="mt-2 text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                        {lang === "hi"
+                          ? "वैकल्पिक NTA/DTE फोटो एवं हस्ताक्षर रिसाइज़र (पूरी तरह आपके ब्राउज़र में)"
+                          : "Optional NTA/DTE Photo & Signature Resizer (100% Client-Side)"}
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                        {lang === "hi"
+                          ? "यह टूल पूरी तरह वैकल्पिक है। कोई भी फ़ाइल, फोटो, हस्ताक्षर या मार्कशीट किसी सर्वर पर अपलोड या सेव नहीं होती। आप इसे छोड़कर सीधे आगे बढ़ सकते हैं।"
+                          : "Completely optional — no photo, signature, marksheet, or certificate is uploaded or stored on any server. Skip directly to Google Sign-In & Recommendations anytime."}
+                      </p>
+                    </div>
 
-                    {digilockerEnabled && (
-                      <button
-                        type="button"
-                        onClick={handleDigiLockerOAuth}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-sm font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#D4A359]"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label="Academic Qualification Status"
+                        value={form.class_12_status}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            class_12_status: e.target.value as Class12Status,
+                          })
+                        }
+                        className="min-h-[40px] rounded-xl border border-[#B47B2B]/60 bg-[#FFFDF9] px-3 py-1.5 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]"
                       >
-                        <Link2 className="h-4 w-4 text-[#B47B2B]" />
-                        <span>{copy.fields.digilockerOAuthBtn}</span>
-                      </button>
-                    )}
+                        <option value="10th_passed">10th Passed (10वीं उत्तीर्ण)</option>
+                        <option value="appearing">12th Appearing (12वीं अपीयरिंग)</option>
+                        <option value="passed">12th Passed (12वीं उत्तीर्ण)</option>
+                      </select>
+
+                      {digilockerEnabled && (
+                        <button
+                          type="button"
+                          onClick={handleDigiLockerOAuth}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#B47B2B] bg-[#FFFDF9] px-4 py-2 text-sm font-bold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:bg-[#221611] dark:text-[#D4A359]"
+                        >
+                          <Link2 className="h-4 w-4 text-[#B47B2B]" />
+                          <span>{copy.fields.digilockerOAuthBtn}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {digilockerMsg && (
@@ -1207,7 +1293,9 @@ export function OnboardingSection({
                   </div>
 
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    {docSlots.map((slot) => {
+                    {docSlots
+                      .filter((s) => s.visible)
+                      .map((slot) => {
                       const uploaded = documents.find((d) => d.doc_type === slot.slot);
                       const isBusy = parsingSlot === slot.slot;
                       const slotLabel = lang === "hi" ? slot.label_hi : slot.label_en;
@@ -1219,12 +1307,25 @@ export function OnboardingSection({
                             className="flex min-h-[76px] items-center justify-between gap-2.5 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-4 py-3 text-[#2C1810] transition hover:border-[#B47B2B] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="text-[15px] font-semibold">
-                                {slotLabel}
-                                {slot.required && (
-                                  <span className="text-rose-600"> *</span>
-                                )}
+                              <div className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold">
+                                <span>
+                                  {slotLabel}
+                                  {slot.required && (
+                                    <span className="text-rose-600"> *</span>
+                                  )}
+                                </span>
+                                {!slot.required &&
+                                  !slotLabel.includes("Optional / वैकल्पिक") && (
+                                    <span className="rounded-md bg-[#F6F1E7] px-2 py-0.5 text-[11px] font-bold text-[#8A5A19] dark:bg-[#140D0A] dark:text-[#D4A359]">
+                                      Optional / वैकल्पिक
+                                    </span>
+                                  )}
                               </div>
+                              {slot.helperNote && (
+                                <p className="mt-1 text-xs font-medium text-[#2C1810]/70 dark:text-[#F6F1E7]/70">
+                                  {slot.helperNote}
+                                </p>
+                              )}
                               {isBusy && (
                                 <p className="mt-0.5 text-xs font-semibold text-[#B47B2B]">
                                   {copy.verifyingDocLabel}
@@ -1237,21 +1338,23 @@ export function OnboardingSection({
                                 <Loader2 className="h-5 w-5 animate-spin text-[#B47B2B]" />
                               ) : (
                                 <>
-                                  <label
-                                    title="Mobile Camera Auto-Scan"
-                                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#B47B2B]/50 bg-[#F6F1E7] px-2.5 py-1 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
-                                  >
-                                    <Camera className="h-3.5 w-3.5 text-[#B47B2B]" />
-                                    <span className="hidden sm:inline">Scan</span>
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      capture="environment"
-                                      disabled={isBusy}
-                                      onChange={(e) => handleSlotUpload(slot.slot, e)}
-                                      className="hidden"
-                                    />
-                                  </label>
+                                  {!slot.isVideo && (
+                                    <label
+                                      title="Mobile Camera Auto-Scan"
+                                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#B47B2B]/50 bg-[#F6F1E7] px-2.5 py-1 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5]/60 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+                                    >
+                                      <Camera className="h-3.5 w-3.5 text-[#B47B2B]" />
+                                      <span className="hidden sm:inline">Scan</span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        capture="environment"
+                                        disabled={isBusy}
+                                        onChange={(e) => handleSlotUpload(slot.slot, e)}
+                                        className="hidden"
+                                      />
+                                    </label>
+                                  )}
 
                                   <label
                                     title="Upload File"
@@ -1355,7 +1458,7 @@ export function OnboardingSection({
                           )}
 
                           <div className="flex flex-wrap items-center gap-2 border-t border-[#1E6B52]/20 pt-2.5">
-                            {!slot.isImage && uploaded.preview_url && (
+                            {!slot.isImage && !slot.isVideo && uploaded.preview_url && (
                               <button
                                 type="button"
                                 onClick={() => setPreviewPdfDoc(uploaded)}
@@ -1364,6 +1467,18 @@ export function OnboardingSection({
                                 <Eye className="h-3.5 w-3.5" />
                                 <span>{copy.fields.previewPdfBtn}</span>
                               </button>
+                            )}
+
+                            {slot.isVideo && uploaded.preview_url && (
+                              <a
+                                href={uploaded.preview_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E6B52]/40 bg-white px-3 py-1 text-xs font-bold text-[#1E6B52] hover:bg-[#1E6B52]/10 dark:bg-[#140D0A] dark:text-emerald-300"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>Preview Video</span>
+                              </a>
                             )}
 
                             {slot.isImage &&
@@ -1447,9 +1562,52 @@ export function OnboardingSection({
                   />
                   <span className="text-[15px] leading-relaxed text-[#2C1810] dark:text-[#F6F1E7]">
                     {copy.fields.dpdpConsentLabel}
-                    {requiredStar}
+                    {requiredStar}{" "}
+                    <span className="mt-1 inline-flex flex-wrap items-center gap-2 text-xs font-bold">
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[#1E6B52] underline hover:opacity-80 dark:text-emerald-300"
+                      >
+                        {lang === "hi" ? "गोपनीयता नीति पढ़ें (Privacy Policy)" : "Privacy Policy (/privacy)"}
+                      </Link>
+                      <span className="opacity-45">•</span>
+                      <Link
+                        href="/terms"
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[#8A5A19] underline hover:opacity-80 dark:text-[#D4A359]"
+                      >
+                        {lang === "hi" ? "नियम व अस्वीकरण पढ़ें (Terms)" : "Terms & Disclaimer (/terms)"}
+                      </Link>
+                    </span>
                   </span>
                 </label>
+
+                <TurnstileWidget
+                  lang={lang}
+                  resetKey={turnstileResetKey}
+                  onTokenChange={(tok) => {
+                    setTurnstileToken(tok);
+                    if (tok) setValidationError(null);
+                  }}
+                  onError={() =>
+                    setValidationError(
+                      lang === "hi"
+                        ? "सुरक्षा सत्यापन विफल या समाप्त हो गया। कृपया पुनः प्रयास करें।"
+                        : "Security verification failed or expired. Please refresh or retry."
+                    )
+                  }
+                />
+
+                {submitError && (
+                  <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+                    {submitError}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -1513,10 +1671,10 @@ export function OnboardingSection({
                     </div>
                     <div>
                       <span className="text-xs text-[#2C1810]/65 dark:text-[#F6F1E7]/65">
-                        AI-Verified Documents
+                        Document Upload Policy
                       </span>
                       <p className="font-bold text-[#1E6B52] dark:text-emerald-300">
-                        ✓ {documents.filter((d) => d.verification_status === "verified").length} Verified
+                        ✓ Zero Server Uploads (DPDP Act 2023)
                       </p>
                     </div>
                     <div className="mt-4 rounded-xl border border-[#B47B2B]/40 bg-[#FFFDF9] p-3.5 text-sm sm:col-span-2 dark:border-[#3A251B] dark:bg-[#140D0A]">
@@ -1533,6 +1691,69 @@ export function OnboardingSection({
                     </div>
                   </div>
                 </div>
+
+                {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/80 p-4 dark:border-[#3A251B] dark:bg-[#140D0A]/80">
+                  <input
+                    type="checkbox"
+                    checked={form.dpdp_consent}
+                    onChange={(e) =>
+                      setForm({ ...form, dpdp_consent: e.target.checked })
+                    }
+                    className="mt-1 h-5 w-5 shrink-0 rounded accent-[#1E6B52]"
+                  />
+                  <span className="text-[15px] leading-relaxed text-[#2C1810] dark:text-[#F6F1E7]">
+                    {copy.fields.dpdpConsentLabel}
+                    {requiredStar}{" "}
+                    <span className="mt-1 inline-flex flex-wrap items-center gap-2 text-xs font-bold">
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[#1E6B52] underline hover:opacity-80 dark:text-emerald-300"
+                      >
+                        {lang === "hi"
+                          ? "गोपनीयता नीति पढ़ें (Privacy Policy)"
+                          : "Privacy Policy (/privacy)"}
+                      </Link>
+                      <span className="opacity-45">•</span>
+                      <Link
+                        href="/terms"
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[#8A5A19] underline hover:opacity-80 dark:text-[#D4A359]"
+                      >
+                        {lang === "hi"
+                          ? "नियम व अस्वीकरण पढ़ें (Terms)"
+                          : "Terms & Disclaimer (/terms)"}
+                      </Link>
+                    </span>
+                  </span>
+                </label>
+
+                <TurnstileWidget
+                  lang={lang}
+                  resetKey={turnstileResetKey}
+                  onTokenChange={(tok) => {
+                    setTurnstileToken(tok);
+                    if (tok) setValidationError(null);
+                  }}
+                  onError={() =>
+                    setValidationError(
+                      lang === "hi"
+                        ? "सुरक्षा सत्यापन विफल या समाप्त हो गया। कृपया पुनः प्रयास करें।"
+                        : "Security verification failed or expired. Please refresh or retry."
+                    )
+                  }
+                />
+
+                {submitError && (
+                  <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+                    {submitError}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-3">
                   <button

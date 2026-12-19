@@ -3,14 +3,15 @@
 import { Lock, ShieldCheck, X } from "lucide-react";
 import { Language } from "@/types/edupath";
 import { t } from "@/lib/i18n";
-import { getPublicSupabaseEnv } from "@/lib/env";
+import { getPublicFirebaseEnv, getPublicSupabaseEnv } from "@/lib/env";
+import { signInWithFirebaseGoogle } from "@/lib/firebase/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface GoogleAuthModalProps {
   lang: Language;
   studentEmail: string;
   onClose: () => void;
-  onVerifiedEmail: (email: string) => void;
+  onVerifiedEmail: (email: string, uid?: string, idToken?: string) => void;
 }
 
 export function GoogleAuthModal({
@@ -23,6 +24,19 @@ export function GoogleAuthModal({
   const { isConfigured } = getPublicSupabaseEnv();
 
   const handleOAuth = async () => {
+    const firebaseEnv = getPublicFirebaseEnv();
+    if (firebaseEnv.isConfigured) {
+      try {
+        const fbRes = await signInWithFirebaseGoogle();
+        if (fbRes?.email) {
+          onVerifiedEmail(fbRes.email, fbRes.uid, fbRes.idToken);
+          return;
+        }
+      } catch {
+        // Fallback to Supabase OAuth or demo sign-in
+      }
+    }
+
     if (!isConfigured) {
       onVerifiedEmail(studentEmail || "verified.student@gmail.com");
       return;

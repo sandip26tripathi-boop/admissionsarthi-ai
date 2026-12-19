@@ -22,6 +22,31 @@ export function getPublicSupabaseEnv() {
   };
 }
 
+export function getPublicFirebaseEnv() {
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "";
+  const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "";
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "";
+  return {
+    apiKey,
+    authDomain,
+    projectId,
+    isConfigured: Boolean(
+      apiKey &&
+        projectId &&
+        !apiKey.includes("your_") &&
+        !projectId.includes("your_")
+    ),
+  };
+}
+
+export function getPublicTurnstileEnv() {
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+  return {
+    siteKey,
+    isConfigured: Boolean(siteKey && !siteKey.includes("your_")),
+  };
+}
+
 export function getDatabasePoolingConfig() {
   const databaseUrl = process.env.DATABASE_URL ?? "";
   const poolerUrl = process.env.SUPABASE_POOLER_URL ?? databaseUrl;
@@ -78,9 +103,17 @@ export function getServerEnv() {
     resendFromEmail:
       process.env.RESEND_FROM_EMAIL ?? "admissions@admissionsarthi.in",
     whatsappWebhookUrl: process.env.WHATSAPP_WEBHOOK_URL ?? "",
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? "",
+    telegramAdminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID ?? "",
     googleScriptEmailWebhookUrl:
       process.env.GOOGLE_SCRIPT_EMAIL_WEBHOOK_URL ?? "",
     googleScriptWebhookSecret: process.env.GOOGLE_SCRIPT_WEBHOOK_SECRET ?? "",
+    firebaseProjectId:
+      process.env.FIREBASE_PROJECT_ID ??
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??
+      "",
+    firebaseWebApiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "",
+    turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY ?? "",
     appUrl:
       process.env.NEXT_PUBLIC_APP_URL ?? "https://admissionsarthi-ai.vercel.app",
   };

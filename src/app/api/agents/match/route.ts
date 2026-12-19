@@ -2,20 +2,77 @@ import { NextRequest, NextResponse } from "next/server";
 import { computeAutoAdmissionResult, evaluateUnlockedQuotas } from "@/lib/match-engine";
 import { getExamCalendarStore, recordStudentLead } from "@/lib/lead-store";
 import { generateTextWithFailover } from "@/lib/ai-router";
-import { cacheGetOrSet } from "@/lib/redis";
-import { StudentProfile } from "@/types/edupath";
+import {
+  sanitizeUploadedDocuments,
+  validateSubmissionDocuments,
+} from "@/lib/document-rules";
+import {
+  cacheGetOrSet,
+  checkRateLimit,
+  getClientIdentifier,
+  rateLimitExceededResponse,
+} from "@/lib/redis";
+import { verifyTurnstileToken } from "@/lib/turnstile";
+import { DocumentItem, StudentProfile } from "@/types/edupath";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as {
+    const body = (await req.json().catch(() => ({}))) as {
       profile?: StudentProfile;
+      documents?: DocumentItem[];
       docsCount?: number;
+      turnstileToken?: string;
+      lang?: "en" | "hi";
     };
+    const reqLang = body?.lang === "hi" ? "hi" : "en";
+
+    const ipRl = await checkRateLimit(
+      getClientIdentifier(req, "match_ip"),
+      20,
+      60
+    );
+    if (!ipRl.allowed) {
+      return rateLimitExceededResponse(ipRl, reqLang);
+    }
+
+    const turnstileRes = await verifyTurnstileToken({
+      token: body?.turnstileToken,
+      req,
+    });
+    if (!turnstileRes.ok) {
+      return NextResponse.json(
+        {
+          error:
+            reqLang === "hi" ? turnstileRes.error_hi : turnstileRes.error_en,
+          code: "TURNSTILE_FAILED",
+        },
+        { status: 403 }
+      );
+    }
+
     if (!body?.profile) {
       return NextResponse.json(
         { error: "Student profile is required." },
         { status: 400 }
       );
+    }
+
+    const sanitizedDocs = sanitizeUploadedDocuments(body.documents);
+    if (Array.isArray(body.documents)) {
+      const docValidation = validateSubmissionDocuments({
+        qualification: body.profile.class_12_status,
+        documents: sanitizedDocs,
+        digilockerFetched: body.profile.digilocker_fetched,
+      });
+      if (!docValidation.ok) {
+        return NextResponse.json(
+          {
+            error: reqLang === "hi" ? docValidation.error_hi : docValidation.error_en,
+            missingSlots: docValidation.missingSlots,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const [{ data: calendar }] = await Promise.all([

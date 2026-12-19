@@ -15,6 +15,7 @@ import {
   evaluateTrackedExams,
 } from "@/lib/match-engine";
 import { getPublicSupabaseEnv } from "@/lib/env";
+import { signOutFirebase } from "@/lib/firebase/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
@@ -39,9 +40,12 @@ export default function AdmissionSarthiPage() {
   const [admissionResult, setAdmissionResult] =
     useState<AutoAdmissionResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [wipeToast, setWipeToast] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
+  const [authIdToken, setAuthIdToken] = useState<string | null>(null);
   const [agreedExamCodes, setAgreedExamCodes] = useState<string[]>([]);
   const [wizardStepHint, setWizardStepHint] = useState<1 | 2 | 3 | undefined>(
     undefined
@@ -135,10 +139,13 @@ export default function AdmissionSarthiPage() {
 
     try {
       const supabase = createSupabaseBrowserClient();
-      supabase.auth.getUser().then(({ data }) => {
-        const email = data.user?.email ?? null;
+      supabase.auth.getSession().then(({ data }) => {
+        const session = data.session;
+        const email = session?.user?.email ?? null;
         if (email) {
           setUserEmail(email);
+          setFirebaseUid((prev) => prev ?? session?.user?.id ?? null);
+          setAuthIdToken((prev) => prev ?? session?.access_token ?? null);
           setStudent((prev) => (prev.email ? prev : { ...prev, email }));
           restorePendingAfterOAuth(email);
         }
@@ -149,19 +156,23 @@ export default function AdmissionSarthiPage() {
   }, []);
 
   const handleSignOut = async () => {
+    await signOutFirebase();
     const { isConfigured } = getPublicSupabaseEnv();
     if (isConfigured) {
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
     }
     setUserEmail(null);
+    setFirebaseUid(null);
+    setAuthIdToken(null);
   };
 
   const handleUpsertDocument = (
     doc: DocumentItem,
-    profileSnapshot?: StudentProfile
+    _profileSnapshot?: StudentProfile
   ) => {
-    const activeProfile = profileSnapshot ?? student;
+    void _profileSnapshot;
+    // Zero-Document DPDP Policy: Keep local browser preview only; never send files or metadata to server.
     setDocuments((prev) => {
       const existing = prev.find((d) => d.doc_type === doc.doc_type);
       if (existing?.preview_url && existing.preview_url !== doc.preview_url) {
@@ -170,18 +181,6 @@ export default function AdmissionSarthiPage() {
       const others = prev.filter((d) => d.doc_type !== doc.doc_type);
       return [doc, ...others];
     });
-
-    void fetch("/api/agents/orchestrate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        milestone: "document_uploaded",
-        sarthiApplicationId:
-          admissionResult?.sarthiApplicationId ?? "SARTHI-DRAFT",
-        student: activeProfile,
-        document: doc,
-      }),
-    }).catch(() => null);
   };
 
   const handleRemoveDocument = (slot: DocumentItem["doc_type"]) => {
@@ -219,8 +218,12 @@ export default function AdmissionSarthiPage() {
     }).catch(() => null);
   };
 
-  const handleSubmitForm = async (updatedProfile: StudentProfile) => {
+  const handleSubmitForm = async (
+    updatedProfile: StudentProfile,
+    turnstileToken?: string
+  ) => {
     setStudent(updatedProfile);
+    setSubmitError(null);
 
     // Phase 1: Require Gmail Sign-In first to save verified draft
     if (!userEmail) {
@@ -237,11 +240,13 @@ export default function AdmissionSarthiPage() {
     }
 
     // Phase 2: Direct Free Final Submission after Gmail Sign-In
-    await executeFreeFinalSubmission(updatedProfile);
+    await executeFreeFinalSubmission(updatedProfile, turnstileToken);
   };
 
-  const handleAuthVerified = (email: string) => {
+  const handleAuthVerified = (email: string, uid?: string, idToken?: string) => {
     setUserEmail(email);
+    if (uid) setFirebaseUid(uid);
+    if (idToken) setAuthIdToken(idToken);
     setStudent((prev) => (prev.email ? prev : { ...prev, email }));
     setShowAuthModal(false);
     setWizardStepHint(3);
@@ -254,25 +259,65 @@ export default function AdmissionSarthiPage() {
   };
 
   // Instant 100% Free Final Submission & 4-Agent Autonomous Launch
-  const executeFreeFinalSubmission = async (finalProfile: StudentProfile) => {
+  const executeFreeFinalSubmission = async (
+    finalProfile: StudentProfile,
+    turnstileToken?: string
+  ) => {
     setIsSubmitting(true);
+    setSubmitError(null);
 
     try {
-      const res = await fetch("/api/agents/match", {
+      const recommendRes = await fetch("/api/recommend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          firebase_uid: firebaseUid || finalProfile.email || "guest-session",
+          email: finalProfile.email || userEmail || "",
+          full_name: finalProfile.full_name,
+          exam_name: "JEE Main",
+          crl_rank: finalProfile.jee_main_crl_rank,
+          category: finalProfile.category,
+          gender: finalProfile.gender,
+          home_state: finalProfile.state,
+          annual_budget: finalProfile.max_annual_budget_inr ?? 200000,
+          family_income: finalProfile.annual_family_income_inr ?? 450000,
+          preferred_branches: finalProfile.preferred_branches,
+          class_12_status: finalProfile.class_12_status,
+          pcm_percent:
+            finalProfile.pcm_percent ?? finalProfile.class_12_expected_percent,
+          preferred_region: finalProfile.preferred_region,
+          phone: finalProfile.phone,
+          telegram_chat_id: finalProfile.telegram_chat_id,
           profile: finalProfile,
-          docsCount: Math.max(
-            documents.length,
-            finalProfile.digilocker_fetched ? 1 : 0
-          ),
+          docsCount: 0,
+          turnstileToken,
+          lang,
         }),
-      });
+      }).catch(() => null);
 
-      const result: AutoAdmissionResult = res.ok
-        ? ((await res.json()) as AutoAdmissionResult)
-        : computeAutoAdmissionResult(finalProfile);
+      if (recommendRes && !recommendRes.ok) {
+        const errBody = (await recommendRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (
+          recommendRes.status === 400 ||
+          recommendRes.status === 403 ||
+          recommendRes.status === 429
+        ) {
+          setSubmitError(
+            errBody.error ||
+              (lang === "hi"
+                ? "सुरक्षा सत्यापन या दर सीमा के कारण अनुरोध रोका गया। कृपया पुनः प्रयास करें।"
+                : "Submission could not pass security or document validation. Please review and try again.")
+          );
+          return;
+        }
+      }
+
+      const result: AutoAdmissionResult =
+        recommendRes && recommendRes.ok
+          ? ((await recommendRes.json()) as AutoAdmissionResult)
+          : computeAutoAdmissionResult(finalProfile);
 
       setAdmissionResult(result);
 
@@ -333,18 +378,9 @@ export default function AdmissionSarthiPage() {
     };
     setStudent(updatedProfile);
 
-    const res = await fetch("/api/agents/match", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        profile: updatedProfile,
-        docsCount: documents.length,
-      }),
-    });
-
-    const newResult: AutoAdmissionResult = res.ok
-      ? ((await res.json()) as AutoAdmissionResult)
-      : computeAutoAdmissionResult(updatedProfile);
+    const newResult: AutoAdmissionResult = computeAutoAdmissionResult(
+      updatedProfile
+    );
 
     setAdmissionResult(newResult);
     await triggerMilestoneAlert(
@@ -383,14 +419,41 @@ export default function AdmissionSarthiPage() {
     if (newDoc) handleUpsertDocument(newDoc);
   };
 
+  const handleUpdateTelegramChatId = (chatId: string) => {
+    setStudent((prev) => ({
+      ...prev,
+      telegram_chat_id: chatId,
+    }));
+  };
+
   const handleWipeData = async () => {
-    await fetch("/api/account/wipe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sarthiApplicationId: admissionResult?.sarthiApplicationId,
+    const requests: Promise<unknown>[] = [
+      fetch("/api/account/wipe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sarthiApplicationId: admissionResult?.sarthiApplicationId,
+        }),
       }),
-    });
+    ];
+
+    if (authIdToken) {
+      requests.push(
+        fetch("/api/student-data", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authIdToken}`,
+          },
+          body: JSON.stringify({
+            firebase_uid: firebaseUid ?? undefined,
+            sarthiApplicationId: admissionResult?.sarthiApplicationId,
+          }),
+        })
+      );
+    }
+
+    await Promise.allSettled(requests);
 
     try {
       sessionStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -461,7 +524,11 @@ export default function AdmissionSarthiPage() {
         darkMode={darkMode}
         onToggleDark={() => setDarkMode((prev) => !prev)}
         userEmail={userEmail}
-        onDemoSignIn={(email) => setUserEmail(email)}
+        onDemoSignIn={(email, uid, idToken) => {
+          setUserEmail(email);
+          if (uid) setFirebaseUid(uid);
+          if (idToken) setAuthIdToken(idToken);
+        }}
         onSignOut={handleSignOut}
         onGoHome={handleGoHome}
       />
@@ -480,6 +547,7 @@ export default function AdmissionSarthiPage() {
             documents={documents}
             userEmail={userEmail}
             isSubmitting={isSubmitting}
+            submitError={submitError}
             initialStep={wizardStepHint}
             onUpsertDocument={handleUpsertDocument}
             onRemoveDocument={handleRemoveDocument}
@@ -491,8 +559,10 @@ export default function AdmissionSarthiPage() {
             student={student}
             documents={documents}
             result={admissionResult}
+            firebaseUid={firebaseUid}
             agreedCodes={agreedExamCodes}
             onUpdateAgreedCodes={setAgreedExamCodes}
+            onUpdateTelegramChatId={handleUpdateTelegramChatId}
             onResultFetched={handleRollResultFetched}
             onBackToHome={handleGoHome}
             onWipeData={handleWipeData}
@@ -500,10 +570,13 @@ export default function AdmissionSarthiPage() {
         ) : (
           <CounsellingDesk
             lang={lang}
+            onSelectLang={setLang}
             student={student}
             documents={documents}
             result={admissionResult}
+            firebaseUid={firebaseUid}
             onUpdateContactOrDocs={handleUpdateContactOrDocs}
+            onUpdateTelegramChatId={handleUpdateTelegramChatId}
             onBackToHome={handleGoHome}
             onWipeData={handleWipeData}
           />

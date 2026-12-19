@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { appendAgentLog } from "@/lib/lead-store";
 
 interface OptimizeImagePayload {
   docType: "photo" | "signature";
@@ -7,9 +6,12 @@ interface OptimizeImagePayload {
   sizeBytes: number;
   width: number;
   height: number;
-  studentName?: string;
 }
 
+/**
+ * Stateless spec check helper (Zero server storage & zero metadata logging).
+ * Actual image resizing runs strictly browser-side in src/lib/image-resizer.ts.
+ */
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as OptimizeImagePayload;
@@ -27,24 +29,18 @@ export async function POST(req: NextRequest) {
     const maxKb = isPhoto ? 200 : 30;
     const compliant = sizeKb >= minKb && sizeKb <= maxKb;
 
-    await appendAgentLog(
-      "OPTIMIZER",
-      body.studentName || "Student",
-      "Agent 1 — Verification & Finance",
-      `Auto-resized ${body.docType} (${expectedRatio}, ${sizeKb} KB) to match official NTA / DTE specifications.`
-    );
-
     return NextResponse.json({
       compliant,
       docType: body.docType,
       ratio: expectedRatio,
       sizeKb,
-      dimensions: `${body.width || (isPhoto ? 350 : 350)}×${body.height || (isPhoto ? 450 : 150)}px`,
+      dimensions: `${body.width || 350}×${body.height || (isPhoto ? 450 : 150)}px`,
       specLabel: `${expectedRatio} • ${sizeKb} KB`,
+      serverStored: false,
     });
   } catch {
     return NextResponse.json(
-      { error: "Failed to log optimized image." },
+      { error: "Unable to validate image specification." },
       { status: 500 }
     );
   }

@@ -29,6 +29,7 @@ export interface TextGenerationOptions {
   temperature?: number;
   jsonMode?: boolean;
   timeoutMs?: number;
+  preferProvider?: "groq" | "gemini";
 }
 
 export interface TextGenerationResult {
@@ -106,7 +107,7 @@ async function callGeminiText(
 }
 
 /**
- * Multi-key, multi-provider AI failover router (Groq -> Gemini -> OpenRouter).
+ * Multi-key, multi-provider AI failover router (Groq / Gemini -> fallback -> OpenRouter).
  * Rotates across comma-separated key pools on 429/5xx/timeouts.
  */
 export async function generateTextWithFailover(
@@ -115,32 +116,45 @@ export async function generateTextWithFailover(
   const { groqApiKeys, geminiApiKeys, openRouterApiKeys } = getServerEnv();
   let attempts = 0;
 
-  // 1. Groq Pool (fastest inference for live chat & workflows)
-  for (const key of getRotatedPool("groq", groqApiKeys)) {
-    attempts++;
-    try {
-      const text = await callOpenAiCompatibleText(
-        "https://api.groq.com/openai/v1/chat/completions",
-        key,
-        "llama-3.3-70b-versatile",
-        opts
-      );
-      if (text) return { text, provider: "groq", attempts };
-    } catch {
-      // Fail over to next Groq key or next provider
+  const tryGroq = async (): Promise<TextGenerationResult | null> => {
+    for (const key of getRotatedPool("groq", groqApiKeys)) {
+      attempts++;
+      try {
+        const text = await callOpenAiCompatibleText(
+          "https://api.groq.com/openai/v1/chat/completions",
+          key,
+          "llama-3.3-70b-versatile",
+          opts
+        );
+        if (text) return { text, provider: "groq", attempts };
+      } catch {
+        // Fail over to next Groq key or next provider
+      }
     }
-  }
+    return null;
+  };
 
-  // 2. Gemini Pool
-  for (const key of getRotatedPool("gemini", geminiApiKeys)) {
-    attempts++;
-    try {
-      const text = await callGeminiText(key, opts);
-      if (text) return { text, provider: "gemini", attempts };
-    } catch {
-      // Fail over to next Gemini key or OpenRouter
+  const tryGemini = async (): Promise<TextGenerationResult | null> => {
+    for (const key of getRotatedPool("gemini", geminiApiKeys)) {
+      attempts++;
+      try {
+        const text = await callGeminiText(key, opts);
+        if (text) return { text, provider: "gemini", attempts };
+      } catch {
+        // Fail over to next Gemini key or next provider
+      }
     }
-  }
+    return null;
+  };
+
+  const primary = opts.preferProvider === "gemini" ? tryGemini : tryGroq;
+  const secondary = opts.preferProvider === "gemini" ? tryGroq : tryGemini;
+
+  const primaryRes = await primary();
+  if (primaryRes) return primaryRes;
+
+  const secondaryRes = await secondary();
+  if (secondaryRes) return secondaryRes;
 
   // 3. OpenRouter Pool (multi-model fallback)
   for (const key of getRotatedPool("openrouter", openRouterApiKeys)) {

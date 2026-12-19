@@ -1,9 +1,12 @@
-import PrivacyPolicyPage from "@/app/privacy-policy/page";
+import type { Metadata } from "next";
+import { PrivacyPolicyView } from "@/components/PrivacyPolicyView";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Privacy Policy (DPDP Act 2023) | AdmissionSarthi AI",
   description:
-    "DPDP Act 2023 data minimization, encrypted storage, zero Aadhaar storage, and 1-click permanent account deletion policy for AdmissionSarthi AI.",
+    "Bilingual DPDP Act 2023 Privacy Policy: zero server storage of Aadhaar, photos, signatures, or marksheets, minimal counseling profile data, minor consent clause, and 1-click Delete My Data.",
 };
 
-export default PrivacyPolicyPage;
+export default function PrivacyPage() {
+  return <PrivacyPolicyView />;
+}

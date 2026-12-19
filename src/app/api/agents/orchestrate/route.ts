@@ -144,53 +144,9 @@ export async function POST(req: NextRequest) {
       }
     };
 
-    // MILESTONE 1: Document Uploaded -> Agent 1 Verification -> Agent 4 Live Alert
-    if (body.milestone === "document_uploaded" && body.document) {
-      const doc = body.document;
-      handoffTrail.push("Agent 1: verified_documents updated");
-
-      if (admin) {
-        try {
-          await admin.from("verified_documents").upsert(
-            {
-              sarthi_id: sarthiId,
-              doc_slot: doc.doc_type,
-              file_name: doc.file_name,
-              doc_verification_status: doc.verification_status,
-              expiry_date: doc.expiry_date,
-              renewal_advisory: Boolean(doc.renewal_advisory),
-              extracted_metadata_json: {
-                extracted_name: doc.extracted_name,
-                summary_en: doc.extracted_summary_en,
-                optimized_spec_label: doc.optimized_spec_label ?? null,
-              },
-            },
-            { onConflict: "sarthi_id,doc_slot" }
-          );
-        } catch {
-          // Non-blocking fallback
-        }
-      }
-
-      handoffTrail.push("Agent 4: student_live_alerts notified");
-      await insertLiveAlert({
-        agentSource: "Agent 1 -> Agent 4",
-        category: doc.renewal_advisory ? "action_required" : "outreach_seat",
-        titleEn: `Document Checked: ${doc.file_name}`,
-        titleHi: `दस्तावेज़ जाँच पूर्ण: ${doc.file_name}`,
-        bodyEn: doc.renewal_advisory
-          ? doc.advisory_message_en ||
-            "Uploaded & verified, with renewal advisory before Round 1."
-          : doc.extracted_summary_en || `Verified ${doc.doc_type} automatically.`,
-        bodyHi: doc.renewal_advisory
-          ? doc.advisory_message_hi || "काउंसलिंग से पहले नवीनीकरण सलाह देखें।"
-          : doc.extracted_summary_hi || `${doc.doc_type} स्वतः सत्यापित।`,
-        actionType: "open_form",
-        actionTarget: doc.doc_type,
-        skipEmail: doc.verification_status !== "verified",
-        emailSubject: `[AdmissionSarthi AI] Document Verified: ${doc.file_name}`,
-        emailBodyExtra: `Slot: ${doc.doc_type} | Status: ${doc.verification_status.toUpperCase()}`,
-      });
+    // MILESTONE 1: Zero-Document Policy — Never store document metadata or filenames on the server.
+    if (body.milestone === "document_uploaded") {
+      handoffTrail.push("Zero-Document DPDP policy active: skipped verified_documents write");
     }
 
     // MILESTONE 2: Post-Gmail Activation -> Agent 1 -> Agent 2 -> Agent 3 -> Agent 4

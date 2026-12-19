@@ -28,6 +28,7 @@ import {
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
+import { TelegramAlertsCard } from "@/components/TelegramAlertsCard";
 import {
   SakhiShieldBanner,
   TargetScoreGoalCard,
@@ -46,8 +47,10 @@ interface ExamPrepDeskProps {
   student: StudentProfile;
   documents: DocumentItem[];
   result: AutoAdmissionResult;
+  firebaseUid?: string | null;
   agreedCodes: string[];
   onUpdateAgreedCodes: (codes: string[]) => void;
+  onUpdateTelegramChatId?: (chatId: string) => void;
   onResultFetched: (percentile: number, crlRank: number) => Promise<void>;
   onBackToHome: () => void;
   onWipeData?: () => Promise<void>;
@@ -58,8 +61,10 @@ export function ExamPrepDesk({
   student,
   documents,
   result,
+  firebaseUid,
   agreedCodes,
   onUpdateAgreedCodes,
+  onUpdateTelegramChatId,
   onResultFetched,
   onBackToHome,
   onWipeData,
@@ -875,6 +880,15 @@ export function ExamPrepDesk({
           </button>
         </form>
       </section>
+
+      <TelegramAlertsCard
+        lang={lang}
+        sarthiApplicationId={result.sarthiApplicationId}
+        studentName={student.full_name}
+        telegramChatId={student.telegram_chat_id}
+        firebaseUid={firebaseUid}
+        onSaveChatId={onUpdateTelegramChatId}
+      />
 
       {summaryExam && (
         <PortalAutoFillModal

@@ -34,7 +34,12 @@ import {
   StudentProfile,
 } from "@/types/edupath";
 import { t } from "@/lib/i18n";
-import { BUDGET_CAP_OPTIONS, budgetCapToInr } from "@/lib/mock-data";
+import { matchScholarshipsForProfile } from "@/lib/match-engine";
+import {
+  BUDGET_CAP_OPTIONS,
+  SCHOLARSHIP_CATALOG,
+  budgetCapToInr,
+} from "@/lib/mock-data";
 import {
   downloadChoiceFillingCsv,
   downloadChoiceFillingPdf,
@@ -42,6 +47,7 @@ import {
 } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
+import { TelegramAlertsCard } from "@/components/TelegramAlertsCard";
 import {
   BranchRealityModal,
   CompareCollegesModal,
@@ -54,24 +60,30 @@ import {
 
 interface CounsellingDeskProps {
   lang: Language;
+  onSelectLang?: (lang: Language) => void;
   student: StudentProfile;
   documents: DocumentItem[];
   result: AutoAdmissionResult;
+  firebaseUid?: string | null;
   onUpdateContactOrDocs: (
     updatedPhone: string,
     updatedParentPhone: string,
     newDoc?: DocumentItem
   ) => void;
+  onUpdateTelegramChatId?: (chatId: string) => void;
   onBackToHome: () => void;
   onWipeData?: () => Promise<void>;
 }
 
 export function CounsellingDesk({
   lang,
+  onSelectLang,
   student,
   documents,
   result,
+  firebaseUid,
   onUpdateContactOrDocs,
+  onUpdateTelegramChatId,
   onBackToHome,
   onWipeData,
 }: CounsellingDeskProps) {
@@ -99,11 +111,37 @@ export function CounsellingDesk({
   const [filingSteps, setFilingSteps] = useState<string[]>([]);
   const [portalCollege, setPortalCollege] = useState<CollegeMatch | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
+  const [compareSelectedIds, setCompareSelectedIds] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<"colleges" | "scholarships">(
+    "colleges"
+  );
+  const [fitFilter, setFitFilter] = useState<
+    "All" | "Safe" | "Moderate" | "Dream"
+  >("All");
   const [loanModalCollege, setLoanModalCollege] = useState<CollegeMatch | null>(null);
   const [branchModalCode, setBranchModalCode] = useState<string | null>(null);
   const [comms, setComms] = useState<CollegeCommunicationRecord[]>([]);
   const [offerModalCollege, setOfferModalCollege] = useState<CollegeMatch | null>(null);
   const [simulatingReply, setSimulatingReply] = useState(false);
+
+  const matchedScholarships = useMemo(() => {
+    if (result.matchedScholarships && result.matchedScholarships.length > 0) {
+      return result.matchedScholarships;
+    }
+    return matchScholarshipsForProfile(student, SCHOLARSHIP_CATALOG);
+  }, [result.matchedScholarships, student]);
+
+  const toggleCompareSelection = (collegeId: string) => {
+    setCompareSelectedIds((prev) => {
+      if (prev.includes(collegeId)) {
+        return prev.filter((id) => id !== collegeId);
+      }
+      if (prev.length >= 3) {
+        return [...prev.slice(1), collegeId];
+      }
+      return [...prev, collegeId];
+    });
+  };
 
   const refreshComms = () => {
     fetch(
@@ -218,11 +256,21 @@ export function CounsellingDesk({
       if (capLimit && c.effective_annual_fee_inr > capLimit) {
         return false;
       }
+      if (fitFilter !== "All" && (c.fit_category ?? "Moderate") !== fitFilter) {
+        return false;
+      }
       return true;
     });
 
-    return (filtered.length > 0 ? filtered : base).slice(0, 8);
-  }, [customColleges, result.top5, skippedIds, zeroTuitionOnly, budgetFilter]);
+    return (filtered.length > 0 || fitFilter !== "All" ? filtered : base).slice(0, 8);
+  }, [
+    customColleges,
+    result.top5,
+    skippedIds,
+    zeroTuitionOnly,
+    budgetFilter,
+    fitFilter,
+  ]);
 
   const [selectedId, setSelectedId] = useState<string>(result.top5[0]?.id ?? "");
   const [ffsChoice, setFfsChoice] = useState<"freeze" | "float" | "slide">("freeze");
@@ -230,9 +278,15 @@ export function CounsellingDesk({
   const [showEditModal, setShowEditModal] = useState(false);
   const [editPhone, setEditPhone] = useState(student.phone);
   const [editParentPhone, setEditParentPhone] = useState(student.parent_phone);
+  const [editTelegramChatId, setEditTelegramChatId] = useState(
+    student.telegram_chat_id ?? ""
+  );
 
   const activeCollege =
-    visibleShortlist.find((c) => c.id === selectedId) ?? visibleShortlist[0];
+    visibleShortlist.find((c) => c.id === selectedId) ??
+    visibleShortlist[0] ??
+    customColleges[0] ??
+    result.top5[0];
 
   const handleAgreeCollegePortal = async (col: CollegeMatch) => {
     const portalUrl = col.official_url || "https://josaa.nic.in/";
@@ -535,7 +589,26 @@ export function CounsellingDesk({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="no-print flex flex-wrap items-center gap-2">
+                {onSelectLang && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectLang(lang === "en" ? "hi" : "en")}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1.5 text-xs font-bold text-[#2C1810] hover:bg-[#E5D9C5] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+                  >
+                    <span>Parent Mode: {lang === "hi" ? "हिंदी -> EN" : "EN -> हिंदी"}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#1E6B52]/50 bg-[#1E6B52]/10 px-3 py-1.5 text-xs font-bold text-[#1E6B52] hover:bg-[#1E6B52]/20 dark:text-emerald-300"
+                >
+                  <FileDown className="h-4 w-4" />
+                  <span>{lang === "hi" ? "रिपोर्ट PDF डाउनलोड" : "Download Report (PDF)"}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowLogsModal(true)}
@@ -561,7 +634,7 @@ export function CounsellingDesk({
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>{lang === "hi" ? "डेटा हटाएं" : "Delete My Data & Account"}</span>
+                    <span>{lang === "hi" ? "मेरा डेटा हटाएं" : "Delete My Data"}</span>
                   </button>
                 )}
               </div>
@@ -602,6 +675,18 @@ export function CounsellingDesk({
             <p className="mt-2 text-base text-[#2C1810]/80 dark:text-[#F6F1E7]/80">
               {copy.subtitle}
             </p>
+
+            {result.aiCounselingSummary && (
+              <div className="mt-4 rounded-2xl border border-[#B47B2B]/40 bg-[#F6F1E7] p-4 text-sm leading-relaxed text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]">
+                <span className="mb-1 inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#B47B2B]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {lang === "hi"
+                    ? "AI काउंसलिंग सारांश (अंग्रेजी + हिंदी)"
+                    : "Bilingual AI Counseling & ROI Summary"}
+                </span>
+                <p className="whitespace-pre-line">{result.aiCounselingSummary}</p>
+              </div>
+            )}
 
             {/* One-Window 4-Stage Single-Action Progress Bar */}
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
@@ -1070,6 +1155,15 @@ export function CounsellingDesk({
         </div>
       </section>
 
+      <TelegramAlertsCard
+        lang={lang}
+        sarthiApplicationId={result.sarthiApplicationId}
+        studentName={student.full_name}
+        telegramChatId={student.telegram_chat_id}
+        firebaseUid={firebaseUid}
+        onSaveChatId={onUpdateTelegramChatId}
+      />
+
       {/* Smart Add-Any-College Search Bar */}
       <section className="rounded-3xl border border-[#B47B2B]/50 bg-[#FFFDF9] p-6 shadow-sm dark:border-[#3A251B] dark:bg-[#221611]">
         <div className="flex items-center gap-2 text-base font-bold text-[#2C1810] dark:text-[#FFFDF9]">
@@ -1126,192 +1220,419 @@ export function CounsellingDesk({
         )}
       </section>
 
-      {/* Priority-Ranked Top 5-7 Shortlist Cards with Budget Cap, Zero-Tuition Filter, Agree & Skip */}
+      {/* Priority-Ranked Top 5-7 Shortlist & Matched Scholarships Tabs */}
       <section className="rounded-3xl border border-[#E5D9C5] bg-[#FFFDF9] p-6 dark:border-[#3A251B] dark:bg-[#221611]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-            {copy.otherOptionsTitle}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              aria-label="Filter by Maximum Annual Budget Cap"
-              value={budgetFilter}
-              onChange={(e) =>
-                setBudgetFilter(e.target.value as BudgetCap | "all")
-              }
-              className="min-h-[38px] rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1.5 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E5D9C5] pb-4 dark:border-[#3A251B]">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("colleges")}
+              className={`min-h-[42px] rounded-xl px-4 py-2 text-sm font-bold transition ${
+                activeTab === "colleges"
+                  ? "bg-[#2C1810] text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                  : "border border-[#E5D9C5] bg-[#F6F1E7] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              }`}
             >
-              <option value="all">All Budget Caps</option>
-              {BUDGET_CAP_OPTIONS.map((b) => (
-                <option key={b.value} value={b.value}>
-                  {b.label_en}
-                </option>
-              ))}
-            </select>
+              {lang === "hi"
+                ? `सुझाए गए कॉलेज (${visibleShortlist.length})`
+                : `College Recommendations (${visibleShortlist.length})`}
+            </button>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3.5 py-2 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]">
-              <input
-                type="checkbox"
-                checked={zeroTuitionOnly}
-                onChange={(e) => setZeroTuitionOnly(e.target.checked)}
-                className="h-4 w-4 accent-[#1E6B52]"
-              />
-              <span>{copy.zeroTuitionFilter}</span>
-            </label>
+            <button
+              type="button"
+              onClick={() => setActiveTab("scholarships")}
+              className={`min-h-[42px] rounded-xl px-4 py-2 text-sm font-bold transition ${
+                activeTab === "scholarships"
+                  ? "bg-[#1E6B52] text-white"
+                  : "border border-[#E5D9C5] bg-[#F6F1E7] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+              }`}
+            >
+              {lang === "hi"
+                ? `पात्र छात्रवृत्तियाँ (${matchedScholarships.length})`
+                : `Scholarship Matching (${matchedScholarships.length})`}
+            </button>
           </div>
-        </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {visibleShortlist.map((col, idx) => {
-            const active = col.id === activeCollege.id;
-            const rankNum = idx + 1;
-            const isAgreed = agreedIds.includes(col.id);
-            const title = lang === "hi" ? col.name_hi : col.name_en;
 
-            return (
-              <div
-                key={col.id}
-                onClick={() => setSelectedId(col.id)}
-                className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-5 transition ${
-                  active
-                    ? "border-[#B47B2B] bg-[#F6F1E7] ring-2 ring-[#B47B2B]/50 dark:bg-[#140D0A]"
-                    : "border-[#E5D9C5] bg-[#FFFDF9] hover:border-[#B47B2B]/60 dark:border-[#3A251B] dark:bg-[#221611]"
-                }`}
-              >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
-                        rankNum === 1
-                          ? "bg-[#B47B2B] text-[#140D0A]"
-                          : "bg-[#2C1810] text-[#FFFDF9]"
-                      }`}
-                    >
-                      {rankNum === 1
-                        ? examCopy.rankBestMatchBadge
-                        : `${examCopy.rankBadgePrefix}${rankNum}`}
-                    </span>
-
-                    <span className="text-xs font-bold text-[#1E6B52] dark:text-emerald-300">
-                      {isAgreed
-                        ? examCopy.agreedTag
-                        : `${col.admission_probability_band} Chance (${col.match_probability_pct}%)`}
-                    </span>
-                  </div>
-
-                  <h3 className="mt-2.5 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
-                    {title}
-                  </h3>
-                  <p className="mt-1 text-sm text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
-                    {col.branch_name} ({col.branch_code}) • {col.counselling_authority}
-                  </p>
-                  <p className="mt-1.5 text-sm font-semibold">
-                    Net Fee: ₹{col.effective_annual_fee_inr.toLocaleString("en-IN")}/yr
-                    {col.scholarship_deduction_annual_inr > 0
-                      ? ` (Saved ₹${col.scholarship_deduction_annual_inr.toLocaleString("en-IN")})`
-                      : ""}{" "}
-                    • Median: ₹{col.nirf_median_package_lpa} LPA
-                  </p>
-                  <div className="mt-2 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7]/80 px-3 py-2 text-[11px] dark:border-[#3A251B] dark:bg-[#140D0A]/80">
-                    <span className="block font-bold text-[#8A5A19] dark:text-[#D4A359]">
-                      Official Admissions Desk
-                    </span>
-                    <span className="block text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
-                      Tel: {col.nodal_officer_phone} • {col.admission_email}
-                    </span>
-                    {col.official_url && (
-                      <a
-                        href={col.official_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-0.5 inline-flex items-center gap-1 font-bold text-[#1E6B52] underline dark:text-emerald-300"
-                      >
-                        <span>{col.official_url}</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
-                    {col.fits_budget_cap && (
-                      <span className="rounded-md bg-[#1E6B52] px-2 py-0.5 text-white">
-                        ✓ Fits Budget Cap
-                      </span>
-                    )}
-                    <span className="rounded-md border border-[#E5D9C5] bg-[#FFFDF9] px-2 py-0.5 text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]">
-                      {col.nba_naac_accreditation}
-                    </span>
-                    {student.gender === "Female" && (
-                      <span className="rounded-md bg-[#1E6B52]/15 px-2 py-0.5 text-[#1E6B52] dark:text-emerald-300">
-                        🛡 Girls Hostel • 24×7 CCTV • Active ICC
-                      </span>
-                    )}
-                  </div>
-
-                  {/* 3-Stage Two-Way College Communication Status Pill */}
-                  {(() => {
-                    const outreachStage = getCollegeOutreachStage(col.id);
-                    if (!outreachStage) return null;
-                    const label =
-                      outreachStage === "offer_ready"
-                        ? "3. Offer Ready to Review"
-                        : outreachStage === "college_replied"
-                        ? "2. College Replied"
-                        : "1. Inquiry Sent";
-                    return (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            outreachStage === "offer_ready"
-                              ? "bg-[#1E6B52] text-white"
-                              : outreachStage === "college_replied"
-                              ? "bg-[#B47B2B] text-[#140D0A]"
-                              : "bg-[#2C1810]/10 text-[#2C1810] dark:bg-white/10 dark:text-[#D4A359]"
-                          }`}
-                        >
-                          {label}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOfferModalCollege(col);
-                          }}
-                          className="text-[11px] font-bold text-[#B47B2B] underline hover:text-[#2C1810]"
-                        >
-                          View Official Offer Summary
-                        </button>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <div
-                  className="mt-4 flex flex-wrap gap-2 border-t border-[#E5D9C5] pt-3 dark:border-[#3A251B]"
-                  onClick={(e) => e.stopPropagation()}
+          {activeTab === "colleges" && (
+            <div className="no-print flex flex-wrap items-center gap-2">
+              {(["All", "Safe", "Moderate", "Dream"] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setFitFilter(tier)}
+                  className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                    fitFilter === tier
+                      ? tier === "Safe"
+                        ? "bg-[#1E6B52] text-white"
+                        : tier === "Moderate"
+                        ? "bg-amber-600 text-white"
+                        : tier === "Dream"
+                        ? "bg-indigo-600 text-white"
+                        : "bg-[#2C1810] text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                      : "border border-[#E5D9C5] bg-[#F6F1E7] text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                  }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleAgreeCollegePortal(col)}
-                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2C1810] px-3.5 py-1.5 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
-                  >
-                    <span>{examCopy.agreeBtn}</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </button>
+                  {tier}
+                </button>
+              ))}
 
+              <select
+                aria-label="Filter by Maximum Annual Budget Cap"
+                value={budgetFilter}
+                onChange={(e) =>
+                  setBudgetFilter(e.target.value as BudgetCap | "all")
+                }
+                className="min-h-[38px] rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3 py-1.5 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]"
+              >
+                <option value="all">All Budget Caps</option>
+                {BUDGET_CAP_OPTIONS.map((b) => (
+                  <option key={b.value} value={b.value}>
+                    {b.label_en}
+                  </option>
+                ))}
+              </select>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B47B2B]/50 bg-[#F6F1E7] px-3.5 py-2 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#D4A359]">
+                <input
+                  type="checkbox"
+                  checked={zeroTuitionOnly}
+                  onChange={(e) => setZeroTuitionOnly(e.target.checked)}
+                  className="h-4 w-4 accent-[#1E6B52]"
+                />
+                <span>{copy.zeroTuitionFilter}</span>
+              </label>
+            </div>
+          )}
+        </div>
+
+        {activeTab === "scholarships" ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {matchedScholarships.map((sch) => (
+                <div
+                  key={sch.id}
+                  className="flex flex-col justify-between rounded-2xl border border-[#1E6B52]/35 bg-[#F6F1E7] p-5 dark:border-[#3A251B] dark:bg-[#140D0A]"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-full bg-[#1E6B52] px-3 py-0.5 text-xs font-bold text-white">
+                        {sch.eligible_gender === "Female"
+                          ? "Girls Special Grant"
+                          : "Eligible Match"}
+                      </span>
+                      <span className="text-xs font-bold text-[#8A5A19] dark:text-[#D4A359]">
+                        Deadline: {sch.deadline_date}
+                      </span>
+                    </div>
+                    <h3 className="mt-2.5 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                      {lang === "hi" ? sch.name_hi : sch.name_en}
+                    </h3>
+                    <p className="mt-1 text-sm font-semibold text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                      Provider: {sch.provider}
+                    </p>
+                    <p className="mt-2 text-base font-extrabold text-[#1E6B52] dark:text-emerald-300">
+                      Benefit: {lang === "hi" ? sch.benefit_amount_hi : sch.benefit_amount_en}
+                    </p>
+                    {(sch.notes_en || sch.notes_hi) && (
+                      <p className="mt-1.5 text-xs text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                        {lang === "hi" ? sch.notes_hi ?? sch.notes_en : sch.notes_en}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 border-t border-[#E5D9C5] pt-3 dark:border-[#3A251B]">
+                    <a
+                      href={sch.official_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#2C1810] px-4 py-2 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                    >
+                      <span>
+                        {lang === "hi"
+                          ? "आधिकारिक छात्रवृत्ति पोर्टल खोलें"
+                          : "Open Official Scholarship Portal"}
+                      </span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            {compareSelectedIds.length > 0 && (
+              <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B47B2B]/60 bg-[#F6F1E7] px-4 py-3 text-sm dark:border-[#3A251B] dark:bg-[#140D0A]">
+                <span className="font-bold text-[#2C1810] dark:text-[#F6F1E7]">
+                  {compareSelectedIds.length === 1
+                    ? lang === "hi"
+                      ? "तुलना करने के लिए 1 और कॉलेज चुनें (अधिकतम 3)"
+                      : "Select 1 more college card to compare side-by-side (2–3 colleges)"
+                    : lang === "hi"
+                    ? `${compareSelectedIds.length} कॉलेज तुलना के लिए चुने गए हैं`
+                    : `${compareSelectedIds.length} colleges selected for side-by-side comparison`}
+                </span>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleSkipCollege(col)}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-1.5 text-xs font-semibold text-[#2C1810] hover:bg-rose-50 hover:text-rose-700 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                    onClick={() => setCompareSelectedIds([])}
+                    className="rounded-lg border border-[#E5D9C5] px-3 py-1 text-xs font-semibold"
                   >
-                    <SkipForward className="h-3.5 w-3.5" />
-                    <span>{examCopy.skipBtn}</span>
+                    Clear
                   </button>
+                  {compareSelectedIds.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCompareModal(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#2C1810] px-4 py-1.5 text-xs font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                    >
+                      <Scale className="h-3.5 w-3.5" />
+                      <span>Compare ({compareSelectedIds.length})</span>
+                    </button>
+                  )}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            )}
+
+            {visibleShortlist.length === 0 ? (
+              <div className="rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7] p-6 text-center text-sm font-semibold dark:border-[#3A251B] dark:bg-[#140D0A]">
+                <p>No colleges matched the selected filter combination.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFitFilter("All");
+                    setZeroTuitionOnly(false);
+                    setBudgetFilter("all");
+                  }}
+                  className="mt-3 rounded-xl bg-[#2C1810] px-4 py-2 text-xs font-bold text-[#FFFDF9]"
+                >
+                  Show All Matched Colleges
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {visibleShortlist.map((col, idx) => {
+                  const active = col.id === activeCollege.id;
+                  const rankNum = idx + 1;
+                  const isAgreed = agreedIds.includes(col.id);
+                  const isCompared = compareSelectedIds.includes(col.id);
+                  const fitCategory = col.fit_category ?? "Moderate";
+                  const title = lang === "hi" ? col.name_hi : col.name_en;
+                  const fitBadgeStyle =
+                    fitCategory === "Safe"
+                      ? "bg-[#1E6B52] text-white"
+                      : fitCategory === "Moderate"
+                      ? "bg-amber-600 text-white"
+                      : "bg-indigo-600 text-white";
+
+                  return (
+                    <div
+                      key={col.id}
+                      onClick={() => setSelectedId(col.id)}
+                      className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-5 transition ${
+                        active
+                          ? "border-[#B47B2B] bg-[#F6F1E7] ring-2 ring-[#B47B2B]/50 dark:bg-[#140D0A]"
+                          : "border-[#E5D9C5] bg-[#FFFDF9] hover:border-[#B47B2B]/60 dark:border-[#3A251B] dark:bg-[#221611]"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
+                                rankNum === 1
+                                  ? "bg-[#B47B2B] text-[#140D0A]"
+                                  : "bg-[#2C1810] text-[#FFFDF9]"
+                              }`}
+                            >
+                              {rankNum === 1
+                                ? examCopy.rankBestMatchBadge
+                                : `${examCopy.rankBadgePrefix}${rankNum}`}
+                            </span>
+
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${fitBadgeStyle}`}
+                            >
+                              {fitCategory}
+                            </span>
+
+                            <span className="rounded-full border border-[#E5D9C5] bg-[#FFFDF9] px-2.5 py-0.5 text-[11px] font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]">
+                              {col.nirf_rank ? `NIRF #${col.nirf_rank}` : "AICTE Verified"}
+                            </span>
+                          </div>
+
+                          <label
+                            onClick={(e) => e.stopPropagation()}
+                            className="no-print inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5D9C5] bg-[#FFFDF9] px-2.5 py-1 text-xs font-bold text-[#2C1810] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isCompared}
+                              onChange={() => toggleCompareSelection(col.id)}
+                              className="h-3.5 w-3.5 accent-[#B47B2B]"
+                            />
+                            <span>Compare</span>
+                          </label>
+                        </div>
+
+                        <h3 className="mt-2.5 text-lg font-bold text-[#2C1810] dark:text-[#FFFDF9]">
+                          {title}
+                        </h3>
+                        <p className="mt-1 text-sm text-[#2C1810]/75 dark:text-[#F6F1E7]/75">
+                          {col.branch_name} ({col.branch_code}) • {col.quota_applied}
+                        </p>
+
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] p-3 text-xs dark:border-[#3A251B] dark:bg-[#221611]">
+                          <div>
+                            <span className="block opacity-65">Annual Tuition + Hostel</span>
+                            <span className="font-extrabold">
+                              ₹{col.effective_annual_fee_inr.toLocaleString("en-IN")} + ₹{col.hostel_fee_annual_inr.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block opacity-65">Closing Rank &amp; Match</span>
+                            <span className="font-extrabold text-[#1E6B52] dark:text-emerald-300">
+                              {isAgreed
+                                ? examCopy.agreedTag
+                                : `CRL ~${col.closing_rank_applicable.toLocaleString("en-IN")} (${col.match_probability_pct}%)`}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block opacity-65">Median Package &amp; Placement</span>
+                            <span className="font-extrabold">
+                              ₹{col.nirf_median_package_lpa} LPA ({col.three_year_placement_pct}%)
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block opacity-65">ROI Ratio (4-Yr Fee vs Pkg)</span>
+                            <span className="font-extrabold text-[#8A5A19] dark:text-[#D4A359]">
+                              {col.roi_ratio}x ROI
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Girls' Safety & Special Features Scorecard */}
+                        <div className="mt-2.5 rounded-xl border border-[#1E6B52]/30 bg-[#1E6B52]/5 p-3 text-xs dark:bg-[#1E6B52]/10">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#1E6B52] dark:text-emerald-300">
+                            <span>
+                              🛡 Girls&apos; Safety Scorecard: {col.safety_score.toFixed(1)} / 5.0
+                            </span>
+                            <span>
+                              Girls&apos; Hostel: {col.girls_hostel_available ? "Available" : "Verify"}
+                            </span>
+                          </div>
+                          <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
+                            {(col.girls_special_features ?? []).slice(0, 3).map((feat) => (
+                              <li key={feat}>• {feat}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* Official Website & Anti-Ragging Links */}
+                        <div className="mt-2.5 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7]/80 px-3 py-2 text-[11px] dark:border-[#3A251B] dark:bg-[#140D0A]/80">
+                          <span className="block font-bold text-[#8A5A19] dark:text-[#D4A359]">
+                            Official Admissions Desk &amp; Verification Links
+                          </span>
+                          <span className="block text-[#2C1810]/85 dark:text-[#F6F1E7]/85">
+                            Tel: {col.nodal_officer_phone} • {col.admission_email}
+                          </span>
+                          <div className="mt-1 flex flex-wrap gap-3">
+                            <a
+                              href={col.official_website}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 font-bold text-[#1E6B52] underline dark:text-emerald-300"
+                            >
+                              <span>Official Website</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <a
+                              href={col.anti_ragging_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 font-bold text-[#2C1810] underline dark:text-[#D4A359]"
+                            >
+                              <span>Anti-Ragging Helpline</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </div>
+
+                        {/* 3-Stage Two-Way College Communication Status Pill */}
+                        {(() => {
+                          const outreachStage = getCollegeOutreachStage(col.id);
+                          if (!outreachStage) return null;
+                          const label =
+                            outreachStage === "offer_ready"
+                              ? "3. Offer Ready to Review"
+                              : outreachStage === "college_replied"
+                              ? "2. College Replied"
+                              : "1. Inquiry Sent";
+                          return (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                  outreachStage === "offer_ready"
+                                    ? "bg-[#1E6B52] text-white"
+                                    : outreachStage === "college_replied"
+                                    ? "bg-[#B47B2B] text-[#140D0A]"
+                                    : "bg-[#2C1810]/10 text-[#2C1810] dark:bg-white/10 dark:text-[#D4A359]"
+                                }`}
+                              >
+                                {label}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOfferModalCollege(col);
+                                }}
+                                className="text-[11px] font-bold text-[#B47B2B] underline hover:text-[#2C1810]"
+                              >
+                                View Official Offer Summary
+                              </button>
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      <div
+                        className="no-print mt-4 flex flex-wrap gap-2 border-t border-[#E5D9C5] pt-3 dark:border-[#3A251B]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleAgreeCollegePortal(col)}
+                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2C1810] px-3.5 py-1.5 text-xs font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+                        >
+                          <span>{examCopy.agreeBtn}</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleSkipCollege(col)}
+                          className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 py-1.5 text-xs font-semibold text-[#2C1810] hover:bg-rose-50 hover:text-rose-700 dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+                        >
+                          <SkipForward className="h-3.5 w-3.5" />
+                          <span>{examCopy.skipBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        <p className="mt-4 border-t border-[#E5D9C5] pt-3 text-xs text-[#2C1810]/70 dark:border-[#3A251B] dark:text-[#F6F1E7]/70">
+          {lang === "hi"
+            ? "सूचना: ऊपर दिए गए शुल्क, प्लेसमेंट, कट-ऑफ रैंक और सुरक्षा स्कोर अनुमानित संदर्भ आंकड़े हैं। अंतिम निर्णय से पहले संबंधित कॉलेज व छात्रवृत्ति के आधिकारिक पोर्टल पर पुष्टि अवश्य करें।"
+            : "Reference Note: Fee, placement, cutoff rank, and campus safety figures shown above are approximate reference estimates. Always verify final figures, rules, and deadlines directly on the linked official portals."}
+        </p>
       </section>
 
       {portalCollege && (
@@ -1325,11 +1646,14 @@ export function CounsellingDesk({
         />
       )}
 
-      {showCompareModal && visibleShortlist.length >= 2 && (
+      {showCompareModal && [...customColleges, ...result.top5].length >= 2 && (
         <CompareCollegesModal
           lang={lang}
           student={student}
-          colleges={visibleShortlist}
+          colleges={[...customColleges, ...result.top5]}
+          initialSelectedIds={
+            compareSelectedIds.length >= 2 ? compareSelectedIds : undefined
+          }
           onClose={() => setShowCompareModal(false)}
         />
       )}
@@ -1542,6 +1866,18 @@ export function CounsellingDesk({
               </div>
               <div>
                 <label className="mb-1 block text-sm font-semibold">
+                  Telegram Chat ID (Optional — from @userinfobot)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., 123456789"
+                  value={editTelegramChatId}
+                  onChange={(e) => setEditTelegramChatId(e.target.value)}
+                  className="min-h-[46px] w-full rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-3.5 text-base dark:border-[#3A251B] dark:bg-[#140D0A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-semibold">
                   Re-Upload / Add Certificate (PDF)
                 </label>
                 <input
@@ -1555,6 +1891,9 @@ export function CounsellingDesk({
                 type="button"
                 onClick={() => {
                   onUpdateContactOrDocs(editPhone, editParentPhone);
+                  if (onUpdateTelegramChatId) {
+                    onUpdateTelegramChatId(editTelegramChatId.trim());
+                  }
                   setShowEditModal(false);
                 }}
                 className="min-h-[48px] w-full rounded-xl bg-[#2C1810] px-4 py-2 text-base font-bold text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"

@@ -5,9 +5,14 @@ import {
   CollegeMatch,
   ExamCalendarEntry,
   PlanBPathway,
+  ScholarshipItem,
   StudentProfile,
 } from "@/types/edupath";
-import { COLLEGE_CATALOG, DEFAULT_EXAM_CALENDAR } from "@/lib/mock-data";
+import {
+  COLLEGE_CATALOG,
+  DEFAULT_EXAM_CALENDAR,
+  SCHOLARSHIP_CATALOG,
+} from "@/lib/mock-data";
 
 export function generateSarthiApplicationId(): string {
   const randomCode = Math.floor(1000 + Math.random() * 9000);
@@ -263,9 +268,10 @@ export function scoreCatalogItem(
     total4YrFee + college.hostel_fee_annual_inr * 4,
     80000
   );
-  const roiScore = Number(
-    (((college.nirf_median_package_lpa * 100000) / roiDenominator) * 100).toFixed(1)
+  const roiRatio = Number(
+    ((college.nirf_median_package_lpa * 100000) / roiDenominator).toFixed(2)
   );
+  const roiScore = Number((roiRatio * 100).toFixed(1));
 
   const ratio = closingRank / Math.max(effectiveRank, 1);
   let probability = 28;
@@ -279,6 +285,9 @@ export function scoreCatalogItem(
 
   const tier_bucket: CollegeMatch["tier_bucket"] =
     probability >= 75 ? "backup" : probability >= 45 ? "target" : "dream";
+
+  const fit_category: CollegeMatch["fit_category"] =
+    probability >= 75 ? "Safe" : probability >= 45 ? "Moderate" : "Dream";
 
   const branchMatchBonus = profile.preferred_branches.includes(college.branch_code)
     ? 24
@@ -309,10 +318,27 @@ export function scoreCatalogItem(
   const defaultSafetyIndex =
     "Girls Hostel • 24×7 Warden & CCTV • Bus Transport • Active ICC";
 
+  const defaultGirlsFeatures = [
+    "On-Campus Girls Hostel & 24×7 Warden Security",
+    "CCTV Monitored Campus & College Bus Transport",
+    "Active Anti-Ragging Squad & Internal Complaints Committee",
+  ];
+
   return {
     compositeScore,
     match: {
       ...college,
+      safety_score: college.safety_score ?? (college.women_only ? 4.9 : 4.6),
+      girls_hostel_available: college.girls_hostel_available ?? true,
+      girls_special_features:
+        college.girls_special_features && college.girls_special_features.length > 0
+          ? college.girls_special_features
+          : defaultGirlsFeatures,
+      official_website:
+        college.official_website ??
+        college.official_url ??
+        "https://www.aicte-india.org/",
+      anti_ragging_url: college.anti_ragging_url ?? "https://www.antiragging.in/",
       nba_naac_accreditation:
         college.nba_naac_accreditation ?? defaultAccreditation,
       campus_safety_index: college.campus_safety_index ?? defaultSafetyIndex,
@@ -332,6 +358,8 @@ export function scoreCatalogItem(
       post_scholarship_refund_inr: postScholarshipRefund,
       closing_rank_applicable: closingRank,
       roi_score: roiScore,
+      roi_ratio: roiRatio,
+      fit_category,
       tier_bucket,
       admission_probability_band,
       fits_budget_cap: fitsBudgetCap,
@@ -345,10 +373,48 @@ export function scoreCatalogItem(
   };
 }
 
+export function matchScholarshipsForProfile(
+  profile: Partial<StudentProfile>,
+  catalog: ScholarshipItem[] = SCHOLARSHIP_CATALOG
+): ScholarshipItem[] {
+  const income = profile.annual_family_income_inr ?? 400000;
+  const gender = (profile.gender ?? "").toLowerCase();
+  const rawCategory = (profile.category ?? "GEN").toUpperCase();
+  const category = rawCategory.startsWith("OBC") ? "OBC" : rawCategory;
+  const state = (profile.state ?? "").toLowerCase();
+
+  return catalog.filter((item) => {
+    if (item.eligible_gender === "Female" && gender !== "female") {
+      return false;
+    }
+    const cats = item.eligible_categories.map((c) => {
+      const upper = c.toUpperCase();
+      return upper.startsWith("OBC") ? "OBC" : upper;
+    });
+    if (cats.length > 0 && !cats.includes("ALL") && !cats.includes(category)) {
+      return false;
+    }
+    const states = item.eligible_states.map((s) => s.toLowerCase());
+    if (
+      states.length > 0 &&
+      !states.includes("all") &&
+      state &&
+      !states.includes(state)
+    ) {
+      return false;
+    }
+    if (income > item.max_family_income_inr) {
+      return false;
+    }
+    return true;
+  });
+}
+
 export function computeAutoAdmissionResult(
   profile: StudentProfile,
   calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR,
-  catalog: CollegeCatalogItem[] = COLLEGE_CATALOG
+  catalog: CollegeCatalogItem[] = COLLEGE_CATALOG,
+  scholarships: ScholarshipItem[] = SCHOLARSHIP_CATALOG
 ): AutoAdmissionResult {
   // Strict mode switch: NEVER show premature seat allotment when result is awaited or 12th appearing without declared JEE result
   const isCounsellingMode = profile.jee_status === "declared";
@@ -359,6 +425,7 @@ export function computeAutoAdmissionResult(
   const sarthiApplicationId = generateSarthiApplicationId();
   const trackedExams = evaluateTrackedExams(profile, calendar);
   const unlockedQuotas = evaluateUnlockedQuotas(profile);
+  const matchedScholarships = matchScholarshipsForProfile(profile, scholarships);
   const planB = buildPlanBShield(profile);
 
   const now = new Date();
@@ -414,6 +481,7 @@ export function computeAutoAdmissionResult(
       clcAlerts: [],
       planB,
       proofLogs,
+      matchedScholarships,
     };
   }
 
@@ -489,5 +557,6 @@ export function computeAutoAdmissionResult(
     clcAlerts,
     planB,
     proofLogs,
+    matchedScholarships,
   };
 }

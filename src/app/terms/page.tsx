@@ -1,9 +1,12 @@
-import TermsAndConditionsPage from "@/app/terms-and-conditions/page";
+import type { Metadata } from "next";
+import { TermsOfUseView } from "@/components/TermsOfUseView";
 
-export const metadata = {
-  title: "Terms & Conditions | AdmissionSarthi AI",
+export const metadata: Metadata = {
+  title: "Terms of Use & Disclaimer | AdmissionSarthi AI",
   description:
-    "100% Free self-service autonomous admission engine terms and official portal verification responsibilities.",
+    "Bilingual Terms of Use & Disclaimer: independent guidance tool not affiliated with JoSAA/CSAB/NTA/AICTE/DTE, reference estimate notice, and anti-bot fair use.",
 };
 
-export default TermsAndConditionsPage;
+export default function TermsPage() {
+  return <TermsOfUseView />;
+}

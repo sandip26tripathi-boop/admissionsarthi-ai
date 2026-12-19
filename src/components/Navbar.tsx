@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   BookOpen,
   CheckCircle2,
@@ -13,7 +14,8 @@ import {
 } from "lucide-react";
 import { Language } from "@/types/edupath";
 import { t } from "@/lib/i18n";
-import { getPublicSupabaseEnv } from "@/lib/env";
+import { getPublicFirebaseEnv, getPublicSupabaseEnv } from "@/lib/env";
+import { signInWithFirebaseGoogle } from "@/lib/firebase/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface NavbarProps {
@@ -22,7 +24,7 @@ interface NavbarProps {
   darkMode: boolean;
   onToggleDark: () => void;
   userEmail: string | null;
-  onDemoSignIn: (email: string) => void;
+  onDemoSignIn: (email: string, uid?: string, idToken?: string) => void;
   onSignOut: () => void;
   onGoHome?: () => void;
 }
@@ -41,6 +43,19 @@ export function Navbar({
   const [showManual, setShowManual] = useState(false);
 
   const handleGoogleSignIn = async () => {
+    const firebaseEnv = getPublicFirebaseEnv();
+    if (firebaseEnv.isConfigured) {
+      try {
+        const fbRes = await signInWithFirebaseGoogle();
+        if (fbRes?.email) {
+          onDemoSignIn(fbRes.email, fbRes.uid, fbRes.idToken);
+          return;
+        }
+      } catch {
+        // Fall through to Supabase or preview fallback if popup closed/blocked
+      }
+    }
+
     const { isConfigured } = getPublicSupabaseEnv();
     if (!isConfigured) {
       onDemoSignIn("verified.student@gmail.com");
@@ -155,6 +170,17 @@ export function Navbar({
               </button>
             )}
 
+            {/* Direct Link to Full Bilingual User Guide */}
+            <Link
+              href="/guide"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#B47B2B]/50 bg-[#FFFDF9] px-3.5 py-2 text-sm font-semibold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]"
+            >
+              <BookOpen className="h-4 w-4 text-[#B47B2B]" />
+              <span className="hidden lg:inline">
+                {lang === "hi" ? "उपयोग गाइड" : "User Guide"}
+              </span>
+            </Link>
+
             {/* Menu (☰) / How to Use */}
             <button
               type="button"
@@ -204,6 +230,21 @@ export function Navbar({
                   </p>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-5 flex justify-end border-t border-[#E5D9C5] pt-4 dark:border-[#3A251B]">
+              <Link
+                href="/guide"
+                onClick={() => setShowManual(false)}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#2C1810] px-5 py-2 text-sm font-bold text-[#FFFDF9] hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>
+                  {lang === "hi"
+                    ? "पूरी 9-चरणीय उपयोग गाइड खोलें →"
+                    : "Open Full 9-Step User Guide →"}
+                </span>
+              </Link>
             </div>
           </div>
         </div>

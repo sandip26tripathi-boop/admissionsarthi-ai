@@ -2,6 +2,7 @@ import {
   CollegeCatalogItem,
   ExamCalendarEntry,
   IncomeSlab,
+  ScholarshipItem,
   StudentProfile,
 } from "@/types/edupath";
 
@@ -112,6 +113,7 @@ export const EMPTY_STUDENT_PROFILE: StudentProfile = {
   preferred_region: "home_state",
   budget_cap: "",
   max_annual_budget_inr: null,
+  telegram_chat_id: "",
   digilocker_fetched: false,
   dpdp_consent: false,
 };
@@ -348,7 +350,7 @@ export const BRANCH_REALITY_INFO: Record<
   },
 };
 
-export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
+const RAW_COLLEGE_CATALOG: CollegeCatalogItem[] = [
   {
     id: "col-manit-ece",
     name_en: "MANIT Bhopal (Maulana Azad National Institute of Technology)",
@@ -1003,5 +1005,176 @@ export const COLLEGE_CATALOG: CollegeCatalogItem[] = [
     women_only: true,
     campus_safety_index:
       "Women's Campus • On-Campus Girls Hostel • Bus Transport • Active ICC",
+  },
+];
+
+const OFFICIAL_WEBSITE_MAP: Record<string, string> = {
+  "col-manit-ece": "https://www.manit.ac.in/",
+  "col-iiitm-cse": "https://www.iiitm.ac.in/",
+  "col-sgsits-cse": "https://www.sgsits.ac.in/",
+  "col-iet-cse": "https://www.ietdavv.edu.in/",
+  "col-mits-aiml": "https://web.mitsgwalior.in/",
+  "col-jec-it": "https://www.jecjabalpur.ac.in/",
+  "col-lnct-cse": "https://lnct.ac.in/",
+  "col-nitk-cse": "https://www.nitk.ac.in/",
+  "col-vit-vellore-cse": "https://vit.ac.in/",
+  "col-rvce-cse": "https://www.rvce.edu.in/",
+  "col-mahindra-cse": "https://www.mahindrauniversity.edu.in/",
+  "col-iiitd-csai": "https://www.iiitd.ac.in/",
+  "col-medicaps-cse": "https://www.medicaps.ac.in/",
+  "col-oriental-cse": "https://oistbpl.com/",
+  "col-igdtuw-cse": "https://www.igdtuw.ac.in/",
+  "col-banasthali-cse": "https://www.banasthali.org/",
+  "col-cummins-cse": "https://www.cumminscollege.org/",
+};
+
+function defaultSafetyScore(col: CollegeCatalogItem): number {
+  if (col.women_only) return 4.9;
+  if (col.college_type === "NIT" || col.college_type === "IIIT") return 4.7;
+  if (col.college_type === "State_Autonomous" || col.college_type === "State_Govt") {
+    return 4.5;
+  }
+  return 4.6;
+}
+
+function defaultGirlsFeatures(col: CollegeCatalogItem): string[] {
+  if (col.women_only) {
+    return [
+      "100% Women's Campus & Female Faculty Mentorship",
+      "24×7 CCTV, Biometric Hostel Gate & Active ICC",
+      "Dedicated Shuttle / Escort Transport & Pragati Cell",
+    ];
+  }
+  if (col.college_type === "NIT" || col.college_type === "IIIT") {
+    return [
+      "20% Female Supernumerary Quota Seats",
+      "On-Campus Walled Girls Hostel with 24×7 Wardens",
+      "Active ICC & Anti-Ragging Squad + Medical Centre",
+    ];
+  }
+  return [
+    "On-Campus Girls Hostel & 24×7 Security Desk",
+    "CCTV Monitored Academic Blocks & College Bus Route",
+    "Active Anti-Ragging Committee & Women Grievance Cell",
+  ];
+}
+
+export const COLLEGE_CATALOG: CollegeCatalogItem[] = RAW_COLLEGE_CATALOG.map(
+  (col) => ({
+    ...col,
+    safety_score: col.safety_score ?? defaultSafetyScore(col),
+    girls_hostel_available: col.girls_hostel_available ?? true,
+    girls_special_features:
+      col.girls_special_features && col.girls_special_features.length > 0
+        ? col.girls_special_features
+        : defaultGirlsFeatures(col),
+    official_website:
+      col.official_website ?? OFFICIAL_WEBSITE_MAP[col.id] ?? col.official_url ?? "https://www.aicte-india.org/",
+    anti_ragging_url: col.anti_ragging_url ?? "https://www.antiragging.in/",
+  })
+);
+
+export const SCHOLARSHIP_CATALOG: ScholarshipItem[] = [
+  {
+    id: "sch-aicte-tfw",
+    name_en: "AICTE Tuition Fee Waiver (TFW) Supernumerary Quota",
+    name_hi: "AICTE ट्यूशन फीस माफ़ी (TFW) योजना",
+    provider: "AICTE / State DTE Counselling",
+    benefit_amount_en: "100% Tuition Fee Waiver (Up to ₹1,00,000+/yr)",
+    benefit_amount_hi: "100% ट्यूशन फीस माफ़ (लगभग ₹1,00,000+/वर्ष तक)",
+    annual_benefit_inr: 90000,
+    deadline_date: "During State DTE Choice Filling",
+    eligible_gender: "All",
+    eligible_categories: ["GEN", "OBC", "EWS", "SC", "ST"],
+    eligible_states: ["ALL"],
+    max_family_income_inr: 800000,
+    official_url: "https://www.aicte-india.org/",
+    notes_en: "Available on up to 5% supernumerary seats in participating AICTE institutes.",
+    notes_hi: "AICTE अनुमोदित कॉलेजों की 5% अतिरिक्त सीटों पर लागू।",
+  },
+  {
+    id: "sch-aicte-pragati",
+    name_en: "AICTE Pragati Scholarship for Girl Students",
+    name_hi: "AICTE प्रगति छात्रवृत्ति (केवल छात्राओं हेतु)",
+    provider: "AICTE (Ministry of Education, Govt. of India)",
+    benefit_amount_en: "₹50,000 / year for all 4 years (₹2,00,000 Total)",
+    benefit_amount_hi: "₹50,000 / वर्ष सभी 4 वर्षों तक (कुल ₹2,00,000)",
+    annual_benefit_inr: 50000,
+    deadline_date: "2027-10-31 (NSP Annual Window)",
+    eligible_gender: "Female",
+    eligible_categories: ["GEN", "OBC", "EWS", "SC", "ST"],
+    eligible_states: ["ALL"],
+    max_family_income_inr: 800000,
+    official_url: "https://scholarships.gov.in/",
+    notes_en: "All eligible girl candidates admitted to 1st year B.Tech in AICTE-approved colleges (up to 2 girls per family).",
+    notes_hi: "AICTE अनुमोदित कॉलेजों में B.Tech प्रथम वर्ष की पात्र छात्राओं के लिए।",
+  },
+  {
+    id: "sch-mp-mmvy",
+    name_en: "Mukhyamantri Medhavi Vidyarthi Yojana (MMVY)",
+    name_hi: "मुख्यमंत्री मेधावी विद्यार्थी योजना (MMVY)",
+    provider: "Govt. of Madhya Pradesh (Dept. of Technical Education)",
+    benefit_amount_en: "Up to ₹1,50,000 / year Full Tuition Fee Support",
+    benefit_amount_hi: "₹1,50,000 / वर्ष तक पूर्ण ट्यूशन फीस सहायता",
+    annual_benefit_inr: 120000,
+    deadline_date: "Post-Admission MP Scholarship Portal Window",
+    eligible_gender: "All",
+    eligible_categories: ["GEN", "OBC", "EWS", "SC", "ST"],
+    eligible_states: ["Madhya Pradesh"],
+    max_family_income_inr: 800000,
+    official_url: "https://scholarshipportal.mp.gov.in/",
+    notes_en: "For MP domicile students with >=70% (MPBSE) or >=85% (CBSE/ICSE) in 12th and JEE rank under 1.5 Lakh.",
+    notes_hi: "मध्यप्रदेश मूल निवास, 12वीं बोर्ड में 70%/85%+ एवं JEE रैंक 1.5 लाख के भीतर होने पर पात्र।",
+  },
+  {
+    id: "sch-nsp-postmatric",
+    name_en: "National / State Post-Matric Scholarship (SC / ST / OBC)",
+    name_hi: "राष्ट्रीय / राज्य पोस्ट-मैट्रिक छात्रवृत्ति (SC / ST / OBC)",
+    provider: "National Scholarship Portal & State Tribal/Social Welfare",
+    benefit_amount_en: "₹25,000 – ₹75,000 / year Fee Reimbursement + Maintenance",
+    benefit_amount_hi: "₹25,000 – ₹75,000 / वर्ष फीस प्रतिपूर्ति व भत्ता",
+    annual_benefit_inr: 45000,
+    deadline_date: "2027-11-30",
+    eligible_gender: "All",
+    eligible_categories: ["OBC", "SC", "ST"],
+    eligible_states: ["ALL"],
+    max_family_income_inr: 300000,
+    official_url: "https://scholarships.gov.in/",
+    notes_en: "Apply after college joining via verified Bonafide Certificate and current Income Certificate.",
+    notes_hi: "प्रवेश के बाद बोनाफाइड व आय प्रमाण-पत्र के साथ आवेदन।",
+  },
+  {
+    id: "sch-gaon-ki-beti",
+    name_en: "MP Gaon Ki Beti / Pratibha Kiran Yojana",
+    name_hi: "म.प्र. गाँव की बेटी / प्रतिभा किरण योजना",
+    provider: "Higher Education Dept., Govt. of Madhya Pradesh",
+    benefit_amount_en: "₹5,000 / year Direct Benefit Transfer",
+    benefit_amount_hi: "₹5,000 / वर्ष सीधी छात्रवृत्ति सहायता",
+    annual_benefit_inr: 5000,
+    deadline_date: "2027-11-15",
+    eligible_gender: "Female",
+    eligible_categories: ["GEN", "OBC", "EWS", "SC", "ST"],
+    eligible_states: ["Madhya Pradesh"],
+    max_family_income_inr: 1200000,
+    official_url: "https://scholarshipportal.mp.gov.in/",
+    notes_en: "For MP girl students passing Class 12th with First Division (>=60%).",
+    notes_hi: "कक्षा 12वीं प्रथम श्रेणी (60%+) से उत्तीर्ण म.प्र. की छात्राओं हेतु।",
+  },
+  {
+    id: "sch-inst-merit",
+    name_en: "Institutional Merit & Early-Bird Tuition Waiver (25% – 75%)",
+    name_hi: "संस्थागत मेरिट व अर्ली-बर्ड ट्यूशन शुल्क छूट (25% – 75%)",
+    provider: "VIT / SRM / Manipal / Mahindra / LNCT Merit Cells",
+    benefit_amount_en: "₹45,000 – ₹1,80,000 / year Merit Tuition Deduction",
+    benefit_amount_hi: "₹45,000 – ₹1,80,000 / वर्ष तक मेरिट छूट",
+    annual_benefit_inr: 65000,
+    deadline_date: "At Application / Counselling Allotment",
+    eligible_gender: "All",
+    eligible_categories: ["GEN", "OBC", "EWS", "SC", "ST"],
+    eligible_states: ["ALL"],
+    max_family_income_inr: 2500000,
+    official_url: "https://www.mahindrauniversity.edu.in/",
+    notes_en: "Auto-evaluated based on JEE Main Percentile / Board PCM % / Entrance Rank.",
+    notes_hi: "JEE मेन पर्सेंटाइल / 12वीं अंक / प्रवेश परीक्षा रैंक के आधार पर लागू।",
   },
 ];

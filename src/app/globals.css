@@ -14,3 +14,26 @@
     @apply bg-[#F6F1E7] text-[#2C1810] text-base leading-[1.6] antialiased transition-colors duration-200 dark:bg-[#140D0A] dark:text-[#F6F1E7];
   }
 }
+
+@media print {
+  header,
+  footer,
+  .no-print,
+  button.fixed {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 12pt !important;
+  }
+
+  section {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border-color: #d1d5db !important;
+    background: #ffffff !important;
+  }
+}
