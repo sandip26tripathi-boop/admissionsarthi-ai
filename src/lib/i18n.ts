@@ -259,16 +259,16 @@ export const translations = {
       parentTravelLabel: "Location & Distance from Home",
     },
     faqTitle: "Self-Help Troubleshooting & Frequently Asked Questions",
-    faqSearchPlaceholder: "Search upload, certificate, OTP, TFW, MMVY, or seat issues...",
+    faqSearchPlaceholder: "Search privacy, certificates, OTP, TFW, MMVY, or seat issues...",
     faqNoResults: "No matching help article found. Ask our 24×7 AI Sarthi assistant in the bottom-right!",
     faqs: [
       {
-        q: "How do I fix Passport Photo, Signature, or PDF upload errors?",
-        a: "Passport Photo and Signature accept JPG/PNG images (our AI automatically resizes them to NTA limits: 10KB–200KB for photo and 4KB–30KB for signature). Marksheets and Category/Domicile/Income certificates must be clear PDFs or scans under 5MB.",
+        q: "Do I need to upload my Passport Photo, Signature, or Marksheets here?",
+        a: "No. AdmissionSarthi AI strictly follows a Zero-Document DPDP Act 2023 model and does NOT require, upload, or store any photo, signature, Aadhaar, or PDF marksheet on its servers. You can proceed directly from Basic Academic Profile to Google Sign-In and Recommendations. An optional 100% browser-only Photo & Signature Resizer (HTML5 Canvas) is provided solely as a free local tool — nothing leaves your device.",
       },
       {
-        q: "Why did my Income or OBC-NCL certificate trigger a validity warning?",
-        a: "State and JoSAA counselling rounds require Income and OBC-NCL certificates valid after March 31 of the current admission cycle. Upload a newly issued certificate before Round 1 locking to avoid seat cancellation.",
+        q: "When should I check the validity of my Income or OBC-NCL certificate?",
+        a: "AdmissionSarthi AI never stores your certificates, so please check validity directly before applying on official portals (JoSAA, CSAB, or State DTE). Most counseling authorities require Income and OBC-NCL/EWS certificates issued on or after April 1 (valid after March 31) of the current admission cycle.",
       },
       {
         q: "I am not receiving an email/SMS OTP or cannot sign in — what should I do?",
@@ -283,8 +283,8 @@ export const translations = {
         a: "Counselling rounds, Admit Cards, and Spot/CLC deadlines often close within hours. Dual-contact alerts ensure both student and parent receive instant Email and WhatsApp milestones without human intervention.",
       },
       {
-        q: "Why should I NOT upload my Aadhaar card?",
-        a: "Under DPDP Act 2023 data-minimization standards, we only need your Photo, Signature, Marksheets, Domicile, Category, and Income certificates — never Aadhaar numbers.",
+        q: "Why does AdmissionSarthi AI never collect Aadhaar cards or uploaded PDFs?",
+        a: "Under DPDP Act 2023 data-minimization standards, we never collect, upload, or store Aadhaar numbers, photos, signatures, or marksheets on any server — only minimal academic details such as exam name, rank/percentile, category, gender, home state, budget, email, and optional Telegram Chat ID.",
       },
       {
         q: "What does the Physical Reporting Checklist PDF include?",
@@ -571,16 +571,16 @@ export const translations = {
       parentTravelLabel: "स्थान और घर से दूरी / यात्रा सुविधा",
     },
     faqTitle: "सेल्फ-हेल्प समाधान और अक्सर पूछे जाने वाले प्रश्न (FAQ)",
-    faqSearchPlaceholder: "अपलोड, प्रमाणपत्र, OTP, TFW, MMVY या सीट से जुड़ी समस्या खोजें...",
+    faqSearchPlaceholder: "गोपनीयता, प्रमाणपत्र, OTP, TFW, MMVY या सीट से जुड़ा प्रश्न खोजें...",
     faqNoResults: "कोई मेल खाने वाला प्रश्न नहीं मिला। नीचे दाईं ओर 24×7 AI सारथी से सीधे पूछें!",
     faqs: [
       {
-        q: "फोटो, हस्ताक्षर या PDF अपलोड त्रुटि कैसे ठीक करें?",
-        a: "फोटो और हस्ताक्षर JPG/PNG में अपलोड करें (हमारा AI स्वतः उन्हें NTA आकार 10KB–200KB व 4KB–30KB में बदल देता है)। अंकसूची और अन्य प्रमाणपत्र 5MB से कम की स्पष्ट PDF होनी चाहिए।",
+        q: "क्या मुझे यहाँ पासपोर्ट फोटो, हस्ताक्षर या PDF मार्कशीट अपलोड करनी होगी?",
+        a: "नहीं। AdmissionSarthi AI पूर्णतः Zero-Document DPDP Act 2023 मॉडल पर काम करता है और किसी भी सर्वर पर आपकी फोटो, हस्ताक्षर, आधार या PDF मार्कशीट न मांगता है और न ही सेव करता है। आप बेसिक प्रोफाइल भरकर सीधे Google लॉगिन व कॉलेज सुझाव देख सकते हैं। केवल आपकी सुविधा के लिए एक वैकल्पिक 100% ब्राउज़र-आधारित फोटो/हस्ताक्षर रिसाइज़र टूल दिया गया है — कोई भी फ़ाइल आपके डिवाइस से बाहर नहीं जाती।",
       },
       {
-        q: "मेरे आय या OBC-NCL प्रमाणपत्र पर नवीनीकरण चेतावनी क्यों आई?",
-        a: "काउंसलिंग राउंड में 31 मार्च के बाद वैध आय व OBC-NCL प्रमाणपत्र अनिवार्य होता है। सीट निरस्त होने से बचने के लिए राउंड-1 लॉकिंग से पहले नया प्रमाणपत्र अपलोड करें।",
+        q: "मुझे आय (Income) या OBC-NCL प्रमाणपत्र की वैधता कब जांचनी चाहिए?",
+        a: "चूँकि AdmissionSarthi AI कोई प्रमाणपत्र सेव नहीं करता, कृपया आधिकारिक पोर्टल (JoSAA, CSAB या राज्य DTE) पर आवेदन करने से पहले प्रमाणपत्र की वैधता स्वयं जांच लें। अधिकांश काउंसलिंग में वर्तमान प्रवेश सत्र के लिए 31 मार्च के बाद (1 अप्रैल या उसके बाद) जारी प्रमाणपत्र मान्य होता है।",
       },
       {
         q: "ईमेल/SMS OTP न मिलने या साइन-इन न होने पर क्या करें?",
@@ -595,8 +595,8 @@ export const translations = {
         a: "काउंसलिंग राउंड, एडमिट कार्ड और Spot/CLC की समय-सीमा बहुत कम होती है। दोनों को एक साथ Email और WhatsApp अलर्ट मिलने से कोई अवसर नहीं छूटता।",
       },
       {
-        q: "आधार कार्ड अपलोड न करने की सलाह क्यों दी गई है?",
-        a: "DPDP Act 2023 के तहत हमें केवल फोटो, हस्ताक्षर, अंकसूची, निवास, जाति व आय प्रमाणपत्र चाहिए — आधार संख्या नहीं।",
+        q: "AdmissionSarthi AI आधार कार्ड या PDF दस्तावेज़ क्यों नहीं लेता?",
+        a: "DPDP Act 2023 डेटा न्यूनीकरण के तहत हम सर्वर पर आधार संख्या, फोटो, हस्ताक्षर या मार्कशीट कभी संग्रहित नहीं करते — केवल परीक्षा नाम, रैंक/पर्सेंटाइल, श्रेणी, लिंग, गृह राज्य, बजट, ईमेल और वैकल्पिक Telegram Chat ID सहेजा जाता है।",
       },
       {
         q: "फिजिकल रिपोर्टिंग चेकलिस्ट PDF में क्या-क्या रहता है?",
