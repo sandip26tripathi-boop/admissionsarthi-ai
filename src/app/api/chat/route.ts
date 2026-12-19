@@ -8,7 +8,7 @@ import {
   getClientIdentifier,
   rateLimitExceededResponse,
 } from "@/lib/redis";
-import { Language } from "@/types/edupath";
+import { Language, CollegeCatalogItem } from "@/types/edupath";
 
 interface StudentChatContext {
   full_name?: string;
@@ -55,15 +55,27 @@ function createTextStream(text: string): ReadableStream<Uint8Array> {
   });
 }
 
+const HINGLISH_CUE_RE =
+  /\b(kitni|kitna|kitne|kya|hai|hain|kaise|kab|kahan|milega|milegi|batao|chahiye|nahi|mera|meri|mere|hogi|hota|kaisa|kaisi)\b/i;
+
+function detectEffectiveLanguage(question: string, requestedLang: Language): Language {
+  if (requestedLang === "hi") return "hi";
+  if (/[\u0900-\u097F]/.test(question)) return "hi";
+  if (HINGLISH_CUE_RE.test(question)) return "hi";
+  return "en";
+}
+
 function fallbackAdmissionAnswer(
   question: string,
   lang: Language,
-  ctx?: StudentChatContext
+  ctx?: StudentChatContext,
+  matchedCatalog: CollegeCatalogItem[] = []
 ): string {
   const q = question.toLowerCase();
+  const effectiveLang = detectEffectiveLanguage(question, lang);
   const profileNote =
     ctx?.category || ctx?.home_state
-      ? lang === "hi"
+      ? effectiveLang === "hi"
         ? ` (आपकी प्रोफाइल: ${ctx.category || "GEN"}, राज्य: ${
             ctx.home_state || "India"
           }, आय स्लैब: ${ctx.income_slab || "चयनित"}, बजट: ${
@@ -76,6 +88,36 @@ function fallbackAdmissionAnswer(
           })`
       : "";
 
+  // Priority 1: Answer directly about a specifically matched college from the live catalog
+  const matchedCollege = matchedCatalog[0];
+  if (matchedCollege) {
+    const colName = matchedCollege.short_name || matchedCollege.name_en;
+    const tuition = matchedCollege.annual_tuition_fee_inr.toLocaleString("en-IN");
+    const hostel = matchedCollege.hostel_fee_annual_inr.toLocaleString("en-IN");
+    const officialUrl =
+      matchedCollege.official_website ||
+      matchedCollege.official_url ||
+      "the official college portal";
+    const examLabel = matchedCollege.exam_name || "JEE Main";
+    const hasCutoff =
+      matchedCollege.closing_rank_gen && matchedCollege.closing_rank_gen > 0;
+    const cutoffHi = hasCutoff
+      ? ` ${matchedCollege.branch_code || "B.Tech"} (${examLabel}) की अनुमानित GEN कट-ऑफ ~${matchedCollege.closing_rank_gen.toLocaleString(
+          "en-IN"
+        )} है।`
+      : "";
+    const cutoffEn = hasCutoff
+      ? ` Approx ${matchedCollege.branch_code || "B.Tech"} (${examLabel}) GEN cutoff baseline is ~${matchedCollege.closing_rank_gen.toLocaleString(
+          "en-IN"
+        )}.`
+      : "";
+
+    return effectiveLang === "hi"
+      ? `${colName} (${matchedCollege.city}, ${matchedCollege.state}) की अनुमानित ट्यूशन फीस ~₹${tuition}/वर्ष और हॉस्टल फीस ~₹${hostel}/वर्ष है।${cutoffHi} ये केवल संदर्भ अनुमान हैं — कृपया अंतिम फीस व कट-ऑफ की पुष्टि आधिकारिक वेबसाइट (${officialUrl}) पर अवश्य करें।`
+      : `${colName} (${matchedCollege.city}, ${matchedCollege.state}) has an approximate tuition fee of ~₹${tuition}/yr and hostel fee of ~₹${hostel}/yr.${cutoffEn} These are approximate reference estimates — please verify final fees and cutoffs on ${officialUrl}.`;
+  }
+
+  // Priority 2: Fall back to #1 shortlisted match only when no specific college was asked about
   const topCollege = ctx?.shortlisted_colleges?.[0];
   if (
     (q.includes("college") ||
@@ -85,7 +127,7 @@ function fallbackAdmissionAnswer(
       q.includes("फीस")) &&
     topCollege
   ) {
-    return lang === "hi"
+    return effectiveLang === "hi"
       ? `आपका शीर्ष मैच ${topCollege.college_name} (${
           topCollege.branch_name || "B.Tech"
         }) है जिसकी अनुमानित नेट वार्षिक फीस ₹${topCollege.net_annual_fee_inr.toLocaleString(
@@ -108,7 +150,7 @@ function fallbackAdmissionAnswer(
       ctx?.income_slab === "1L_2_5L" ||
       ctx?.income_slab === "2_5L_5L" ||
       ctx?.income_slab === "5L_8L";
-    return lang === "hi"
+    return effectiveLang === "hi"
       ? `TFW (Tuition Fee Waiver) ≤ ₹8 लाख वार्षिक आय वाले परिवारों के लिए है।${
           incomeMatches
             ? " आपकी चयनित आय स्लैब TFW के अनुकूल दिख रही है।"
@@ -120,7 +162,7 @@ function fallbackAdmissionAnswer(
   }
 
   if (q.includes("mmvy") || q.includes("medhavi")) {
-    return lang === "hi"
+    return effectiveLang === "hi"
       ? `MP MMVY छात्रवृत्ति के लिए MP मूल निवासी, ₹6 लाख तक आय, MPBSE ≥70% (या CBSE/ICSE ≥85%) और JEE CRL रैंक ≤ 1.5 लाख होना चाहिए।${profileNote}`
       : `MP MMVY covers tuition for MP domicile students with family income ≤ ₹6,00,000, ≥70% in MPBSE (or ≥85% CBSE/ICSE), and JEE CRL rank ≤ 1.5 Lakh.${profileNote}`;
   }
@@ -133,7 +175,7 @@ function fallbackAdmissionAnswer(
     q.includes("महिला") ||
     q.includes("छात्रा")
   ) {
-    return lang === "hi"
+    return effectiveLang === "hi"
       ? `Sakhi शील्ड के तहत छात्राओं को NIT/IIIT में 20% Female Supernumerary कोटा और ≤ ₹8 लाख आय पर AICTE Pragati (₹50,000/वर्ष) का लाभ मिलता है।${profileNote}`
       : `Under our Sakhi Shield, female candidates qualify for 20% Female Supernumerary seats in NITs/IIITs and AICTE Pragati Scholarship (₹50,000/yr for income ≤ ₹8 Lakh).${profileNote}`;
   }
@@ -146,12 +188,12 @@ function fallbackAdmissionAnswer(
     q.includes("दस्तावेज़") ||
     q.includes("प्रमाणपत्र")
   ) {
-    return lang === "hi"
+    return effectiveLang === "hi"
       ? "AdmissionSarthi AI पूर्णतः Zero-Document मॉडल पर चलता है — यहाँ कोई फोटो, हस्ताक्षर, आधार या PDF अपलोड करने की आवश्यकता नहीं है। केवल अपना रैंक/पर्सेंटाइल दर्ज करें, Google से लॉगिन करें और मुफ़्त Telegram अलर्ट चालू करें।"
       : "AdmissionSarthi AI follows a Zero-Document model — you never need to upload photos, signatures, Aadhaar, or PDF marksheets here. Simply enter your exam rank/percentile, sign in with Google, and enable free Telegram deadline alerts.";
   }
 
-  return lang === "hi"
+  return effectiveLang === "hi"
     ? `मैं 24×7 आपकी प्रोफाइल के अनुसार सहायता के लिए उपलब्ध हूँ।${profileNote} आप TFW, MMVY, Sakhi कोटा, शॉर्टलिस्टेड कॉलेज फीस या Telegram अलर्ट के बारे में पूछ सकते हैं।`
     : `I am your 24×7 Profile-Aware AI Sarthi!${profileNote} Ask me about TFW/MMVY eligibility, Sakhi quota, your shortlisted colleges, or Telegram alerts.`;
 }
@@ -159,7 +201,7 @@ function fallbackAdmissionAnswer(
 async function findMatchingCatalogSummary(
   question: string,
   ctx?: StudentChatContext
-): Promise<string> {
+): Promise<{ summary: string; colleges: CollegeCatalogItem[] }> {
   const qLower = question.toLowerCase();
   const shortlistedNames = new Set(
     (ctx?.shortlisted_colleges ?? [])
@@ -167,12 +209,14 @@ async function findMatchingCatalogSummary(
       .filter(Boolean)
   );
 
-  // Extract meaningful search tokens (>= 3 chars, excluding common generic words)
+  // Extract meaningful search tokens (>= 3 chars, excluding common generic/Hinglish words)
   const stopWords = new Set([
     "the", "and", "for", "with", "about", "what", "which", "how", "can", "are",
     "tell", "best", "top", "good", "college", "colleges", "engineering", "btech",
     "fee", "fees", "cutoff", "cutoffs", "rank", "branch", "admission", "hostel",
     "india", "state", "govt", "private", "please", "give", "show", "have", "from",
+    "kitni", "kitna", "kitne", "kya", "hai", "hain", "kaise", "kab", "kahan",
+    "batao", "chahiye", "milega", "milegi", "nahi",
   ]);
   const tokens = Array.from(
     new Set(
@@ -182,12 +226,12 @@ async function findMatchingCatalogSummary(
         .filter((tok) => tok.length >= 3 && !stopWords.has(tok))
     )
   );
-  if (tokens.length === 0) return "";
+  if (tokens.length === 0) return { summary: "", colleges: [] };
 
   try {
     const bundle = await getLiveCatalogBundle();
     const seen = new Set<string>();
-    const matches: Array<{ score: number; summary: string }> = [];
+    const matches: Array<{ score: number; summary: string; college: CollegeCatalogItem }> = [];
 
     for (const col of bundle.colleges) {
       const nameLower = (col.name_en || "").toLowerCase();
@@ -202,6 +246,9 @@ async function findMatchingCatalogSummary(
       if (!dedupeKey || seen.has(dedupeKey)) continue;
 
       let score = 0;
+      if (shortLower && qLower.includes(shortLower)) {
+        score += 10;
+      }
       for (const tok of tokens) {
         if (shortLower && shortLower.includes(tok)) score += 3;
         else if (nameLower && nameLower.includes(tok)) score += 2;
@@ -209,29 +256,33 @@ async function findMatchingCatalogSummary(
         else if (stateLower && stateLower.includes(tok)) score += 1;
       }
 
-      if (score >= 2 || (shortLower && qLower.includes(shortLower))) {
+      if (score >= 2) {
         seen.add(dedupeKey);
         const cutoffText =
           col.closing_rank_gen && col.closing_rank_gen > 0
-            ? `, Approx ${col.branch_code || "B.Tech"} GEN Closing Rank ~${col.closing_rank_gen.toLocaleString("en-IN")}`
+            ? `, Approx ${col.branch_code || "B.Tech"} (${col.exam_name || "JEE Main"}) GEN Closing Rank ~${col.closing_rank_gen.toLocaleString("en-IN")}`
             : "";
         matches.push({
           score,
+          college: col,
           summary: `${col.short_name || col.name_en} (${col.city}, ${col.state}; ${col.college_type}; Tuition ~₹${col.annual_tuition_fee_inr.toLocaleString("en-IN")}/yr, Hostel ~₹${col.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr${cutoffText})`,
         });
       }
     }
 
-    const top3 = matches
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .map((m) => m.summary);
+    const top3 = matches.sort((a, b) => b.score - a.score).slice(0, 3);
 
-    return top3.length > 0
-      ? `Live Catalog Matches (approximate reference data): ${top3.join("; ")}.`
-      : "";
+    return {
+      summary:
+        top3.length > 0
+          ? `Live Catalog Matches (approximate reference data): ${top3
+              .map((m) => m.summary)
+              .join("; ")}.`
+          : "",
+      colleges: top3.map((m) => m.college),
+    };
   } catch {
-    return "";
+    return { summary: "", colleges: [] };
   }
 }
 
@@ -298,17 +349,19 @@ export async function POST(req: NextRequest) {
         }.`
       : "No saved student profile yet.";
 
-    const catalogContext = await findMatchingCatalogSummary(question, ctx);
+    const effectiveLang = detectEffectiveLanguage(question, lang);
+    const catalogMatch = await findMatchingCatalogSummary(question, ctx);
+    const catalogContext = catalogMatch.summary;
     const systemPrompt = `You are AdmissionSarthi AI, a 24x7 self-service Indian engineering admission assistant.
 Strict rules:
 1. Answer ONLY questions about Indian engineering admissions, JEE Main, MP DTE / JoSAA / CSAB counselling, college fees, cutoffs, scholarships (TFW, MMVY, AICTE Pragati), CLC/Spot Rounds, and how to use AdmissionSarthi AI.
 2. For ANY off-topic question (homework, coding, movies, politics, general chat, jokes, etc.), politely decline in 1 short sentence in ${
-      lang === "hi" ? "Hindi (Devanagari)" : "English"
+      effectiveLang === "hi" ? "Hindi (Devanagari)" : "English"
     } and redirect back to engineering admissions.
 3. Never promise human phone callbacks.
 4. Whenever quoting any cutoff or fee figure, briefly note that it is an approximate reference estimate and must be verified on the official portal.
 5. Keep answers concise (2-4 sentences) in ${
-      lang === "hi" ? "Hindi (Devanagari)" : "English"
+      effectiveLang === "hi" ? "Hindi (Devanagari)" : "English"
     }.
 
 ${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
@@ -339,7 +392,19 @@ ${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
     }
 
     // 4. Instant deterministic fallback (never crashes even if all external LLMs are busy)
-    const fallback = fallbackAdmissionAnswer(question, lang, ctx);
+    console.warn(
+      "[/api/chat] Falling back to deterministic answer (LLM stream unavailable or timed out).",
+      {
+        lang: effectiveLang,
+        matchedCatalogCount: catalogMatch.colleges.length,
+      }
+    );
+    const fallback = fallbackAdmissionAnswer(
+      question,
+      effectiveLang,
+      ctx,
+      catalogMatch.colleges
+    );
     await cacheSet(cacheKey, fallback, 300);
 
     if (wantsStream) {
