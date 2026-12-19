@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { streamTextWithFailover } from "@/lib/ai-router";
 import { getLiveCatalogBundle } from "@/lib/catalog-service";
+import { getServerEnv } from "@/lib/env";
 import {
   cacheGet,
   cacheSet,
@@ -198,6 +199,49 @@ function fallbackAdmissionAnswer(
     : `I am your 24×7 Profile-Aware AI Sarthi!${profileNote} Ask me about TFW/MMVY eligibility, Sakhi quota, your shortlisted colleges, or Telegram alerts.`;
 }
 
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 3;
+  const prev = Array.from({ length: n + 1 }, (_, i) => i);
+  const curr = new Array<number>(n + 1);
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (curr[j] < rowMin) rowMin = curr[j];
+    }
+    if (rowMin > 2) return 3;
+    for (let j = 0; j <= n; j++) prev[j] = curr[j];
+  }
+  return prev[n];
+}
+
+function splitWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function tokenMatchKind(
+  token: string,
+  targetWords: string[],
+  rawTarget: string
+): "exact" | "fuzzy" | "none" {
+  if (rawTarget.includes(token)) return "exact";
+  if (token.length < 5) return "none";
+  const maxDist = token.length >= 7 ? 2 : 1;
+  for (const w of targetWords) {
+    if (w.length < 4) continue;
+    if (levenshteinDistance(token, w) <= maxDist) return "fuzzy";
+  }
+  return "none";
+}
+
 async function findMatchingCatalogSummary(
   question: string,
   ctx?: StudentChatContext
@@ -218,6 +262,7 @@ async function findMatchingCatalogSummary(
     "kitni", "kitna", "kitne", "kya", "hai", "hain", "kaise", "kab", "kahan",
     "batao", "chahiye", "milega", "milegi", "nahi",
   ]);
+  const genericPrefixTokens = new Set(["iit", "nit", "iiit", "bits", "iiitdm"]);
   const tokens = Array.from(
     new Set(
       qLower
@@ -245,18 +290,47 @@ async function findMatchingCatalogSummary(
       const dedupeKey = shortLower || nameLower;
       if (!dedupeKey || seen.has(dedupeKey)) continue;
 
+      const shortWords = splitWords(shortLower);
+      const nameWords = splitWords(nameLower);
+      const cityWords = splitWords(cityLower);
+      const stateWords = splitWords(stateLower);
+
       let score = 0;
       if (shortLower && qLower.includes(shortLower)) {
         score += 10;
       }
       for (const tok of tokens) {
-        if (shortLower && shortLower.includes(tok)) score += 3;
-        else if (nameLower && nameLower.includes(tok)) score += 2;
-        else if (cityLower && cityLower.includes(tok)) score += 1;
-        else if (stateLower && stateLower.includes(tok)) score += 1;
+        const isPrefix = genericPrefixTokens.has(tok);
+        const shortHit = tokenMatchKind(tok, shortWords, shortLower);
+        if (shortHit === "exact") {
+          score += isPrefix ? 2 : 4;
+          continue;
+        }
+        if (shortHit === "fuzzy" && !isPrefix) {
+          score += 3;
+          continue;
+        }
+        const nameHit = tokenMatchKind(tok, nameWords, nameLower);
+        if (nameHit === "exact") {
+          score += isPrefix ? 1 : 3;
+          continue;
+        }
+        if (nameHit === "fuzzy" && !isPrefix) {
+          score += 2;
+          continue;
+        }
+        const cityHit = tokenMatchKind(tok, cityWords, cityLower);
+        if (cityHit !== "none") {
+          score += cityHit === "exact" ? 2 : 1;
+          continue;
+        }
+        const stateHit = tokenMatchKind(tok, stateWords, stateLower);
+        if (stateHit !== "none") {
+          score += 1;
+        }
       }
 
-      if (score >= 2) {
+      if (score >= 3) {
         seen.add(dedupeKey);
         const cutoffText =
           col.closing_rank_gen && col.closing_rank_gen > 0
@@ -392,11 +466,24 @@ ${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
     }
 
     // 4. Instant deterministic fallback (never crashes even if all external LLMs are busy)
+    const { groqApiKeys, geminiApiKeys, openRouterApiKeys } = getServerEnv();
+    const totalKeys =
+      groqApiKeys.length + geminiApiKeys.length + openRouterApiKeys.length;
     console.warn(
-      "[/api/chat] Falling back to deterministic answer (LLM stream unavailable or timed out).",
+      "[/api/chat] Falling back to deterministic answer.",
       {
+        reason:
+          totalKeys === 0
+            ? "missing_all_llm_keys"
+            : "all_providers_failed_or_timed_out",
+        providersConfigured: {
+          groqKeys: groqApiKeys.length,
+          geminiKeys: geminiApiKeys.length,
+          openRouterKeys: openRouterApiKeys.length,
+        },
         lang: effectiveLang,
         matchedCatalogCount: catalogMatch.colleges.length,
+        matchedTopCollege: catalogMatch.colleges[0]?.short_name ?? null,
       }
     );
     const fallback = fallbackAdmissionAnswer(
