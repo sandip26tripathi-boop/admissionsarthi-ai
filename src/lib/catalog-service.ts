@@ -1,3 +1,4 @@
+import { getServerEnv } from "@/lib/env";
 import { cacheGetOrSet } from "@/lib/redis";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { COLLEGE_CATALOG, SCHOLARSHIP_CATALOG } from "@/lib/mock-data";
@@ -87,6 +88,24 @@ interface RawScholarshipRow {
   notes_hi?: string;
 }
 
+function getSafeSupabaseDebugMeta() {
+  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  const cleanUrl = supabaseUrl.trim().replace(/^['"]+|['"]+$/g, "").trim();
+  let urlHost = "none";
+  if (cleanUrl) {
+    try {
+      urlHost = new URL(cleanUrl).host;
+    } catch {
+      urlHost = "invalid";
+    }
+  }
+  return {
+    hasUrl: Boolean(cleanUrl),
+    urlHost,
+    hasKey: Boolean(supabaseServiceRoleKey.trim()),
+  };
+}
+
 async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
   const admin = createSupabaseAdminClient();
   const syncedAt = new Date().toISOString();
@@ -112,22 +131,36 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
     const rawCutoffs = (cutoffsRes.data ?? []) as RawCutoffRow[];
     const rawScholarships = (scholarshipsRes.data ?? []) as RawScholarshipRow[];
 
+    const debugMeta =
+      collegesRes.error || cutoffsRes.error || scholarshipsRes.error
+        ? getSafeSupabaseDebugMeta()
+        : null;
+
     if (collegesRes.error) {
       console.warn("[catalog-service] Supabase colleges query error:", {
+        ...debugMeta,
         code: collegesRes.error.code,
         message: collegesRes.error.message,
+        errorDetails: collegesRes.error.details,
+        errorHint: collegesRes.error.hint,
       });
     }
     if (cutoffsRes.error) {
       console.warn("[catalog-service] Supabase college_cutoffs query error:", {
+        ...debugMeta,
         code: cutoffsRes.error.code,
         message: cutoffsRes.error.message,
+        errorDetails: cutoffsRes.error.details,
+        errorHint: cutoffsRes.error.hint,
       });
     }
     if (scholarshipsRes.error) {
       console.warn("[catalog-service] Supabase scholarships query error:", {
+        ...debugMeta,
         code: scholarshipsRes.error.code,
         message: scholarshipsRes.error.message,
+        errorDetails: scholarshipsRes.error.details,
+        errorHint: scholarshipsRes.error.hint,
       });
     }
 
