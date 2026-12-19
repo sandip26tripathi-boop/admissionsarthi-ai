@@ -16,6 +16,11 @@ function nextStartIndex(provider: ProviderName, poolLength: number): number {
   return idx;
 }
 
+const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || "llama-3.1-8b-instant";
+const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+const OPENROUTER_MODEL =
+  process.env.OPENROUTER_MODEL?.trim() || "meta-llama/llama-3.3-70b-instruct:free";
+
 function getRotatedPool(provider: ProviderName, keys: string[]): string[] {
   if (keys.length <= 1) return keys;
   const start = nextStartIndex(provider, keys.length);
@@ -76,7 +81,9 @@ async function callGeminiText(
   apiKey: string,
   opts: TextGenerationOptions
 ): Promise<string | null> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    GEMINI_MODEL
+  )}:generateContent?key=${encodeURIComponent(
     apiKey
   )}`;
   const res = await fetch(endpoint, {
@@ -123,7 +130,7 @@ export async function generateTextWithFailover(
         const text = await callOpenAiCompatibleText(
           "https://api.groq.com/openai/v1/chat/completions",
           key,
-          "llama-3.3-70b-versatile",
+          GROQ_MODEL,
           opts
         );
         if (text) return { text, provider: "groq", attempts };
@@ -193,7 +200,9 @@ export async function generateVisionJsonWithFailover(params: {
 
   for (const key of getRotatedPool("gemini", geminiApiKeys)) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        GEMINI_MODEL
+      )}:generateContent?key=${encodeURIComponent(
         key
       )}`;
       const res = await fetch(endpoint, {
@@ -297,7 +306,7 @@ export async function streamTextWithFailover(
               Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
+              model: GROQ_MODEL,
               stream: true,
               max_tokens: opts.maxTokens ?? 260,
               temperature: opts.temperature ?? 0.2,
@@ -312,14 +321,14 @@ export async function streamTextWithFailover(
         const errBody = await res.text().catch(() => "");
         console.warn("[ai-router] Provider stream failed", {
           provider: "groq",
-          model: "llama-3.3-70b-versatile",
+          model: GROQ_MODEL,
           status: res.status,
           error: errBody.replace(/\s+/g, " ").slice(0, 160),
         });
       } catch (err) {
         console.warn("[ai-router] Provider stream exception", {
           provider: "groq",
-          model: "llama-3.3-70b-versatile",
+          model: GROQ_MODEL,
           error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
         });
       }
@@ -328,7 +337,9 @@ export async function streamTextWithFailover(
     for (const key of getRotatedPool("gemini", geminiApiKeys)) {
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            GEMINI_MODEL
+          )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(
             key
           )}`,
           {
@@ -354,14 +365,14 @@ export async function streamTextWithFailover(
         const errBody = await res.text().catch(() => "");
         console.warn("[ai-router] Provider stream failed", {
           provider: "gemini",
-          model: "gemini-2.0-flash",
+          model: GEMINI_MODEL,
           status: res.status,
           error: errBody.replace(/\s+/g, " ").slice(0, 160),
         });
       } catch (err) {
         console.warn("[ai-router] Provider stream exception", {
           provider: "gemini",
-          model: "gemini-2.0-flash",
+          model: GEMINI_MODEL,
           error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
         });
       }
@@ -381,7 +392,7 @@ export async function streamTextWithFailover(
               "X-Title": "AdmissionSarthi AI",
             },
             body: JSON.stringify({
-              model: "meta-llama/llama-3.3-70b-instruct:free",
+              model: OPENROUTER_MODEL,
               stream: true,
               max_tokens: opts.maxTokens ?? 260,
               temperature: opts.temperature ?? 0.2,
@@ -396,14 +407,14 @@ export async function streamTextWithFailover(
         const errBody = await res.text().catch(() => "");
         console.warn("[ai-router] Provider stream failed", {
           provider: "openrouter",
-          model: "meta-llama/llama-3.3-70b-instruct:free",
+          model: OPENROUTER_MODEL,
           status: res.status,
           error: errBody.replace(/\s+/g, " ").slice(0, 160),
         });
       } catch (err) {
         console.warn("[ai-router] Provider stream exception", {
           provider: "openrouter",
-          model: "meta-llama/llama-3.3-70b-instruct:free",
+          model: OPENROUTER_MODEL,
           error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
         });
       }

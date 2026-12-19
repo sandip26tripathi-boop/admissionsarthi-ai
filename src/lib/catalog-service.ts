@@ -112,6 +112,25 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
     const rawCutoffs = (cutoffsRes.data ?? []) as RawCutoffRow[];
     const rawScholarships = (scholarshipsRes.data ?? []) as RawScholarshipRow[];
 
+    if (collegesRes.error) {
+      console.warn("[catalog-service] Supabase colleges query error:", {
+        code: collegesRes.error.code,
+        message: collegesRes.error.message,
+      });
+    }
+    if (cutoffsRes.error) {
+      console.warn("[catalog-service] Supabase college_cutoffs query error:", {
+        code: cutoffsRes.error.code,
+        message: cutoffsRes.error.message,
+      });
+    }
+    if (scholarshipsRes.error) {
+      console.warn("[catalog-service] Supabase scholarships query error:", {
+        code: scholarshipsRes.error.code,
+        message: scholarshipsRes.error.message,
+      });
+    }
+
     if (collegesRes.error || rawColleges.length === 0) {
       return {
         colleges: COLLEGE_CATALOG,
@@ -254,7 +273,10 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
       source: "supabase_live",
       syncedAt,
     };
-  } catch {
+  } catch (err) {
+    console.warn("[catalog-service] querySupabaseCatalog exception:", {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return {
       colleges: COLLEGE_CATALOG,
       scholarships: SCHOLARSHIP_CATALOG,
@@ -298,9 +320,13 @@ export async function getLiveCatalogBundle(): Promise<
   LiveCatalogBundle & { cached: boolean }
 > {
   const { data, cached } = await cacheGetOrSet<LiveCatalogBundle>(
-    "live:catalog:colleges_scholarships:v2",
+    "live:catalog:colleges_scholarships:v3",
     600,
     querySupabaseCatalog
   );
-  return { ...data, cached };
+  const safeData =
+    data && Array.isArray(data.colleges) && data.colleges.length > 0
+      ? data
+      : await querySupabaseCatalog();
+  return { ...safeData, cached: safeData === data ? cached : false };
 }
