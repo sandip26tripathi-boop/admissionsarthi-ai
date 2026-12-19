@@ -16,7 +16,7 @@ function nextStartIndex(provider: ProviderName, poolLength: number): number {
   return idx;
 }
 
-const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || "llama-3.1-8b-instant";
+const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || "";
 const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
 const OPENROUTER_MODEL =
   process.env.OPENROUTER_MODEL?.trim() || "meta-llama/llama-3.3-70b-instruct:free";
@@ -124,6 +124,7 @@ export async function generateTextWithFailover(
   let attempts = 0;
 
   const tryGroq = async (): Promise<TextGenerationResult | null> => {
+    if (!GROQ_MODEL) return null;
     for (const key of getRotatedPool("groq", groqApiKeys)) {
       attempts++;
       try {
@@ -294,43 +295,45 @@ export async function streamTextWithFailover(
     upstream: Response;
     provider: ProviderName;
   } | null> => {
-    for (const key of getRotatedPool("groq", groqApiKeys)) {
-      try {
-        const res = await fetch(
-          "https://api.groq.com/openai/v1/chat/completions",
-          {
-            method: "POST",
-            signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${key}`,
-            },
-            body: JSON.stringify({
-              model: GROQ_MODEL,
-              stream: true,
-              max_tokens: opts.maxTokens ?? 260,
-              temperature: opts.temperature ?? 0.2,
-              messages: [
-                { role: "system", content: opts.systemPrompt },
-                { role: "user", content: opts.userPrompt },
-              ],
-            }),
-          }
-        );
-        if (res.ok && res.body) return { upstream: res, provider: "groq" };
-        const errBody = await res.text().catch(() => "");
-        console.warn("[ai-router] Provider stream failed", {
-          provider: "groq",
-          model: GROQ_MODEL,
-          status: res.status,
-          error: errBody.replace(/\s+/g, " ").slice(0, 160),
-        });
-      } catch (err) {
-        console.warn("[ai-router] Provider stream exception", {
-          provider: "groq",
-          model: GROQ_MODEL,
-          error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
-        });
+    if (GROQ_MODEL) {
+      for (const key of getRotatedPool("groq", groqApiKeys)) {
+        try {
+          const res = await fetch(
+            "https://api.groq.com/openai/v1/chat/completions",
+            {
+              method: "POST",
+              signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${key}`,
+              },
+              body: JSON.stringify({
+                model: GROQ_MODEL,
+                stream: true,
+                max_tokens: opts.maxTokens ?? 260,
+                temperature: opts.temperature ?? 0.2,
+                messages: [
+                  { role: "system", content: opts.systemPrompt },
+                  { role: "user", content: opts.userPrompt },
+                ],
+              }),
+            }
+          );
+          if (res.ok && res.body) return { upstream: res, provider: "groq" };
+          const errBody = await res.text().catch(() => "");
+          console.warn("[ai-router] Provider stream failed", {
+            provider: "groq",
+            model: GROQ_MODEL,
+            status: res.status,
+            error: errBody.replace(/\s+/g, " ").slice(0, 160),
+          });
+        } catch (err) {
+          console.warn("[ai-router] Provider stream exception", {
+            provider: "groq",
+            model: GROQ_MODEL,
+            error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
+          });
+        }
       }
     }
 
@@ -344,7 +347,7 @@ export async function streamTextWithFailover(
           )}`,
           {
             method: "POST",
-            signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
+            signal: AbortSignal.timeout(Math.max(opts.timeoutMs ?? 20000, 20000)),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [

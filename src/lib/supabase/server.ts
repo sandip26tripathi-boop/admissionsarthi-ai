@@ -11,13 +11,27 @@ const globalForSupabase = globalThis as unknown as {
  * Reuses HTTP keepalive connections per lambda and tracks PgBouncer
  * Transaction Pooling configuration (`DATABASE_URL` with `?pgbouncer=true`).
  */
+function sanitizeSupabaseUrl(raw: string): string {
+  return raw.trim().replace(/^['"]+|['"]+$/g, "").trim();
+}
+
 export function createSupabaseAdminClient(): SupabaseClient | null {
-  const { supabaseUrl, supabaseServiceRoleKey } = getServerEnv();
+  const { supabaseUrl: rawUrl, supabaseServiceRoleKey: rawKey } = getServerEnv();
+  const supabaseUrl = sanitizeSupabaseUrl(rawUrl);
+  const supabaseServiceRoleKey = rawKey.trim().replace(/^['"]+|['"]+$/g, "").trim();
+
   if (
     !supabaseUrl ||
     !supabaseServiceRoleKey ||
     supabaseUrl.includes("your-project-id")
   ) {
+    return null;
+  }
+
+  if (!/^https?:\/\//i.test(supabaseUrl)) {
+    console.warn(
+      "[supabase/server] Invalid Supabase URL format — must start with http:// or https://. Check NEXT_PUBLIC_SUPABASE_URL / SUPABASE_URL in Vercel env vars."
+    );
     return null;
   }
 

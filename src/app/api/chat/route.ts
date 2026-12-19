@@ -11,6 +11,8 @@ import {
 } from "@/lib/redis";
 import { Language, CollegeCatalogItem } from "@/types/edupath";
 
+export const maxDuration = 30;
+
 interface StudentChatContext {
   full_name?: string;
   category?: string;
@@ -462,7 +464,7 @@ ${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
           systemPrompt,
           userPrompt: question,
           maxTokens: 240,
-          timeoutMs: 8000,
+          timeoutMs: 20000,
         },
         async (fullText) => {
           await cacheSet(cacheKey, fullText, 7200);
