@@ -71,10 +71,15 @@ export function evaluateUnlockedQuotas(profile: StudentProfile): string[] {
   if (income <= 800000) quotas.push("TFW Quota (Tuition Fee Waiver)");
   if (
     profile.state === "Madhya Pradesh" &&
-    income <= 600000 &&
+    income <= 800000 &&
     ((profile.board === "MPBSE" && pcm >= 70) || pcm >= 85)
   ) {
-    quotas.push("MP MMVY Scholarship");
+    quotas.push("MP MMVY Scholarship (verify income cap on official portal)");
+  }
+  if (profile.category === "SC" || profile.category === "ST" || income < 100000) {
+    quotas.push("IIT/NIT 100% Tuition Remission (SC/ST or < ₹1L)");
+  } else if (income <= 500000) {
+    quotas.push("IIT/NIT 2/3 Tuition Remission / MCM (₹1L–₹5L)");
   }
   if (profile.gender === "Female") {
     quotas.push("Sakhi 20% Female Supernumerary Quota");
@@ -194,17 +199,35 @@ export function scoreCatalogItem(
   const isTfw = income <= 800000 && college.tfw_seats_available;
   const isMmvy =
     profile.state === "Madhya Pradesh" &&
-    income <= 600000 &&
+    income <= 800000 &&
     ((profile.board === "MPBSE" && pcm >= 70) || pcm >= 85) &&
     effectiveRank <= 150000 &&
     college.mmvy_eligible;
+  const isIitOrNit =
+    college.college_type === "IIT" || college.college_type === "NIT";
 
-  if (isTfw) {
+  if (isIitOrNit) {
+    if (
+      profile.category === "SC" ||
+      profile.category === "ST" ||
+      income < 100000
+    ) {
+      deduction = Math.max(deduction, grossAnnualFee);
+      schemes.push(
+        "IIT/NIT 100% Tuition Remission (Hostel/Mess extra — verify officially)"
+      );
+    } else if (income <= 500000) {
+      deduction = Math.max(deduction, Math.round((grossAnnualFee * 2) / 3));
+      schemes.push(
+        "IIT/NIT 2/3 Tuition Remission (₹1L–₹5L — verify officially)"
+      );
+    }
+  } else if (isTfw) {
     deduction = Math.max(deduction, grossAnnualFee);
     schemes.push("AICTE TFW (100% Tuition Waiver)");
   } else if (isMmvy) {
     deduction = Math.max(deduction, Math.round(grossAnnualFee * 0.9));
-    schemes.push("MP MMVY Scholarship");
+    schemes.push("MP MMVY Scholarship (verify cap on official portal)");
   }
 
   if (profile.gender === "Female") {
