@@ -102,7 +102,7 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
   try {
     const [collegesRes, cutoffsRes, scholarshipsRes] = await Promise.all([
       admin.from("colleges").select("*").limit(200),
-      admin.from("college_cutoffs").select("*").limit(500),
+      admin.from("college_cutoffs").select("*").limit(1500),
       admin.from("scholarships").select("*").limit(100),
     ]);
 
@@ -158,6 +158,7 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
             row.counselling_authority ?? baseFallback.counselling_authority,
           counselling_fee_inr:
             row.counselling_fee_inr ?? baseFallback.counselling_fee_inr,
+          exam_name: cutoff?.exam_name ?? "JEE Main",
           branch_code: branchCode,
           branch_name:
             cutoff?.branch_name ?? baseFallback.branch_name,

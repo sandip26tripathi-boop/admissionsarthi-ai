@@ -414,7 +414,8 @@ export function computeAutoAdmissionResult(
   profile: StudentProfile,
   calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR,
   catalog: CollegeCatalogItem[] = COLLEGE_CATALOG,
-  scholarships: ScholarshipItem[] = SCHOLARSHIP_CATALOG
+  scholarships: ScholarshipItem[] = SCHOLARSHIP_CATALOG,
+  examName: string = "JEE Main"
 ): AutoAdmissionResult {
   // Strict mode switch: NEVER show premature seat allotment when result is awaited or 12th appearing without declared JEE result
   const isCounsellingMode = profile.jee_status === "declared";
@@ -485,7 +486,12 @@ export function computeAutoAdmissionResult(
     };
   }
 
-  const regionFiltered = catalog.filter((c) => {
+  const normalizedExam = (examName || "JEE Main").trim().toLowerCase();
+  const examFilteredCatalog = catalog.filter(
+    (c) => (c.exam_name || "JEE Main").trim().toLowerCase() === normalizedExam
+  );
+
+  const regionFiltered = examFilteredCatalog.filter((c) => {
     if (c.women_only && profile.gender !== "Female") return false;
     if (profile.preferred_region === "home_state" && profile.state) {
       return c.state.toLowerCase() === profile.state.toLowerCase();
@@ -493,7 +499,7 @@ export function computeAutoAdmissionResult(
     return true;
   });
 
-  const baseEligiblePool = catalog.filter(
+  const baseEligiblePool = examFilteredCatalog.filter(
     (c) => !(c.women_only && profile.gender !== "Female")
   );
   const pool = regionFiltered.length > 0 ? regionFiltered : baseEligiblePool;

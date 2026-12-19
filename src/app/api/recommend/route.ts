@@ -210,7 +210,8 @@ export async function POST(req: NextRequest) {
       profile,
       calendar,
       catalog.colleges,
-      catalog.scholarships
+      catalog.scholarships,
+      body.exam_name || "JEE Main"
     );
     evaluateUnlockedQuotas(profile);
     await recordStudentLead(

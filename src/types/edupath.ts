@@ -118,6 +118,7 @@ export interface CollegeCatalogItem {
   aicte_approved: boolean;
   counselling_authority: string;
   counselling_fee_inr: number;
+  exam_name?: string;
   branch_code: string;
   branch_name: string;
   annual_tuition_fee_inr: number;
