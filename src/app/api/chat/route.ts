@@ -245,7 +245,12 @@ function tokenMatchKind(
 async function findMatchingCatalogSummary(
   question: string,
   _ctx?: StudentChatContext
-): Promise<{ summary: string; colleges: CollegeCatalogItem[] }> {
+): Promise<{
+  summary: string;
+  colleges: CollegeCatalogItem[];
+  catalogTotalColleges: number;
+  catalogSource: string;
+}> {
   const qLower = question.toLowerCase();
   void _ctx;
 
@@ -267,7 +272,14 @@ async function findMatchingCatalogSummary(
         .filter((tok) => tok.length >= 3 && !stopWords.has(tok))
     )
   );
-  if (tokens.length === 0) return { summary: "", colleges: [] };
+  if (tokens.length === 0) {
+    return {
+      summary: "",
+      colleges: [],
+      catalogTotalColleges: -1,
+      catalogSource: "skipped_no_tokens",
+    };
+  }
 
   try {
     const bundle = await getLiveCatalogBundle();
@@ -347,9 +359,16 @@ async function findMatchingCatalogSummary(
               .join("; ")}.`
           : "",
       colleges: top3.map((m) => m.college),
+      catalogTotalColleges: bundle.colleges.length,
+      catalogSource: bundle.source,
     };
   } catch {
-    return { summary: "", colleges: [] };
+    return {
+      summary: "",
+      colleges: [],
+      catalogTotalColleges: 0,
+      catalogSource: "error",
+    };
   }
 }
 
@@ -475,6 +494,8 @@ ${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
           openRouterKeys: openRouterApiKeys.length,
         },
         lang: effectiveLang,
+        catalogTotalColleges: catalogMatch.catalogTotalColleges,
+        catalogSource: catalogMatch.catalogSource,
         matchedCatalogCount: catalogMatch.colleges.length,
         matchedTopCollege: catalogMatch.colleges[0]?.short_name ?? null,
       }

@@ -309,8 +309,19 @@ export async function streamTextWithFailover(
           }
         );
         if (res.ok && res.body) return { upstream: res, provider: "groq" };
-      } catch {
-        // Next Groq key
+        const errBody = await res.text().catch(() => "");
+        console.warn("[ai-router] Provider stream failed", {
+          provider: "groq",
+          model: "llama-3.3-70b-versatile",
+          status: res.status,
+          error: errBody.replace(/\s+/g, " ").slice(0, 160),
+        });
+      } catch (err) {
+        console.warn("[ai-router] Provider stream exception", {
+          provider: "groq",
+          model: "llama-3.3-70b-versatile",
+          error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
+        });
       }
     }
 
@@ -340,8 +351,19 @@ export async function streamTextWithFailover(
           }
         );
         if (res.ok && res.body) return { upstream: res, provider: "gemini" };
-      } catch {
-        // Next Gemini key
+        const errBody = await res.text().catch(() => "");
+        console.warn("[ai-router] Provider stream failed", {
+          provider: "gemini",
+          model: "gemini-2.0-flash",
+          status: res.status,
+          error: errBody.replace(/\s+/g, " ").slice(0, 160),
+        });
+      } catch (err) {
+        console.warn("[ai-router] Provider stream exception", {
+          provider: "gemini",
+          model: "gemini-2.0-flash",
+          error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
+        });
       }
     }
 
@@ -371,8 +393,19 @@ export async function streamTextWithFailover(
           }
         );
         if (res.ok && res.body) return { upstream: res, provider: "openrouter" };
-      } catch {
-        // Next OpenRouter key
+        const errBody = await res.text().catch(() => "");
+        console.warn("[ai-router] Provider stream failed", {
+          provider: "openrouter",
+          model: "meta-llama/llama-3.3-70b-instruct:free",
+          status: res.status,
+          error: errBody.replace(/\s+/g, " ").slice(0, 160),
+        });
+      } catch (err) {
+        console.warn("[ai-router] Provider stream exception", {
+          provider: "openrouter",
+          model: "meta-llama/llama-3.3-70b-instruct:free",
+          error: err instanceof Error ? `${err.name}: ${err.message.slice(0, 120)}` : "unknown",
+        });
       }
     }
 
