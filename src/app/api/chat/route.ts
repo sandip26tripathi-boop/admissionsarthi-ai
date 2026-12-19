@@ -43,7 +43,7 @@ function buildChatCacheKey(
     ctx?.home_state || "IN",
     topCollege,
   ].join("|");
-  return `chat:v3:${scope}:${normQ}`;
+  return `chat:v4:${scope}:${normQ}`;
 }
 
 function createTextStream(text: string): ReadableStream<Uint8Array> {
@@ -485,7 +485,6 @@ ${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
       ctx,
       catalogMatch.colleges
     );
-    await cacheSet(cacheKey, fallback, 300);
 
     if (wantsStream) {
       return new Response(createTextStream(fallback), {
