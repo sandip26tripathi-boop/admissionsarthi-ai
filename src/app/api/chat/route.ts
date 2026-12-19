@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { streamTextWithFailover } from "@/lib/ai-router";
+import { getLiveCatalogBundle } from "@/lib/catalog-service";
 import {
   cacheGet,
   cacheSet,
@@ -155,6 +156,85 @@ function fallbackAdmissionAnswer(
     : `I am your 24×7 Profile-Aware AI Sarthi!${profileNote} Ask me about TFW/MMVY eligibility, Sakhi quota, your shortlisted colleges, or Telegram alerts.`;
 }
 
+async function findMatchingCatalogSummary(
+  question: string,
+  ctx?: StudentChatContext
+): Promise<string> {
+  const qLower = question.toLowerCase();
+  const shortlistedNames = new Set(
+    (ctx?.shortlisted_colleges ?? [])
+      .map((c) => c.college_name.toLowerCase().trim())
+      .filter(Boolean)
+  );
+
+  // Extract meaningful search tokens (>= 3 chars, excluding common generic words)
+  const stopWords = new Set([
+    "the", "and", "for", "with", "about", "what", "which", "how", "can", "are",
+    "tell", "best", "top", "good", "college", "colleges", "engineering", "btech",
+    "fee", "fees", "cutoff", "cutoffs", "rank", "branch", "admission", "hostel",
+    "india", "state", "govt", "private", "please", "give", "show", "have", "from",
+  ]);
+  const tokens = Array.from(
+    new Set(
+      qLower
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((tok) => tok.length >= 3 && !stopWords.has(tok))
+    )
+  );
+  if (tokens.length === 0) return "";
+
+  try {
+    const bundle = await getLiveCatalogBundle();
+    const seen = new Set<string>();
+    const matches: Array<{ score: number; summary: string }> = [];
+
+    for (const col of bundle.colleges) {
+      const nameLower = (col.name_en || "").toLowerCase();
+      const shortLower = (col.short_name || "").toLowerCase();
+      if (shortlistedNames.has(nameLower) || shortlistedNames.has(shortLower)) {
+        continue;
+      }
+
+      const cityLower = (col.city || "").toLowerCase();
+      const stateLower = (col.state || "").toLowerCase();
+      const dedupeKey = shortLower || nameLower;
+      if (!dedupeKey || seen.has(dedupeKey)) continue;
+
+      let score = 0;
+      for (const tok of tokens) {
+        if (shortLower && shortLower.includes(tok)) score += 3;
+        else if (nameLower && nameLower.includes(tok)) score += 2;
+        else if (cityLower && cityLower.includes(tok)) score += 1;
+        else if (stateLower && stateLower.includes(tok)) score += 1;
+      }
+
+      if (score >= 2 || (shortLower && qLower.includes(shortLower))) {
+        seen.add(dedupeKey);
+        const cutoffText =
+          col.closing_rank_gen && col.closing_rank_gen > 0
+            ? `, Approx ${col.branch_code || "B.Tech"} GEN Closing Rank ~${col.closing_rank_gen.toLocaleString("en-IN")}`
+            : "";
+        matches.push({
+          score,
+          summary: `${col.short_name || col.name_en} (${col.city}, ${col.state}; ${col.college_type}; Tuition ~₹${col.annual_tuition_fee_inr.toLocaleString("en-IN")}/yr, Hostel ~₹${col.hostel_fee_annual_inr.toLocaleString("en-IN")}/yr${cutoffText})`,
+        });
+      }
+    }
+
+    const top3 = matches
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map((m) => m.summary);
+
+    return top3.length > 0
+      ? `Live Catalog Matches (approximate reference data): ${top3.join("; ")}.`
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
@@ -163,7 +243,8 @@ export async function POST(req: NextRequest) {
       studentContext?: StudentChatContext;
       stream?: boolean;
     };
-    const question = body?.question?.trim();
+    const question =
+      typeof body?.question === "string" ? body.question.trim().slice(0, 500) : "";
     const lang: Language = body?.lang === "hi" ? "hi" : "en";
     const ctx = body?.studentContext;
     const wantsStream = body?.stream !== false;
@@ -175,9 +256,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Sliding-window per-user rate limit (30 messages/min)
+    // 1. Sliding-window per-user rate limit (15 messages/min for pilot)
     const clientKey = getClientIdentifier(req, "chat");
-    const rl = await checkRateLimit(clientKey, 30, 60);
+    const rl = await checkRateLimit(clientKey, 15, 60);
     if (!rl.allowed) {
       return rateLimitExceededResponse(rl, lang);
     }
@@ -217,9 +298,20 @@ export async function POST(req: NextRequest) {
         }.`
       : "No saved student profile yet.";
 
-    const systemPrompt = `You are AdmissionSarthi AI, a 24x7 self-service Indian engineering admission assistant (JEE, MP DTE, TFW, MMVY, AICTE Pragati, CLC Spot Rounds). Never promise human phone callbacks. Use the saved student context below to personalize answers accurately and advise verifying final fees/cutoffs on official college portals. Answer concisely in ${
+    const catalogContext = await findMatchingCatalogSummary(question, ctx);
+    const systemPrompt = `You are AdmissionSarthi AI, a 24x7 self-service Indian engineering admission assistant.
+Strict rules:
+1. Answer ONLY questions about Indian engineering admissions, JEE Main, MP DTE / JoSAA / CSAB counselling, college fees, cutoffs, scholarships (TFW, MMVY, AICTE Pragati), CLC/Spot Rounds, and how to use AdmissionSarthi AI.
+2. For ANY off-topic question (homework, coding, movies, politics, general chat, jokes, etc.), politely decline in 1 short sentence in ${
       lang === "hi" ? "Hindi (Devanagari)" : "English"
-    } in 2-4 sentences.\n\n${contextSummary}`;
+    } and redirect back to engineering admissions.
+3. Never promise human phone callbacks.
+4. Whenever quoting any cutoff or fee figure, briefly note that it is an approximate reference estimate and must be verified on the official portal.
+5. Keep answers concise (2-4 sentences) in ${
+      lang === "hi" ? "Hindi (Devanagari)" : "English"
+    }.
+
+${contextSummary}${catalogContext ? `\n${catalogContext}` : ""}`;
 
     // 3. Multi-provider streaming response (Groq -> Gemini -> OpenRouter)
     if (wantsStream) {
@@ -248,7 +340,7 @@ export async function POST(req: NextRequest) {
 
     // 4. Instant deterministic fallback (never crashes even if all external LLMs are busy)
     const fallback = fallbackAdmissionAnswer(question, lang, ctx);
-    await cacheSet(cacheKey, fallback, 3600);
+    await cacheSet(cacheKey, fallback, 300);
 
     if (wantsStream) {
       return new Response(createTextStream(fallback), {
