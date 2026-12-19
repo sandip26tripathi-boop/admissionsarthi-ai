@@ -13,6 +13,7 @@ export interface LiveCatalogBundle {
 
 interface RawCollegeRow {
   id: string;
+  name?: string;
   name_en?: string;
   name_hi?: string;
   short_name?: string;
@@ -69,6 +70,7 @@ interface RawCutoffRow {
 
 interface RawScholarshipRow {
   id: string;
+  name?: string;
   name_en?: string;
   name_hi?: string;
   provider?: string;
@@ -144,9 +146,9 @@ async function querySupabaseCatalog(): Promise<LiveCatalogBundle> {
             matchingCutoffs.length > 1 && cutoff
               ? `${row.id}-${branchCode.toLowerCase()}`
               : row.id,
-          name_en: row.name_en ?? baseFallback.name_en,
-          name_hi: row.name_hi ?? row.name_en ?? baseFallback.name_hi,
-          short_name: row.short_name ?? row.name_en ?? baseFallback.short_name,
+          name_en: row.name_en ?? row.name ?? baseFallback.name_en,
+          name_hi: row.name_hi ?? row.name_en ?? row.name ?? baseFallback.name_hi,
+          short_name: row.short_name ?? row.name_en ?? row.name ?? baseFallback.short_name,
           city: row.city ?? baseFallback.city,
           state: row.state ?? baseFallback.state,
           address: row.address ?? baseFallback.address,
@@ -296,7 +298,7 @@ export async function getLiveCatalogBundle(): Promise<
   LiveCatalogBundle & { cached: boolean }
 > {
   const { data, cached } = await cacheGetOrSet<LiveCatalogBundle>(
-    "live:catalog:colleges_scholarships:v1",
+    "live:catalog:colleges_scholarships:v2",
     600,
     querySupabaseCatalog
   );
