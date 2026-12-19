@@ -45,7 +45,7 @@ function buildChatCacheKey(
     ctx?.home_state || "IN",
     topCollege,
   ].join("|");
-  return `chat:v5:${scope}:${normQ}`;
+  return `chat:v6:${scope}:${normQ}`;
 }
 
 function createTextStream(text: string): ReadableStream<Uint8Array> {
@@ -244,6 +244,17 @@ function tokenMatchKind(
   return "none";
 }
 
+const COLLEGE_ALIAS_MAP: Record<string, string> = {
+  iitb: "iit bombay",
+  iitd: "iit delhi",
+  iitm: "iit madras",
+  iitk: "iit kanpur",
+  iitkgp: "iit kharagpur",
+  iitr: "iit roorkee",
+  iitg: "iit guwahati",
+  iith: "iit hyderabad",
+};
+
 async function findMatchingCatalogSummary(
   question: string,
   _ctx?: StudentChatContext
@@ -253,7 +264,12 @@ async function findMatchingCatalogSummary(
   catalogTotalColleges: number;
   catalogSource: string;
 }> {
-  const qLower = question.toLowerCase();
+  let qLower = question.toLowerCase();
+  for (const [alias, expanded] of Object.entries(COLLEGE_ALIAS_MAP)) {
+    if (new RegExp(`\\b${alias}\\b`, "i").test(qLower)) {
+      qLower = `${qLower} ${expanded}`;
+    }
+  }
   void _ctx;
 
   // Extract meaningful search tokens (>= 3 chars, excluding common generic/Hinglish words)
@@ -453,6 +469,15 @@ export async function POST(req: NextRequest) {
 
     const effectiveLang = detectEffectiveLanguage(question, lang);
     const catalogMatch = await findMatchingCatalogSummary(question, ctx);
+    const topMatched = catalogMatch.colleges[0];
+    console.info("[/api/chat] Catalog grounding check", {
+      catalogSource: catalogMatch.catalogSource,
+      catalogTotalColleges: catalogMatch.catalogTotalColleges,
+      matchedCatalogCount: catalogMatch.colleges.length,
+      matchedTopCollege: topMatched?.short_name ?? topMatched?.name_en ?? null,
+      matchedTuitionFee: topMatched?.annual_tuition_fee_inr ?? null,
+      matchedHostelFee: topMatched?.hostel_fee_annual_inr ?? null,
+    });
     const catalogContext = catalogMatch.summary;
     const systemPrompt = `You are AdmissionSarthi AI, a 24x7 self-service Indian engineering admission assistant.
 Strict rules:
