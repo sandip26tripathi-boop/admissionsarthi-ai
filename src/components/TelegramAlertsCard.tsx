@@ -92,24 +92,27 @@ export function TelegramAlertsCard({
               : "✅ Test alert delivered cleanly to Telegram!",
         });
       } else {
+        const reason =
+          data.error ||
+          data.detail ||
+          data.note ||
+          `HTTP ${res.status} (${data.status || "failed"})`;
         setFeedback({
           ok: false,
           text:
-            data.error ||
-            data.note ||
-            data.detail ||
-            (lang === "hi"
-              ? "Chat ID सहेजा गया। बॉट सक्रिय होने पर अलर्ट मिलने लगेंगे।"
-              : "Chat ID saved. Alerts will deliver once Telegram Bot is active."),
+            lang === "hi"
+              ? `Telegram अलर्ट विफल: ${reason}`
+              : `Telegram alert failed: ${reason}`,
         });
       }
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       setFeedback({
         ok: false,
         text:
           lang === "hi"
-            ? "Telegram टेस्ट भेजने में अस्थायी समस्या आई।"
-            : "Could not reach Telegram alert endpoint right now.",
+            ? `Telegram अनुरोध त्रुटि: ${msg}`
+            : `Could not reach Telegram alert endpoint: ${msg}`,
       });
     } finally {
       setSending(false);

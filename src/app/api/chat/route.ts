@@ -146,13 +146,13 @@ function fallbackAdmissionAnswer(
     q.includes("प्रमाणपत्र")
   ) {
     return lang === "hi"
-      ? "दस्तावेज़ त्रुटि के लिए कृपया स्पष्ट PDF (≤5MB) या फोटो/हस्ताक्षर JPG/PNG अपलोड करें। आय/OBC-NCL प्रमाणपत्र 31 मार्च के बाद वैध होना चाहिए और आधार कार्ड अपलोड न करें।"
-      : "For document or OTP issues: upload crisp PDFs (≤5MB) or JPG/PNG for photo/signature (auto-resized to NTA limits), keep Income/OBC-NCL certificates valid after March 31, and sign in directly via Google OAuth (no SMS OTP required).";
+      ? "AdmissionSarthi AI पूर्णतः Zero-Document मॉडल पर चलता है — यहाँ कोई फोटो, हस्ताक्षर, आधार या PDF अपलोड करने की आवश्यकता नहीं है। केवल अपना रैंक/पर्सेंटाइल दर्ज करें, Google से लॉगिन करें और मुफ़्त Telegram अलर्ट चालू करें।"
+      : "AdmissionSarthi AI follows a Zero-Document model — you never need to upload photos, signatures, Aadhaar, or PDF marksheets here. Simply enter your exam rank/percentile, sign in with Google, and enable free Telegram deadline alerts.";
   }
 
   return lang === "hi"
-    ? `मैं 24×7 आपकी प्रोफाइल के अनुसार सहायता के लिए उपलब्ध हूँ।${profileNote} आप TFW, MMVY, Sakhi कोटा, शॉर्टलिस्टेड कॉलेज फीस या दस्तावेज़ सत्यापन के बारे में पूछ सकते हैं।`
-    : `I am your 24×7 Profile-Aware AI Sarthi!${profileNote} Ask me about TFW/MMVY eligibility, Sakhi quota, your shortlisted colleges, or document verification.`;
+    ? `मैं 24×7 आपकी प्रोफाइल के अनुसार सहायता के लिए उपलब्ध हूँ।${profileNote} आप TFW, MMVY, Sakhi कोटा, शॉर्टलिस्टेड कॉलेज फीस या Telegram अलर्ट के बारे में पूछ सकते हैं।`
+    : `I am your 24×7 Profile-Aware AI Sarthi!${profileNote} Ask me about TFW/MMVY eligibility, Sakhi quota, your shortlisted colleges, or Telegram alerts.`;
 }
 
 export async function POST(req: NextRequest) {

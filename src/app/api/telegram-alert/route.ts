@@ -69,45 +69,63 @@ export async function POST(req: NextRequest) {
 
     // Persist chat ID to student_profiles if student explicitly saves/tests with their UID or Sarthi ID
     if (body.saveChatId && rawChatId) {
-      const admin = createSupabaseAdminClient();
-      if (admin) {
-        if (body.firebase_uid) {
-          await admin
-            .from("student_profiles")
-            .update({
-              telegram_chat_id: rawChatId,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("firebase_uid", body.firebase_uid)
-            .then(() => null, () => null);
-        } else if (body.sarthiApplicationId) {
-          await admin
-            .from("student_profiles")
-            .update({
-              telegram_chat_id: rawChatId,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("sarthi_id", body.sarthiApplicationId)
-            .then(() => null, () => null);
+      try {
+        const admin = createSupabaseAdminClient();
+        if (admin) {
+          if (body.firebase_uid) {
+            const { error: dbErr } = await admin
+              .from("student_profiles")
+              .update({
+                telegram_chat_id: rawChatId,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("firebase_uid", body.firebase_uid);
+            if (dbErr) {
+              console.error("[/api/telegram-alert] Supabase saveChatId (uid) error:", dbErr.message);
+            }
+          } else if (body.sarthiApplicationId) {
+            const { error: dbErr } = await admin
+              .from("student_profiles")
+              .update({
+                telegram_chat_id: rawChatId,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("sarthi_id", body.sarthiApplicationId);
+            if (dbErr) {
+              console.error("[/api/telegram-alert] Supabase saveChatId (sarthi_id) error:", dbErr.message);
+            }
+          }
         }
+      } catch (dbCatchErr) {
+        console.error("[/api/telegram-alert] Unexpected Supabase error:", dbCatchErr);
       }
     }
 
     if (!telegramBotToken) {
-      return NextResponse.json({
-        sent: false,
-        status: "skipped_unconfigured",
-        savedToProfile: Boolean(body.saveChatId && rawChatId),
-        note: "TELEGRAM_BOT_TOKEN not configured on server yet; alert skipped gracefully.",
-      });
+      console.error("[/api/telegram-alert] Missing TELEGRAM_BOT_TOKEN on server.");
+      return NextResponse.json(
+        {
+          sent: false,
+          status: "skipped_unconfigured",
+          savedToProfile: Boolean(body.saveChatId && rawChatId),
+          error: "Missing TELEGRAM_BOT_TOKEN in server environment variables.",
+          note: "Set TELEGRAM_BOT_TOKEN in Vercel Environment Variables and redeploy.",
+        },
+        { status: 500 }
+      );
     }
 
     if (!resolvedChatId) {
-      return NextResponse.json({
-        sent: false,
-        status: "skipped_no_chat_id",
-        note: "Provide a numeric Telegram Chat ID from @userinfobot (or configure TELEGRAM_ADMIN_CHAT_ID).",
-      });
+      console.error("[/api/telegram-alert] Missing chatId and TELEGRAM_ADMIN_CHAT_ID.");
+      return NextResponse.json(
+        {
+          sent: false,
+          status: "skipped_no_chat_id",
+          error: "No numeric Telegram Chat ID provided (and TELEGRAM_ADMIN_CHAT_ID is unset).",
+          note: "Provide a numeric Telegram Chat ID from @userinfobot.",
+        },
+        { status: 400 }
+      );
     }
 
     const safeMessage =
@@ -122,17 +140,40 @@ export async function POST(req: NextRequest) {
       message: safeMessage,
     });
 
+    if (!result.sent) {
+      console.error("[/api/telegram-alert] Delivery failed:", {
+        status: result.status,
+        detail: result.detail,
+        chatId: resolvedChatId,
+      });
+      return NextResponse.json(
+        {
+          sent: false,
+          status: result.status,
+          error: result.detail ?? "Telegram API rejected the message.",
+          detail: result.detail,
+          savedToProfile: Boolean(body.saveChatId && rawChatId),
+        },
+        { status: 502 }
+      );
+    }
+
     return NextResponse.json({
-      sent: result.sent,
+      sent: true,
       status: result.status,
-      detail: result.detail,
       savedToProfile: Boolean(body.saveChatId && rawChatId),
     });
-  } catch {
-    return NextResponse.json({
-      sent: false,
-      status: "failed",
-      note: "Telegram notification handled gracefully.",
-    });
+  } catch (err) {
+    const errMessage = err instanceof Error ? err.message : String(err);
+    console.error("[/api/telegram-alert] Unexpected route error:", err);
+    return NextResponse.json(
+      {
+        sent: false,
+        status: "failed",
+        error: `Telegram route error: ${errMessage}`,
+        detail: errMessage,
+      },
+      { status: 500 }
+    );
   }
 }

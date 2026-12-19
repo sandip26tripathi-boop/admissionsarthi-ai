@@ -263,12 +263,12 @@ export const translations = {
     faqNoResults: "No matching help article found. Ask our 24×7 AI Sarthi assistant in the bottom-right!",
     faqs: [
       {
-        q: "Do I need to upload my Passport Photo, Signature, or Marksheets here?",
-        a: "No. AdmissionSarthi AI strictly follows a Zero-Document DPDP Act 2023 model and does NOT require, upload, or store any photo, signature, Aadhaar, or PDF marksheet on its servers. You can proceed directly from Basic Academic Profile to Google Sign-In and Recommendations. An optional 100% browser-only Photo & Signature Resizer (HTML5 Canvas) is provided solely as a free local tool — nothing leaves your device.",
+        q: "How does roll-number and score entry work without uploading documents?",
+        a: "Simply type your exam name, percentile/CRL rank (or choose 'Appearing / Result Awaited'), category, gender, home state, and annual budget directly in the form — zero marksheets, photos, or PDFs need to be uploaded to our servers. When official exam results arrive, enter your roll number or score to instantly unlock updated college matches.",
       },
       {
-        q: "When should I check the validity of my Income or OBC-NCL certificate?",
-        a: "AdmissionSarthi AI never stores your certificates, so please check validity directly before applying on official portals (JoSAA, CSAB, or State DTE). Most counseling authorities require Income and OBC-NCL/EWS certificates issued on or after April 1 (valid after March 31) of the current admission cycle.",
+        q: "How do I enable free Telegram deadline & counseling alerts?",
+        a: "Open Telegram, search for our AdmissionSarthi bot and tap 'Start'. Then message @userinfobot to get your numeric Chat ID, paste it into the 'Free Telegram Alerts' card on your dashboard, and click 'Send Test Alert' to verify live delivery.",
       },
       {
         q: "I am not receiving an email/SMS OTP or cannot sign in — what should I do?",
@@ -575,12 +575,12 @@ export const translations = {
     faqNoResults: "कोई मेल खाने वाला प्रश्न नहीं मिला। नीचे दाईं ओर 24×7 AI सारथी से सीधे पूछें!",
     faqs: [
       {
-        q: "क्या मुझे यहाँ पासपोर्ट फोटो, हस्ताक्षर या PDF मार्कशीट अपलोड करनी होगी?",
-        a: "नहीं। AdmissionSarthi AI पूर्णतः Zero-Document DPDP Act 2023 मॉडल पर काम करता है और किसी भी सर्वर पर आपकी फोटो, हस्ताक्षर, आधार या PDF मार्कशीट न मांगता है और न ही सेव करता है। आप बेसिक प्रोफाइल भरकर सीधे Google लॉगिन व कॉलेज सुझाव देख सकते हैं। केवल आपकी सुविधा के लिए एक वैकल्पिक 100% ब्राउज़र-आधारित फोटो/हस्ताक्षर रिसाइज़र टूल दिया गया है — कोई भी फ़ाइल आपके डिवाइस से बाहर नहीं जाती।",
+        q: "बिना दस्तावेज़ अपलोड किए रोल नंबर और स्कोर एंट्री कैसे काम करती है?",
+        a: "बस फॉर्म में अपनी परीक्षा का नाम, पर्सेंटाइल/CRL रैंक (या 'Appearing / Result Awaited'), श्रेणी, लिंग, गृह राज्य और वार्षिक बजट दर्ज करें — हमारे सर्वर पर कोई भी मार्कशीट, फोटो या PDF अपलोड करने की आवश्यकता नहीं है। रिजल्ट आने पर अपना रोल नंबर या स्कोर दर्ज करके तुरंत अपडेटेड कॉलेज सूची देख सकते हैं।",
       },
       {
-        q: "मुझे आय (Income) या OBC-NCL प्रमाणपत्र की वैधता कब जांचनी चाहिए?",
-        a: "चूँकि AdmissionSarthi AI कोई प्रमाणपत्र सेव नहीं करता, कृपया आधिकारिक पोर्टल (JoSAA, CSAB या राज्य DTE) पर आवेदन करने से पहले प्रमाणपत्र की वैधता स्वयं जांच लें। अधिकांश काउंसलिंग में वर्तमान प्रवेश सत्र के लिए 31 मार्च के बाद (1 अप्रैल या उसके बाद) जारी प्रमाणपत्र मान्य होता है।",
+        q: "मुफ़्त Telegram डेडलाइन और काउंसलिंग अलर्ट कैसे चालू करें?",
+        a: "Telegram ऐप खोलें, हमारे AdmissionSarthi बॉट को खोजकर 'Start' दबाएँ। फिर @userinfobot से अपना अंकों वाला (Numeric) Chat ID प्राप्त करें, उसे डैशबोर्ड के 'Free Telegram Alerts' बॉक्स में पेस्ट करें और 'Send Test Alert' पर क्लिक करके पुष्टि करें।",
       },
       {
         q: "ईमेल/SMS OTP न मिलने या साइन-इन न होने पर क्या करें?",
