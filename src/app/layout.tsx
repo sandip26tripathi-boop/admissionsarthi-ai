@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { getServerEnv } from "@/lib/env";
+import { Analytics } from "@vercel/analytics/next";
 
 const appUrl = getServerEnv().appUrl;
 
@@ -99,6 +100,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchemas) }}
         />
         {children}
+        <Analytics />
       </body>
     </html>
   );
