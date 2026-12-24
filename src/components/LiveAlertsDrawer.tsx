@@ -30,6 +30,8 @@ interface LiveAlertsDrawerProps {
   agreedExamCodes: string[];
   onAlertAction: (alert: PersonalizedAlertItem) => void;
   onSyncCalendar?: (calendar: ExamCalendarEntry[]) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function LiveAlertsDrawer({
@@ -40,8 +42,15 @@ export function LiveAlertsDrawer({
   agreedExamCodes,
   onAlertAction,
   onSyncCalendar,
+  open: controlledOpen,
+  onOpenChange,
 }: LiveAlertsDrawerProps) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next);
+    else setInternalOpen(next);
+  };
   const [readIds, setReadIds] = useState<string[]>([]);
   const [remoteLogs, setRemoteLogs] = useState<
     { id: string; summary: string; created_at: string }[]
@@ -279,8 +288,6 @@ export function LiveAlertsDrawer({
     student,
   ]);
 
-  const unreadCount = alerts.filter((a) => !readIds.includes(a.id)).length;
-
   const toggleRead = (id: string) => {
     setReadIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -289,24 +296,6 @@ export function LiveAlertsDrawer({
 
   return (
     <>
-      {/* Sleek Compact Floating Pill Above Bottom-Right AI Chatbot */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Open My Live Alerts Drawer"
-        className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2.5 rounded-full border border-[#B47B2B] bg-[#2C1810] px-4 py-2.5 text-sm font-bold text-[#FFFDF9] shadow-xl transition hover:scale-[1.03] hover:bg-[#3E2318]"
-      >
-        <BellRing className="h-4 w-4 text-[#D4A359]" />
-        <span>{lang === "hi" ? "मेरे लाइव अलर्ट" : "My Live Alerts"}</span>
-        <span className="rounded-full bg-[#B47B2B] px-2 py-0.5 text-xs font-extrabold text-[#140D0A]">
-          {admissionResult
-            ? `${unreadCount} ${lang === "hi" ? "नए" : "New"}`
-            : lang === "hi"
-            ? "सेटअप"
-            : "Setup"}
-        </span>
-      </button>
-
       {/* Slide-Over Side Panel (Desktop) / Bottom-Sheet Drawer (Mobile) */}
       {open && (
         <div

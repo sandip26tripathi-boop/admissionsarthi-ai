@@ -7,6 +7,7 @@ import {
   Info,
   Loader2,
   Lock,
+  Share2,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 } from "@/types/edupath";
 import { COLLEGE_CATALOG } from "@/lib/mock-data";
 import { computeTentativePreviewMatches } from "@/lib/match-engine";
+import { buildCollegeWhatsAppShareUrl } from "@/lib/whatsapp-share";
 
 interface TentativePreviewSectionProps {
   lang: Language;
@@ -174,7 +176,7 @@ export function TentativePreviewSection({
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#1E6B52] dark:text-emerald-300" />
           <span>
             {lang === "hi"
-              ? "ड्युअल-सेफ्टी एडमिशन कवच: आधिकारिक परीक्षा परिणाम (पर्सेंटाइल / CRL रैंक / 12वीं PCM %) दर्ज करने तक 'अंतिम सीट आवंटन / आधिकारिक चॉइस लॉकिंग' सुरक्षित रूप से बंद (Disabled) रहती है। यह सूची केवल प्रारंभिक कॉलेज खोज के लिए है (अनुमानित रैंक आधार: ~" +
+              ? "सुरक्षा और सत्यापन जांच: आधिकारिक परीक्षा परिणाम (पर्सेंटाइल / CRL रैंक / 12वीं PCM %) दर्ज करने तक 'अंतिम सीट आवंटन / आधिकारिक चॉइस लॉकिंग' सुरक्षित रूप से बंद रहती है। यह सूची केवल प्रारंभिक कॉलेज खोज के लिए है (अनुमानित रैंक आधार: ~" +
                 estimatedRank.toLocaleString("en-IN") +
                 ")।"
               : "Dual-Safety Admission Shield: Final Seat Allotment and Official Choice Locking remain disabled until you manually enter your declared official exam score (Percentile / CRL Rank / Class 12 %). This preview is purely for exploration using an indicative reference rank (~" +
@@ -335,6 +337,20 @@ export function TentativePreviewSection({
                       : "Verify on Official Website"}
                   </span>
                   <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+
+                <a
+                  href={buildCollegeWhatsAppShareUrl(college, lang)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#1E6B52]/50 bg-[#1E6B52]/10 px-3 py-1.5 text-xs font-bold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:border-emerald-700/60 dark:text-emerald-300"
+                >
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {lang === "hi"
+                      ? "WhatsApp पर शेयर करें"
+                      : "Share on WhatsApp"}
+                  </span>
                 </a>
 
                 <button

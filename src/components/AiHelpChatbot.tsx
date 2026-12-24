@@ -27,6 +27,20 @@ interface SpeechRecognitionInstance {
   stop: () => void;
 }
 
+function renderCleanChatText(text: string) {
+  const parts = text.split(/(\*\*[^*\n]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part.replace(/\*\*/g, "");
+  });
+}
+
 export function AiHelpChatbot({
   lang,
   student,
@@ -226,13 +240,13 @@ export function AiHelpChatbot({
             {visibleMessages.map((msg, idx) => (
               <div
                 key={idx}
-                className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
+                className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 leading-relaxed ${
                   msg.role === "user"
                     ? "ml-auto bg-[#2C1810] text-[#FFFDF9] dark:bg-[#B47B2B] dark:text-[#140D0A]"
                     : "bg-[#F6F1E7] text-[#2C1810] ring-1 ring-[#E5D9C5] dark:bg-[#140D0A] dark:text-[#F6F1E7] dark:ring-[#3A251B]"
                 }`}
               >
-                {msg.text}
+                {renderCleanChatText(msg.text)}
               </div>
             ))}
           </div>

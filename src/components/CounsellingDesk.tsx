@@ -46,6 +46,7 @@ import {
   downloadProvisionalAdmissionLetterPdf,
 } from "@/lib/pdf-generator";
 import { CampusImage } from "@/components/CampusImage";
+import { buildCollegeWhatsAppShareUrl } from "@/lib/whatsapp-share";
 import { PortalAutoFillModal } from "@/components/PortalAutoFillModal";
 import { TelegramAlertsCard } from "@/components/TelegramAlertsCard";
 import {
@@ -804,6 +805,19 @@ export function CounsellingDesk({
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
+                  <a
+                    href={buildCollegeWhatsAppShareUrl(activeCollege, lang)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-2.5 py-1 text-[11px] font-bold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:text-emerald-300"
+                  >
+                    <Share2 className="h-3 w-3 shrink-0" />
+                    <span>
+                      {lang === "hi"
+                        ? "WhatsApp पर शेयर करें"
+                        : "Share on WhatsApp"}
+                    </span>
+                  </a>
                 </div>
               </div>
 
@@ -1619,6 +1633,20 @@ export function CounsellingDesk({
                           <SkipForward className="h-3.5 w-3.5" />
                           <span>{examCopy.skipBtn}</span>
                         </button>
+
+                        <a
+                          href={buildCollegeWhatsAppShareUrl(col, lang)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#1E6B52]/50 bg-[#1E6B52]/10 px-3 py-1.5 text-xs font-bold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:border-emerald-700/60 dark:text-emerald-300"
+                        >
+                          <Share2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {lang === "hi"
+                              ? "WhatsApp पर शेयर करें"
+                              : "Share on WhatsApp"}
+                          </span>
+                        </a>
                       </div>
                     </div>
                   );

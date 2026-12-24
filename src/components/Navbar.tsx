@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  Bell,
   BookOpen,
   CheckCircle2,
   GraduationCap,
@@ -27,6 +28,8 @@ interface NavbarProps {
   onDemoSignIn: (email: string, uid?: string, idToken?: string) => void;
   onSignOut: () => void;
   onGoHome?: () => void;
+  onOpenAlerts?: () => void;
+  alertsActive?: boolean;
 }
 
 export function Navbar({
@@ -38,6 +41,8 @@ export function Navbar({
   onDemoSignIn,
   onSignOut,
   onGoHome,
+  onOpenAlerts,
+  alertsActive = false,
 }: NavbarProps) {
   const copy = t(lang);
   const [showManual, setShowManual] = useState(false);
@@ -74,31 +79,31 @@ export function Navbar({
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-[#E5D9C5] bg-[#FFFDF9]/95 backdrop-blur-md dark:border-[#3A251B] dark:bg-[#140D0A]/95">
-        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8">
           <button
             type="button"
             onClick={onGoHome}
-            className="flex items-center gap-3 rounded-xl text-left transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#B47B2B]/50"
+            className="flex min-w-0 items-center gap-2 rounded-xl text-left transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#B47B2B]/50 sm:gap-3"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2C1810] text-[#B47B2B] shadow-sm ring-1 ring-[#B47B2B]/50">
-              <GraduationCap className="h-6 w-6" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2C1810] text-[#B47B2B] shadow-sm ring-1 ring-[#B47B2B]/50 sm:h-11 sm:w-11">
+              <GraduationCap className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <span className="text-lg font-bold tracking-tight text-[#2C1810] dark:text-[#F6F1E7] sm:text-xl">
+            <span className="hidden truncate text-base font-bold tracking-tight text-[#2C1810] dark:text-[#F6F1E7] min-[480px]:inline sm:text-xl">
               {copy.brandName}
             </span>
           </button>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {/* EN | हिंदी Toggle */}
             <div
-              className="inline-flex rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] p-1 dark:border-[#3A251B] dark:bg-[#221611]"
+              className="inline-flex rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] p-0.5 sm:p-1 dark:border-[#3A251B] dark:bg-[#221611]"
               role="group"
               aria-label="Language Selector"
             >
               <button
                 type="button"
                 onClick={() => onSelectLang("en")}
-                className={`min-h-[38px] rounded-lg px-3.5 py-1 text-sm font-semibold transition ${
+                className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition sm:min-h-[38px] sm:px-3.5 sm:text-sm ${
                   lang === "en"
                     ? "bg-[#2C1810] text-[#FFFDF9] shadow-sm dark:bg-[#B47B2B] dark:text-[#140D0A]"
                     : "text-[#2C1810]/75 hover:text-[#2C1810] dark:text-[#F6F1E7]/75"
@@ -109,7 +114,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() => onSelectLang("hi")}
-                className={`min-h-[38px] rounded-lg px-3.5 py-1 text-sm font-semibold transition ${
+                className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition sm:min-h-[38px] sm:px-3.5 sm:text-sm ${
                   lang === "hi"
                     ? "bg-[#2C1810] text-[#FFFDF9] shadow-sm dark:bg-[#B47B2B] dark:text-[#140D0A]"
                     : "text-[#2C1810]/75 hover:text-[#2C1810] dark:text-[#F6F1E7]/75"
@@ -119,14 +124,42 @@ export function Navbar({
               </button>
             </div>
 
+            {/* Alerts Bell Button (replaces overlapping mobile floating pill) */}
+            {onOpenAlerts && (
+              <button
+                type="button"
+                onClick={onOpenAlerts}
+                title={lang === "hi" ? "मेरे लाइव अलर्ट" : "Alerts"}
+                aria-label={
+                  lang === "hi" ? "मेरे लाइव अलर्ट खोलें" : "Open Live Alerts"
+                }
+                className="relative inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#B47B2B]/60 bg-[#FFFDF9] px-2 text-sm font-semibold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359] sm:min-h-[44px] sm:min-w-[44px] lg:px-3"
+              >
+                <Bell className="h-4 w-4 text-[#B47B2B] sm:h-[18px] sm:w-[18px]" />
+                <span className="hidden lg:inline">
+                  {lang === "hi" ? "अलर्ट" : "Alerts"}
+                </span>
+                {alertsActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#1E6B52] ring-2 ring-[#FFFDF9] dark:ring-[#221611]"
+                  />
+                )}
+              </button>
+            )}
+
             {/* Day / Night Icon */}
             <button
               type="button"
               onClick={onToggleDark}
               aria-label="Toggle Day or Night Theme"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]"
+              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359] sm:min-h-[44px] sm:min-w-[44px]"
             >
-              {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              {darkMode ? (
+                <Sun className="h-4 w-4 sm:h-5 sm:w-5" />
+              ) : (
+                <Moon className="h-4 w-4 sm:h-5 sm:w-5" />
+              )}
             </button>
 
             {/* Google Sign-In Status */}
@@ -135,7 +168,7 @@ export function Navbar({
                 type="button"
                 onClick={onSignOut}
                 title={userEmail}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-3.5 py-2 text-sm font-semibold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:text-emerald-300"
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-[#1E6B52]/40 bg-[#1E6B52]/10 px-2.5 py-2 text-sm font-semibold text-[#1E6B52] transition hover:bg-[#1E6B52]/20 dark:text-emerald-300 sm:min-h-[44px] sm:px-3.5"
               >
                 <span className="hidden max-w-[160px] truncate sm:inline">
                   {userEmail}
@@ -146,7 +179,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-3.5 py-2 text-sm font-semibold text-[#2C1810] shadow-sm transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7]"
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-[#E5D9C5] bg-[#FFFDF9] px-2.5 py-2 text-sm font-semibold text-[#2C1810] shadow-sm transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#F6F1E7] sm:min-h-[44px] sm:px-3.5"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -173,7 +206,7 @@ export function Navbar({
             {/* Direct Link to Full Bilingual User Guide */}
             <Link
               href="/guide"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#B47B2B]/50 bg-[#FFFDF9] px-3.5 py-2 text-sm font-semibold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#B47B2B]/50 bg-[#FFFDF9] px-2.5 py-2 text-sm font-semibold text-[#2C1810] transition hover:bg-[#F6F1E7] dark:border-[#3A251B] dark:bg-[#221611] dark:text-[#D4A359] sm:min-h-[44px] sm:px-3.5"
             >
               <BookOpen className="h-4 w-4 text-[#B47B2B]" />
               <span className="hidden lg:inline">
@@ -186,7 +219,7 @@ export function Navbar({
               type="button"
               onClick={() => setShowManual(true)}
               aria-label={copy.userManualBtn}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2C1810] px-4 py-2 text-sm font-semibold text-[#FFFDF9] transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A]"
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-[#2C1810] px-2.5 py-2 text-sm font-semibold text-[#FFFDF9] transition hover:bg-[#3E2318] dark:bg-[#B47B2B] dark:text-[#140D0A] sm:min-h-[44px] sm:px-4"
             >
               <Menu className="h-4 w-4" />
               <span className="hidden md:inline">{copy.userManualBtn}</span>

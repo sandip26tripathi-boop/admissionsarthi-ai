@@ -51,6 +51,7 @@ export default function AdmissionSarthiPage() {
     undefined
   );
   const [sessionResetKey, setSessionResetKey] = useState(0);
+  const [alertsOpen, setAlertsOpen] = useState(false);
 
   const createEmptyProfile = (): StudentProfile => ({
     ...EMPTY_STUDENT_PROFILE,
@@ -119,6 +120,7 @@ export default function AdmissionSarthiPage() {
     setShowAuthModal(false);
     setWizardStepHint(1);
     setFunnelStage("form");
+    setAlertsOpen(false);
     setSessionResetKey((prev) => prev + 1);
   };
 
@@ -608,6 +610,8 @@ export default function AdmissionSarthiPage() {
         }}
         onSignOut={handleSignOut}
         onGoHome={handleGoHome}
+        onOpenAlerts={() => setAlertsOpen(true)}
+        alertsActive={Boolean(admissionResult)}
       />
 
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -673,6 +677,8 @@ export default function AdmissionSarthiPage() {
         agreedExamCodes={agreedExamCodes}
         onAlertAction={handleAlertAction}
         onSyncCalendar={handleSyncCalendar}
+        open={alertsOpen}
+        onOpenChange={setAlertsOpen}
       />
       <AiHelpChatbot
         lang={lang}
