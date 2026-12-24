@@ -22,8 +22,8 @@ export const translations = {
         desc: "Sign in securely with Google (Gmail) and click 'Confirm & Final Submit'. AdmissionSarthi AI is 100% Free for students—your profile saves to Supabase, launches 4 autonomous AI agents, and unlocks your dashboard immediately.",
       },
       {
-        title: "4. Official Portal Agree/Skip, Auto-Fill & Roll No. Sync",
-        desc: "Only currently active exam/university forms appear. Click 'Agree & Proceed' to open official portals with 1-Click Auto-Fill, or 'Skip' options cleanly. Enter your Roll No. later to unlock counselling.",
+        title: "4. Official Portal Agree/Skip, Auto-Fill & Manual Result Entry",
+        desc: "Only currently active exam/university forms appear. Click 'Agree & Proceed' to open official portals with 1-Click Auto-Fill, or 'Skip' options cleanly. Once official results are declared, enter your percentile / CRL rank / Class 12 % manually to unlock updated matches.",
       },
       {
         title: "5. Add-Any-College Search, 2-College Compare & 2-Point Guard",
@@ -117,7 +117,7 @@ export const translations = {
       jeeRankPlaceholder: "e.g., 68400",
       targetingAdv: "Targeting JEE Advanced (IIT Track)",
       awaitedNotice:
-        "No premature college seat will be shown. After submission, your Exam Preparation & Agree/Skip Desk will open with pre-filled drafts, Admit Card alerts, and Roll-Number result auto-fetching.",
+        "No official seat allotment will be shown before results are declared, though you can explore our Tentative / Previous-Year Cutoff Preview inside Stage 3. Because NTA JEE Main, CBSE, and State Boards require captcha, DOB, and/or OTP, third-party apps cannot auto-fetch results from a roll number alone. Once declared, enter your percentile / CRL rank / Class 12 % manually (or use DigiLocker where enabled) to unlock updated college matches.",
       branches: "Preferred Engineering Branches (Min 1 Required)",
       region: "Preferred Admission Region",
       regionHome: "Home State Only",
@@ -149,7 +149,7 @@ export const translations = {
       badge: "Mode A • Open National & University Applications",
       title: "Currently Open Applications & Result Tracker",
       subtitle:
-        "Because your exam result is awaited, no premature college seat is shown. All major December-window B.Tech applications are pre-filled below—click Agree to open the official portal with 1-click Copy Helper, or enter your Roll Number once exams conclude.",
+        "Because your official result is awaited, Final Seat Allotment & Choice Locking stay disabled. You can explore open B.Tech applications and the unlocked Tentative / Previous-Year Cutoff Preview below—and once results are declared, enter your percentile, CRL rank, or Class 12 % manually to unlock live Counselling.",
       actionRequiredBadge: "Application Live • Form Pre-Filled",
       rankBestMatchBadge: "Rank #1 Best Match",
       rankBadgePrefix: "Rank #",
@@ -160,9 +160,9 @@ export const translations = {
       skippedTag: "Removed from Shortlist",
       admitCardLabel: "Admit Card & Exam City Alert",
       freeFeeLabel: "₹0 (Free Application)",
-      rollTrackerLabel: "Enter Submitted Form / Roll Number",
-      rollSaveTrackBtn: "Save & Track Result",
-      rollSavedBadge: "Form No. Saved to Tracker",
+      rollTrackerLabel: "Optional: Save Application No. (personal tracking only)",
+      rollSaveTrackBtn: "Save for Personal Tracking",
+      rollSavedBadge: "Saved (Personal Tracker)",
       recordResultTitle: "Update Exam Result & Get Rank-Based Alert",
       resultStatusLabel: "Result Status",
       resultPercentileLabel: "Percentile",
@@ -189,12 +189,12 @@ export const translations = {
       copyFieldBtn: "Copy",
       copiedFieldBtn: "Copied!",
       openPortalAgainBtn: "Open Official Portal",
-      rollCardTitle: "Exams Concluded? Enter Roll Number to Auto-Fetch Result",
+      rollCardTitle: "Official Result Declared? Enter Your Score Manually to Unlock Counselling",
       rollCardDesc:
-        "Once NTA/Exam results are announced, enter your Roll Number / Application No. below. Our system fetches your score and immediately unlocks Counselling & Seat Lock.",
-      rollPlaceholder: "e.g., 270310482912",
-      fetchResultBtn: "Auto-Fetch Result & Unlock Counselling",
-      fetchingBtn: "Fetching Official Scorecard...",
+        "Official portals (NTA JEE Main, CBSE, State Boards) require captcha, DOB, and/or OTP, so results cannot be auto-fetched using just a roll number. Once declared, enter your official Percentile, CRL Rank, and/or Class 12 % manually below to instantly unlock updated college matches (DigiLocker verification is optional where enabled).",
+      rollPlaceholder: "e.g., 92.45 percentile",
+      fetchResultBtn: "Unlock Counselling with Official Score",
+      fetchingBtn: "Updating College Matches...",
     },
     counsellingDesk: {
       verifiedBadge: "Mode B • Active Counselling & Seat Lock",
@@ -263,8 +263,8 @@ export const translations = {
     faqNoResults: "No matching help article found. Ask our 24×7 AI Sarthi assistant in the bottom-right!",
     faqs: [
       {
-        q: "How does roll-number and score entry work without uploading documents?",
-        a: "Simply type your exam name, percentile/CRL rank (or choose 'Appearing / Result Awaited'), category, gender, home state, and annual budget directly in the form — zero marksheets, photos, or PDFs need to be uploaded to our servers. When official exam results arrive, enter your roll number or score to instantly unlock updated college matches.",
+        q: "How does score entry work without uploading documents or roll-number auto-fetching?",
+        a: "Official portals (NTA JEE Main, CBSE, State Boards) require captcha, DOB, and/or OTP, so third-party apps cannot auto-fetch results with just a roll number. Simply enter your percentile/CRL rank or Class 12 % manually (or choose 'Appearing / Result Awaited') along with category, gender, home state, and budget — zero marksheets, photos, or PDFs need to be uploaded. Optionally, you can verify documents via DigiLocker if enabled.",
       },
       {
         q: "How do I enable free Telegram deadline & counseling alerts?",
@@ -276,7 +276,7 @@ export const translations = {
       },
       {
         q: "Why don't 12th Appearing students see an allotted college seat immediately?",
-        a: "Seeing a fake seat before exams would be misleading. For Appearing/Result Awaited students, AdmissionSarthi AI opens the Exam Prep Desk with Agree/Skip exam drafts, Admit Card alerts, and Roll-Number auto-fetch that unlocks Counselling only after real scores arrive.",
+        a: "Showing a fake seat allotment before exams would be misleading. Appearing/Result Awaited students can freely explore our unlocked 'Tentative / Previous-Year Cutoff Preview' inside Stage 3 using expected Class 12 PCM % and budget, while Final Seat Allotment and Official Choice Locking remain disabled until official results are entered manually.",
       },
       {
         q: "Why do you ask for Parent Mobile and Email along with Student details?",
@@ -335,8 +335,8 @@ export const translations = {
         desc: "Google (Gmail) से लॉगिन करें और 'पुष्टि करें व फ़ाइनल सबमिट करें' पर क्लिक करें। छात्रों के लिए पूरी तरह निःशुल्क—तुरंत 4 AI एजेंट्स सक्रिय होकर आपका डैशबोर्ड खुल जाएगा।",
       },
       {
-        title: "4. सक्रिय फॉर्म Agree/Skip, ऑटो-फिल व रोल नंबर सिंक",
-        desc: "केवल वर्तमान में खुले परीक्षा/कॉलेज फॉर्म दिखते हैं। 1-क्लिक ऑटो-फिल किट के साथ 'Agree & Proceed' चुनें या 'Skip' करें, तथा आवेदन के बाद रोल नंबर से रैंक व काउंसलिंग अनलॉक करें।",
+        title: "4. सक्रिय फॉर्म Agree/Skip, ऑटो-फिल व मैन्युअल स्कोर प्रविष्टि",
+        desc: "केवल वर्तमान में खुले परीक्षा/कॉलेज फॉर्म दिखते हैं। 1-क्लिक ऑटो-फिल किट के साथ 'Agree & Proceed' चुनें या 'Skip' करें, तथा आधिकारिक परिणाम घोषित होने पर पर्सेंटाइल / CRL रैंक / 12वीं % मैन्युअल दर्ज कर काउंसलिंग अनलॉक करें।",
       },
       {
         title: "5. कोई भी कॉलेज जोड़ें, 2-कॉलेज तुलना व 2-पॉइंट लॉक गार्ड",
@@ -430,7 +430,7 @@ export const translations = {
       jeeRankPlaceholder: "जैसे: 68400",
       targetingAdv: "JEE Advanced (IIT) का लक्ष्य",
       awaitedNotice:
-        "परिणाम से पहले कोई कॉलेज सीट नहीं दिखाई जाएगी। सबमिट के बाद आपका Exam Prep व Agree/Skip डेस्क खुलेगा जहाँ एडमिट कार्ड अलर्ट व रोल नंबर से रिजल्ट फेच उपलब्ध होगा।",
+        "आधिकारिक परिणाम से पहले कोई अंतिम सीट आवंटन नहीं दिखाया जाएगा, हालाँकि आप चरण 3 में अनुमानित पिछले वर्ष के कट-ऑफ का प्रीव्यू देख सकते हैं। NTA JEE Main, CBSE व राज्य बोर्ड पोर्टल में कैप्चा, जन्मतिथि या OTP अनिवार्य होने के कारण केवल रोल नंबर से रिजल्ट ऑटो-फेच नहीं किया जा सकता। परिणाम घोषित होने पर अपना पर्सेंटाइल / CRL रैंक / 12वीं % मैन्युअल दर्ज करें (या सक्षम होने पर DigiLocker से सत्यापित करें)।",
       branches: "पसंदीदा इंजीनियरिंग ब्रांच (कम से कम 1 चुनें)",
       region: "पसंदीदा एडमिशन क्षेत्र",
       regionHome: "केवल गृह राज्य",
@@ -460,9 +460,9 @@ export const translations = {
     },
     examDesk: {
       badge: "मोड A • सक्रिय राष्ट्रीय व विश्वविद्यालय आवेदन डेस्क",
-      title: "वर्तमान में खुली परीक्षाएं और रोल नंबर रिजल्ट ट्रैकर",
+      title: "वर्तमान में खुली परीक्षाएं व मैन्युअल स्कोर एंट्री डेस्क",
       subtitle:
-        "चूँकि आपका परिणाम प्रतीक्षित है, इसलिए कोई नकली कॉलेज सीट नहीं दिखाई गई है। नीचे दिसंबर विंडो में खुले सभी B.Tech आवेदन प्री-फिल्ड हैं—आधिकारिक पोर्टल व कॉपी हेल्पर खोलने के लिए Agree दबाएं।",
+        "आधिकारिक परिणाम प्रतीक्षित होने के कारण अंतिम सीट लॉक सुरक्षित रूप से बंद है। नीचे आप खुले B.Tech आवेदन और 'अनुमानित / पिछले वर्ष के कट-ऑफ प्रीव्यू' को देख सकते हैं—परिणाम घोषित होते ही अपना पर्सेंटाइल / रैंक / 12वीं % मैन्युअल दर्ज करें।",
       actionRequiredBadge: "आवेदन सक्रिय • फॉर्म प्री-फिल्ड",
       rankBestMatchBadge: "रैंक #1 सर्वश्रेष्ठ विकल्प",
       rankBadgePrefix: "रैंक #",
@@ -473,9 +473,9 @@ export const translations = {
       skippedTag: "सूची से हटाया गया",
       admitCardLabel: "एडमिट कार्ड व एग्जाम सिटी अलर्ट",
       freeFeeLabel: "₹0 (निःशुल्क आवेदन)",
-      rollTrackerLabel: "सबमिट किया गया फॉर्म / रोल नंबर दर्ज करें",
-      rollSaveTrackBtn: "सेव करें व रिजल्ट ट्रैक करें",
-      rollSavedBadge: "फॉर्म नंबर ट्रैकर में सेव",
+      rollTrackerLabel: "वैकल्पिक: आवेदन संख्या सहेजें (केवल व्यक्तिगत ट्रैकिंग)",
+      rollSaveTrackBtn: "ट्रैकिंग हेतु सहेजें",
+      rollSavedBadge: "व्यक्तिगत ट्रैकर में सहेजा गया",
       recordResultTitle: "परिणाम दर्ज करें और रैंक-आधारित अलर्ट पाएं",
       resultStatusLabel: "परिणाम स्थिति",
       resultPercentileLabel: "पर्सेंटाइल",
@@ -502,12 +502,12 @@ export const translations = {
       copyFieldBtn: "कॉपी करें",
       copiedFieldBtn: "कॉपी हुआ!",
       openPortalAgainBtn: "आधिकारिक पोर्टल खोलें",
-      rollCardTitle: "परीक्षा हो गई? रोल नंबर डालकर स्वतः रिजल्ट फेच करें",
+      rollCardTitle: "आधिकारिक परिणाम घोषित? अपना स्कोर मैन्युअल दर्ज कर काउंसलिंग अनलॉक करें",
       rollCardDesc:
-        "परिणाम आते ही अपना रोल नंबर / आवेदन संख्या दर्ज करें। सिस्टम स्वतः स्कोर फेच कर काउंसलिंग व सीट-लॉक डेस्क अनलॉक कर देगा।",
-      rollPlaceholder: "जैसे: 270310482912",
-      fetchResultBtn: "रोल नंबर से रिजल्ट फेच व काउंसलिंग खोलें",
-      fetchingBtn: "स्कोरकार्ड प्राप्त हो रहा है...",
+        "आधिकारिक पोर्टल (NTA JEE Main, CBSE, राज्य बोर्ड) में कैप्चा, जन्मतिथि व OTP अनिवार्य होता है, इसलिए केवल रोल नंबर से रिजल्ट ऑटो-फेच नहीं हो सकता। परिणाम घोषित होने पर नीचे अपना वास्तविक पर्सेंटाइल, CRL रैंक व/या 12वीं % मैन्युअल दर्ज कर अपडेटेड कॉलेज मैच तुरंत अनलॉक करें (सक्षम होने पर DigiLocker सत्यापन वैकल्पिक है)।",
+      rollPlaceholder: "जैसे: 92.45 पर्सेंटाइल",
+      fetchResultBtn: "आधिकारिक स्कोर से काउंसलिंग अनलॉक करें",
+      fetchingBtn: "कॉलेज मैच अपडेट हो रहे हैं...",
     },
     counsellingDesk: {
       verifiedBadge: "मोड B • सक्रिय काउंसलिंग और सीट लॉक",
@@ -575,8 +575,8 @@ export const translations = {
     faqNoResults: "कोई मेल खाने वाला प्रश्न नहीं मिला। नीचे दाईं ओर 24×7 AI सारथी से सीधे पूछें!",
     faqs: [
       {
-        q: "बिना दस्तावेज़ अपलोड किए रोल नंबर और स्कोर एंट्री कैसे काम करती है?",
-        a: "बस फॉर्म में अपनी परीक्षा का नाम, पर्सेंटाइल/CRL रैंक (या 'Appearing / Result Awaited'), श्रेणी, लिंग, गृह राज्य और वार्षिक बजट दर्ज करें — हमारे सर्वर पर कोई भी मार्कशीट, फोटो या PDF अपलोड करने की आवश्यकता नहीं है। रिजल्ट आने पर अपना रोल नंबर या स्कोर दर्ज करके तुरंत अपडेटेड कॉलेज सूची देख सकते हैं।",
+        q: "बिना दस्तावेज़ अपलोड या ऑटो-फेच के स्कोर एंट्री कैसे काम करती है?",
+        a: "आधिकारिक पोर्टल (NTA JEE Main, CBSE, राज्य बोर्ड) कैप्चा, जन्मतिथि व OTP मांगते हैं, इसलिए कोई थर्ड-पार्टी ऐप केवल रोल नंबर से रिजल्ट ऑटो-फेच नहीं कर सकता। आप अपना पर्सेंटाइल/CRL रैंक या 12वीं % मैन्युअल दर्ज करें (या 'Appearing / Result Awaited' चुनें) — सर्वर पर कोई मार्कशीट, फोटो या PDF अपलोड करने की आवश्यकता नहीं है।",
       },
       {
         q: "मुफ़्त Telegram डेडलाइन और काउंसलिंग अलर्ट कैसे चालू करें?",
@@ -588,7 +588,7 @@ export const translations = {
       },
       {
         q: "12वीं Appearing छात्रों को तुरंत कॉलेज सीट क्यों नहीं दिखाई जाती?",
-        a: "परीक्षा से पहले नकली सीट दिखाना भ्रामक होगा। Appearing छात्रों के लिए सिस्टम पहले Exam Prep डेस्क (Agree/Skip, एडमिट कार्ड अलर्ट व रोल नंबर रिजल्ट फेच) दिखाता है और वास्तविक स्कोर आते ही काउंसलिंग खोलता है।",
+        a: "परीक्षा से पहले नकली सीट आवंटन दिखाना भ्रामक होगा। Appearing छात्र चरण 3 में खुले 'अनुमानित / पिछले वर्ष के कट-ऑफ प्रीव्यू' से कॉलेजों की खोज कर सकते हैं, जबकि अंतिम सीट लॉक आधिकारिक परिणाम मैन्युअल दर्ज करने के बाद ही अनलॉक होता है।",
       },
       {
         q: "छात्र के साथ माता-पिता/अभिभावक का मोबाइल व ईमेल क्यों लिया जाता है?",

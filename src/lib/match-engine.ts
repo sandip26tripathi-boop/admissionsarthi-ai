@@ -433,6 +433,71 @@ export function matchScholarshipsForProfile(
   });
 }
 
+export function estimateIndicativeRankFromPercent(
+  profile: StudentProfile
+): { estimatedRank: number; basisPercent: number } {
+  const rawBasis =
+    profile.class_12_status === "passed"
+      ? profile.pcm_percent ?? profile.class_10_percent ?? 78
+      : profile.class_12_expected_percent ?? profile.class_10_percent ?? 78;
+  const basisPercent = Math.min(100, Math.max(40, Number(rawBasis) || 78));
+
+  let estimatedRank = 420000;
+  if (basisPercent >= 95) estimatedRank = 22000;
+  else if (basisPercent >= 92) estimatedRank = 38000;
+  else if (basisPercent >= 88) estimatedRank = 62000;
+  else if (basisPercent >= 84) estimatedRank = 92000;
+  else if (basisPercent >= 80) estimatedRank = 130000;
+  else if (basisPercent >= 75) estimatedRank = 185000;
+  else if (basisPercent >= 70) estimatedRank = 240000;
+  else if (basisPercent >= 60) estimatedRank = 320000;
+
+  return { estimatedRank, basisPercent };
+}
+
+/**
+ * Generates an unlocked, non-binding Tentative / Previous-Year Cutoff Preview
+ * for Appearing / Result Awaited students using expected Class 12 PCM %,
+ * budget cap, category, gender, home state, and preferred branches.
+ * NEVER represents an official seat allotment.
+ */
+export function computeTentativePreviewMatches(
+  profile: StudentProfile,
+  catalog: CollegeCatalogItem[] = COLLEGE_CATALOG,
+  limit = 6
+): {
+  matches: CollegeMatch[];
+  estimatedRank: number;
+  basisPercent: number;
+} {
+  const { estimatedRank, basisPercent } = estimateIndicativeRankFromPercent(profile);
+  const previewProfile: StudentProfile = {
+    ...profile,
+    jee_main_crl_rank: estimatedRank,
+    pcm_percent: basisPercent,
+  };
+
+  const sourcePool = catalog.length > 0 ? catalog : COLLEGE_CATALOG;
+  const genderEligible = sourcePool.filter(
+    (c) => !(c.women_only && profile.gender !== "Female")
+  );
+  const regionFiltered = genderEligible.filter((c) => {
+    if (profile.preferred_region === "home_state" && profile.state) {
+      return c.state.toLowerCase() === profile.state.toLowerCase();
+    }
+    return true;
+  });
+  const pool = regionFiltered.length > 0 ? regionFiltered : genderEligible;
+
+  const matches = pool
+    .map((college) => scoreCatalogItem(college, previewProfile))
+    .sort((a, b) => b.compositeScore - a.compositeScore)
+    .slice(0, limit)
+    .map((item, idx) => ({ ...item.match, choice_priority: idx + 1 }));
+
+  return { matches, estimatedRank, basisPercent };
+}
+
 export function computeAutoAdmissionResult(
   profile: StudentProfile,
   calendar: ExamCalendarEntry[] = DEFAULT_EXAM_CALENDAR,
@@ -466,24 +531,24 @@ export function computeAutoAdmissionResult(
         id: "agent-1",
         timestamp: fmt(18),
         engine: "Agent 1 — Verification & Finance Agent",
-        action_en: `Verified ${profile.full_name || "Student"} documents, NTA/DTE image sizing & unlocked ${unlockedQuotas.length} financial aid track(s) (${unlockedQuotas.slice(0, 3).join(", ") || "Standard"}).`,
-        action_hi: `${profile.full_name || "छात्र"} के दस्तावेज़, फोटो साइज व ${unlockedQuotas.length} छात्रवृत्ति पात्रता सत्यापित।`,
+        action_en: `Verified ${profile.full_name || "Student"} profile preferences & unlocked ${unlockedQuotas.length} financial aid track(s) (${unlockedQuotas.slice(0, 3).join(", ") || "Standard"}).`,
+        action_hi: `${profile.full_name || "छात्र"} की प्रोफाइल व ${unlockedQuotas.length} छात्रवृत्ति पात्रता सत्यापित।`,
         status: "verified",
       },
       {
         id: "agent-2",
         timestamp: fmt(12),
         engine: "Agent 2 — Exam & Auto-Fill Agent",
-        action_en: `Filtered ${trackedExams.length} open National/Deemed portals, armed 1-click Auto-Fill Kit & Roll-Number result tracker.`,
-        action_hi: `${trackedExams.length} सक्रिय परीक्षा पोर्टल, ऑटो-फिल किट व रोल नंबर ट्रैकर तैयार।`,
+        action_en: `Filtered ${trackedExams.length} open National/Deemed portals, armed 1-click Auto-Fill Kit & manual score entry desk.`,
+        action_hi: `${trackedExams.length} सक्रिय परीक्षा पोर्टल, ऑटो-फिल किट व मैन्युअल स्कोर प्रविष्टि डेस्क तैयार।`,
         status: "dispatched",
       },
       {
         id: "agent-3",
         timestamp: fmt(6),
         engine: "Agent 3 — Counselling & ROI Strategist",
-        action_en: "Armed 3-year JoSAA/DTE rank cut-off watcher & Zero-Drop Plan-B backup pathway.",
-        action_hi: "3-वर्षीय कट-ऑफ रडार और ज़ीरो-ड्रॉप Plan-B सुरक्षा सक्रिय।",
+        action_en: "Unlocked Tentative Previous-Year Cutoff Preview for exploration; Final Seat Locking stays disabled until official scores are entered.",
+        action_hi: "अन्वेषण हेतु अनुमानित पिछले वर्ष का कट-ऑफ प्रीव्यू खोला गया; अंतिम सीट लॉक आधिकारिक परिणाम दर्ज करने तक सुरक्षित रूप से बंद है।",
         status: "locked",
       },
       {

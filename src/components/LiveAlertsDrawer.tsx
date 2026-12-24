@@ -90,13 +90,13 @@ export function LiveAlertsDrawer({
                   a.action_type === "open_form"
                     ? "Open Form"
                     : a.action_type === "upload_roll"
-                    ? "Track Roll No."
+                    ? "Enter Score"
                     : "Review Details",
                 action_label_hi:
                   a.action_type === "open_form"
                     ? "फॉर्म खोलें"
                     : a.action_type === "upload_roll"
-                    ? "रोल नंबर दर्ज करें"
+                    ? "परिणाम दर्ज करें"
                     : "विवरण देखें",
                 target_code: a.action_target || undefined,
                 timestamp: "Agent Alert",
@@ -173,8 +173,8 @@ export function LiveAlertsDrawer({
             body_en: ex.admit_card_status_en,
             body_hi: ex.admit_card_status_hi,
             action_type: "upload_roll",
-            action_label_en: "Upload Roll No.",
-            action_label_hi: "रोल नंबर दर्ज करें",
+            action_label_en: "Enter Score",
+            action_label_hi: "परिणाम दर्ज करें",
             target_code: ex.code,
             timestamp: "Radar Active",
           });

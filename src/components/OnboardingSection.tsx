@@ -53,6 +53,7 @@ import {
   optimizeDocumentScanForPortal,
   optimizeImageForPortal,
 } from "@/lib/image-resizer";
+import { TentativePreviewSection } from "@/components/TentativePreviewSection";
 
 interface OnboardingSectionProps {
   lang: Language;
@@ -1691,6 +1692,14 @@ export function OnboardingSection({
                     </div>
                   </div>
                 </div>
+
+                {form.jee_status === "awaited" && (
+                  <TentativePreviewSection
+                    lang={lang}
+                    student={form}
+                    compact
+                  />
+                )}
 
                 {/* Mandatory Parent / Student Legal Consent (DPDP Act 2023) */}
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E5D9C5] bg-[#F6F1E7]/80 p-4 dark:border-[#3A251B] dark:bg-[#140D0A]/80">

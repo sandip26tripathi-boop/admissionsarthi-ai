@@ -23,8 +23,8 @@ function buildRankNextStepAlert(
 ): { en: string; hi: string } {
   if (status === "Awaiting Result") {
     return {
-      en: `Roll/Application No. locked for ${examName}. Once results are declared, enter your Rank/Percentile below to trigger instant counselling choices.`,
-      hi: `${examName} के लिए आवेदन/रोल नंबर सुरक्षित है। परिणाम आते ही अपनी रैंक/पर्सेंटाइल दर्ज कर तुरंत काउंसलिंग अलर्ट प्राप्त करें।`,
+      en: `Application No. saved for personal tracking (${examName}). Official portals require captcha/DOB/OTP, so once results are declared, enter your Rank/Percentile manually below to unlock counselling choices.`,
+      hi: `${examName} हेतु आवेदन संख्या व्यक्तिगत ट्रैकिंग के लिए सुरक्षित है। आधिकारिक पोर्टल में कैप्चा/जन्मतिथि/OTP अनिवार्य है — परिणाम आते ही अपनी रैंक/पर्सेंटाइल मैन्युअल दर्ज कर काउंसलिंग अनलॉक करें।`,
     };
   }
 

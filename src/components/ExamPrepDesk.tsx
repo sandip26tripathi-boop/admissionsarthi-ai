@@ -33,6 +33,7 @@ import {
   SakhiShieldBanner,
   TargetScoreGoalCard,
 } from "@/components/TargetAndSakhiBanners";
+import { TentativePreviewSection } from "@/components/TentativePreviewSection";
 
 const PRIVATE_UNIVERSITY_EMAILS: Record<string, string> = {
   VITEEE_2027: "ugadmission@vit.ac.in",
@@ -51,7 +52,11 @@ interface ExamPrepDeskProps {
   agreedCodes: string[];
   onUpdateAgreedCodes: (codes: string[]) => void;
   onUpdateTelegramChatId?: (chatId: string) => void;
-  onResultFetched: (percentile: number, crlRank: number) => Promise<void>;
+  onResultFetched: (
+    percentile: number,
+    crlRank: number,
+    class12PcmPercent?: number | null
+  ) => Promise<void>;
   onBackToHome: () => void;
   onWipeData?: () => Promise<void>;
 }
@@ -87,8 +92,13 @@ export function ExamPrepDesk({
   const [percentileInputs, setPercentileInputs] = useState<Record<string, string>>({});
   const [rankInputs, setRankInputs] = useState<Record<string, string>>({});
 
-  // Global quick roll-number unlock card
-  const [rollNumber, setRollNumber] = useState("");
+  // Manual official result entry card (no roll-number auto-fetching)
+  const [manualPercentile, setManualPercentile] = useState("");
+  const [manualRank, setManualRank] = useState("");
+  const [manualPcm, setManualPcm] = useState(
+    student.pcm_percent !== null ? String(student.pcm_percent) : ""
+  );
+  const [manualScoreError, setManualScoreError] = useState<string | null>(null);
   const [selectedExamCode, setSelectedExamCode] = useState(
     result.trackedExams[0]?.code ?? "JEE_MAIN_2027"
   );
@@ -374,29 +384,49 @@ export function ExamPrepDesk({
     }
   };
 
-  const handleFetchResult = async (e: React.FormEvent) => {
+  const handleManualResultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rollNumber.trim()) return;
+    setManualScoreError(null);
+
+    const parsedPct = manualPercentile.trim()
+      ? Number(manualPercentile.trim())
+      : NaN;
+    const parsedRank = manualRank.trim() ? Number(manualRank.trim()) : NaN;
+    const parsedPcm = manualPcm.trim() ? Number(manualPcm.trim()) : null;
+
+    if (Number.isNaN(parsedPct) || parsedPct <= 0 || parsedPct > 100) {
+      setManualScoreError(
+        lang === "hi"
+          ? "कृपया 0 से 100 के बीच अपना आधिकारिक पर्सेंटाइल दर्ज करें।"
+          : "Please enter a valid official percentile between 0 and 100."
+      );
+      return;
+    }
+
+    if (Number.isNaN(parsedRank) || parsedRank < 1) {
+      setManualScoreError(
+        lang === "hi"
+          ? "कृपया अपनी वास्तविक CRL रैंक दर्ज करें (1 या अधिक)।"
+          : "Please enter a valid official CRL Rank (1 or higher)."
+      );
+      return;
+    }
+
+    if (
+      parsedPcm !== null &&
+      (Number.isNaN(parsedPcm) || parsedPcm < 0 || parsedPcm > 100)
+    ) {
+      setManualScoreError(
+        lang === "hi"
+          ? "कक्षा 12वीं PCM % 0 से 100 के बीच होना चाहिए।"
+          : "Class 12th PCM % must be between 0 and 100."
+      );
+      return;
+    }
+
     setFetching(true);
     try {
-      const res = await fetch("/api/exams/fetch-result", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sarthiApplicationId: result.sarthiApplicationId,
-          studentName: student.full_name,
-          examCode: selectedExamCode,
-          rollNumber: rollNumber.trim(),
-          dob: student.dob,
-        }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          percentile: number;
-          crlRank: number;
-        };
-        await onResultFetched(data.percentile, data.crlRank);
-      }
+      await onResultFetched(parsedPct, Math.round(parsedRank), parsedPcm);
     } finally {
       setFetching(false);
     }
@@ -824,7 +854,18 @@ export function ExamPrepDesk({
         <span>{copy.futureNotice}</span>
       </div>
 
-      {/* Global Roll Number Auto-Fetch Result Card */}
+      {/* Stage 3: Unlocked Tentative / Previous-Year Cutoff Preview (No Fake Allotment) */}
+      <TentativePreviewSection
+        lang={lang}
+        student={student}
+        onJumpToManualEntry={() => {
+          document
+            .getElementById("roll-tracker-section")
+            ?.scrollIntoView({ behavior: "smooth" });
+        }}
+      />
+
+      {/* Global Manual Official Result Entry Card */}
       <section
         id="roll-tracker-section"
         className="rounded-3xl border-2 border-[#B47B2B]/60 bg-[#FFFDF9] p-6 shadow-md dark:border-[#B47B2B]/40 dark:bg-[#221611] sm:p-8"
@@ -839,11 +880,18 @@ export function ExamPrepDesk({
           {copy.rollCardDesc}
         </p>
 
+        {manualScoreError && (
+          <p className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+            {manualScoreError}
+          </p>
+        )}
+
         <form
-          onSubmit={handleFetchResult}
-          className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3"
+          onSubmit={handleManualResultSubmit}
+          className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <select
+            aria-label={lang === "hi" ? "परीक्षा चुनें" : "Select Exam"}
             value={selectedExamCode}
             onChange={(e) => setSelectedExamCode(e.target.value)}
             className="min-h-[50px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 text-base text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
@@ -856,28 +904,69 @@ export function ExamPrepDesk({
           </select>
 
           <input
-            type="text"
+            type="number"
+            step="0.01"
+            min="0.01"
+            max="100"
             required
-            placeholder={copy.rollPlaceholder}
-            value={rollNumber}
-            onChange={(e) => setRollNumber(e.target.value)}
+            aria-label={lang === "hi" ? "आधिकारिक पर्सेंटाइल" : "Official Percentile"}
+            placeholder={
+              lang === "hi" ? "पर्सेंटाइल (जैसे: 92.45)" : "Percentile (e.g., 92.45)"
+            }
+            value={manualPercentile}
+            onChange={(e) => setManualPercentile(e.target.value)}
             className="min-h-[50px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 text-base text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
           />
 
-          <button
-            type="submit"
-            disabled={fetching}
-            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-xl bg-[#1E6B52] px-5 py-2.5 text-base font-bold text-white transition hover:bg-[#185641] disabled:opacity-60"
-          >
-            {fetching ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span>{copy.fetchingBtn}</span>
-              </>
-            ) : (
-              <span>{copy.fetchResultBtn}</span>
-            )}
-          </button>
+          <input
+            type="number"
+            min="1"
+            required
+            aria-label={lang === "hi" ? "आधिकारिक CRL रैंक" : "Official CRL Rank"}
+            placeholder={
+              lang === "hi" ? "CRL रैंक (जैसे: 68400)" : "CRL Rank (e.g., 68400)"
+            }
+            value={manualRank}
+            onChange={(e) => setManualRank(e.target.value)}
+            className="min-h-[50px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 text-base text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+          />
+
+          <input
+            type="number"
+            step="0.1"
+            min="0"
+            max="100"
+            aria-label={
+              lang === "hi"
+                ? "वैकल्पिक: 12वीं PCM %"
+                : "Optional: Class 12th PCM %"
+            }
+            placeholder={
+              lang === "hi"
+                ? "12वीं PCM % (वैकल्पिक)"
+                : "Class 12 PCM % (Optional)"
+            }
+            value={manualPcm}
+            onChange={(e) => setManualPcm(e.target.value)}
+            className="min-h-[50px] rounded-xl border border-[#E5D9C5] bg-[#F6F1E7] px-4 text-base text-[#2C1810] dark:border-[#3A251B] dark:bg-[#140D0A] dark:text-[#F6F1E7]"
+          />
+
+          <div className="sm:col-span-2 lg:col-span-4">
+            <button
+              type="submit"
+              disabled={fetching}
+              className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#1E6B52] px-5 py-2.5 text-base font-bold text-white transition hover:bg-[#185641] disabled:opacity-60"
+            >
+              {fetching ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span>{copy.fetchingBtn}</span>
+                </>
+              ) : (
+                <span>{copy.fetchResultBtn}</span>
+              )}
+            </button>
+          </div>
         </form>
       </section>
 

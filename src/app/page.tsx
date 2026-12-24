@@ -50,6 +50,77 @@ export default function AdmissionSarthiPage() {
   const [wizardStepHint, setWizardStepHint] = useState<1 | 2 | 3 | undefined>(
     undefined
   );
+  const [sessionResetKey, setSessionResetKey] = useState(0);
+
+  const createEmptyProfile = (): StudentProfile => ({
+    ...EMPTY_STUDENT_PROFILE,
+    preferred_branches: [],
+  });
+
+  const clearAllAppStorage = () => {
+    const isAppKey = (key: string) => {
+      const lower = key.toLowerCase();
+      return (
+        lower === DRAFT_STORAGE_KEY.toLowerCase() ||
+        lower === AUTOSAVE_KEY.toLowerCase() ||
+        lower.includes("sarthi") ||
+        lower.includes("edupath") ||
+        lower.includes("admission") ||
+        lower.startsWith("sb-") ||
+        lower.includes("supabase") ||
+        lower.includes("firebase")
+      );
+    };
+
+    try {
+      const localKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && isAppKey(k)) localKeys.push(k);
+      }
+      localKeys.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // Ignore storage access failures
+    }
+
+    try {
+      const sessionKeys: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const k = sessionStorage.key(i);
+        if (k && isAppKey(k)) sessionKeys.push(k);
+      }
+      sessionKeys.forEach((k) => sessionStorage.removeItem(k));
+    } catch {
+      // Ignore storage access failures
+    }
+  };
+
+  const resetAllClientState = () => {
+    setDocuments((prev) => {
+      prev.forEach((d) => {
+        if (d.preview_url) {
+          try {
+            URL.revokeObjectURL(d.preview_url);
+          } catch {
+            // Ignore revoke error
+          }
+        }
+      });
+      return [];
+    });
+    setUserEmail(null);
+    setFirebaseUid(null);
+    setAuthIdToken(null);
+    setStudent(createEmptyProfile());
+    setAdmissionResult(null);
+    setAgreedExamCodes([]);
+    setSubmitError(null);
+    setIsSubmitting(false);
+    setShowAuthModal(false);
+    setWizardStepHint(1);
+    setFunnelStage("form");
+    setSessionResetKey((prev) => prev + 1);
+  };
 
   const copy = t(lang);
 
@@ -156,15 +227,22 @@ export default function AdmissionSarthiPage() {
   }, []);
 
   const handleSignOut = async () => {
-    await signOutFirebase();
-    const { isConfigured } = getPublicSupabaseEnv();
-    if (isConfigured) {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
+    try {
+      await signOutFirebase();
+    } catch {
+      // Continue full client reset even if remote sign-out fails
     }
-    setUserEmail(null);
-    setFirebaseUid(null);
-    setAuthIdToken(null);
+    try {
+      const { isConfigured } = getPublicSupabaseEnv();
+      if (isConfigured) {
+        const supabase = createSupabaseBrowserClient();
+        await supabase.auth.signOut();
+      }
+    } catch {
+      // Continue full client reset even if remote sign-out fails
+    }
+    clearAllAppStorage();
+    resetAllClientState();
   };
 
   const handleUpsertDocument = (
@@ -368,13 +446,23 @@ export default function AdmissionSarthiPage() {
     }
   };
 
-  // Mode A -> Mode B transition once Roll-Number Result is auto-fetched
-  const handleRollResultFetched = async (percentile: number, crlRank: number) => {
+  // Mode A -> Mode B transition once official scores are entered manually
+  const handleRollResultFetched = async (
+    percentile: number,
+    crlRank: number,
+    class12PcmPercent?: number | null
+  ) => {
     const updatedProfile: StudentProfile = {
       ...student,
       jee_status: "declared",
       jee_main_percentile: percentile,
       jee_main_crl_rank: crlRank,
+      ...(typeof class12PcmPercent === "number" && !Number.isNaN(class12PcmPercent)
+        ? {
+            class_12_status: "passed" as const,
+            pcm_percent: class12PcmPercent,
+          }
+        : {}),
     };
     setStudent(updatedProfile);
 
@@ -387,7 +475,7 @@ export default function AdmissionSarthiPage() {
       "Result Fetched",
       updatedProfile,
       newResult,
-      `Fetched score: ${percentile}%ile (CRL Rank ${crlRank.toLocaleString("en-IN")}). Active Counselling Desk unlocked.`
+      `Manually entered official score: ${percentile}%ile (CRL Rank ${crlRank.toLocaleString("en-IN")}). Active Counselling Desk unlocked.`
     );
     void fetch("/api/agents/orchestrate", {
       method: "POST",
@@ -455,19 +543,8 @@ export default function AdmissionSarthiPage() {
 
     await Promise.allSettled(requests);
 
-    try {
-      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-      localStorage.removeItem(AUTOSAVE_KEY);
-    } catch {
-      // Ignore
-    }
-    setStudent(EMPTY_STUDENT_PROFILE);
-    setDocuments([]);
-    setAdmissionResult(null);
-    setAgreedExamCodes([]);
-    setWizardStepHint(1);
-    setFunnelStage("form");
-    setShowAuthModal(false);
+    clearAllAppStorage();
+    resetAllClientState();
     setWipeToast(true);
     setTimeout(() => setWipeToast(false), 4500);
   };
@@ -542,6 +619,7 @@ export default function AdmissionSarthiPage() {
 
         {funnelStage === "form" || !admissionResult ? (
           <OnboardingSection
+            key={`onboarding-${sessionResetKey}`}
             lang={lang}
             profile={student}
             documents={documents}
@@ -587,6 +665,7 @@ export default function AdmissionSarthiPage() {
 
       <Footer lang={lang} onWipeData={handleWipeData} />
       <LiveAlertsDrawer
+        key={`alerts-${sessionResetKey}`}
         lang={lang}
         student={student}
         documents={documents}

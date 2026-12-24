@@ -372,16 +372,25 @@ export async function POST(req: NextRequest) {
       await insertLiveAlert({
         agentSource: "Agent 2 -> Agent 3 -> Agent 4",
         category: "outreach_seat",
-        titleEn: `Roll No. Synced (${body.rollNumber || body.targetCode})`,
-        titleHi: `रोल नंबर सिंक पूर्ण (${body.rollNumber || body.targetCode})`,
+        titleEn:
+          typeof body.rank === "number"
+            ? `Official Score Synced (${body.targetCode})`
+            : `Application No. Saved (${body.rollNumber || body.targetCode})`,
+        titleHi:
+          typeof body.rank === "number"
+            ? `आधिकारिक स्कोर सिंक पूर्ण (${body.targetCode})`
+            : `आवेदन संख्या सहेजी गई (${body.rollNumber || body.targetCode})`,
         bodyEn:
           typeof body.rank === "number"
             ? `Rank ${body.rank.toLocaleString("en-IN")} synced into Counselling Matrix (Advice: ${roundAdvice}). Review updated choice order now.`
-            : `Application/Roll number saved safely for automated result tracking & next-step counselling unlocks.`,
-        bodyHi: `रोल/आवेदन संख्या सुरक्षित हो गई है। परिणाम/रैंक अपडेट होते ही काउंसलिंग विकल्प स्वतः खुल जाएंगे।`,
+            : `Application number saved for personal tracking. Once results are declared, enter your percentile/CRL rank manually to unlock counselling.`,
+        bodyHi:
+          typeof body.rank === "number"
+            ? `रैंक ${body.rank.toLocaleString("en-IN")} काउंसलिंग मैट्रिक्स में सिंक हो गई है। अब अपनी अपडेटेड कॉलेज सूची देखें।`
+            : `आवेदन संख्या व्यक्तिगत ट्रैकिंग हेतु सुरक्षित हो गई है। परिणाम आने पर पर्सेंटाइल/रैंक मैन्युअल दर्ज करें।`,
         actionType: "review_offer",
         actionTarget: body.targetCode,
-        emailSubject: `[AdmissionSarthi AI • ${sarthiId}] Rank & Counselling Update (${
+        emailSubject: `[AdmissionSarthi AI • ${sarthiId}] Score & Counselling Update (${
           body.rollNumber || body.targetCode
         })`,
       });
