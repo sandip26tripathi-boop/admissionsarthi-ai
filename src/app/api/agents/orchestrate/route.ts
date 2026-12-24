@@ -241,7 +241,7 @@ export async function POST(req: NextRequest) {
         agentSource: "Agent 1 -> 2 -> 3 -> 4",
         category: "outreach_seat",
         titleEn: `Autonomous Pipeline Active (${sarthiId})`,
-        titleHi: `स्वायत्त प्रवेश पाइपलाइन सक्रिय (${sarthiId})`,
+        titleHi: `एडमिशन गाइडेंस सिस्टम सक्रिय (${sarthiId})`,
         bodyEn:
           computed.mode === "exam_prep"
             ? `${computed.trackedExams.length} pre-filled exam drafts and scholarship checks (${quotas.length}) are ready in your dashboard.`
